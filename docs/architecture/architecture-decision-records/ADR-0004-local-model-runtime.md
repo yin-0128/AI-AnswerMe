@@ -26,3 +26,12 @@ Answer-quality rubric scores, citation validity, abstention correctness, TTFT, t
 ## Consequences
 
 Model choice stays reversible. All runs record the model tag, quantisation and runtime version.
+
+## Evidence so far (2026-12-07, embeddings only)
+
+- **Model.** The owner approved Ollama plus Qwen3-Embedding for the dense-retrieval experiment. Model: `qwen3-embedding:0.6b`, digest `ac6da0dfba84`, Q8_0, 1024 dimensions, Ollama 0.30.11. It runs 100% on the GPU.
+- **Speed.** Embedding all 2,094 unique chunks from cold takes 54 s. A single query takes about 0.12–0.14 s (p50 136 ms in the experiment).
+- **VRAM.** Ollama reports 2.4 GB resident with a 4,096 context. An ~8B Q4 answer model (5–6 GB) alongside it would almost fill the 8 GB card. Phase 4 must measure this, and may need to unload the embedder or use a smaller context.
+- **Use `http://127.0.0.1:11434`, not `localhost`.** On this Windows machine `localhost` adds about 2.2 s per request (see fix log).
+- **Reproducibility.** Re-embedding the same text on the GPU changes vectors slightly (max absolute difference 0.007). Results are exactly reproducible only from the cached vectors, which `data/indexes/embeddings/` provides.
+- **Retrieval quality.** See [retrieval-design.md §5](../../design/retrieval-design.md). Status stays *Proposed* until the answer model is benchmarked.

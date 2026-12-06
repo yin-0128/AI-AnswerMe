@@ -1,0 +1,125 @@
+"""Dense and hybrid retrievers, and a factory from configuration (retrieval-design.md).
+
+All retrievers share ``search(query, k, subject_id) -> list[ScoredChunk]`` so the evaluation
+runner can compare them on identical inputs.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import numpy as np
+
+from ai_answerme.domain.corpus import Chunk
+from ai_answerme.retrieval.bm25 import BM25Index, ScoredChunk
+from ai_answerme.retrieval.embeddings import (
+    Embedder,
+    OllamaEmbedder,
+    cache_path,
+    embed_with_cache,
+    format_query,
+)
+
+
+class DenseIndex:
+    def __init__(
+        self,
+        chunks: list[Chunk],
+        vectors: np.ndarray,
+        embedder: Embedder,
+        query_instruction: str | None = None,
+    ):
+        if len(chunks) != len(vectors):
+            raise ValueError("one vector per chunk is required")
+        self.chunks = chunks
+        self.vectors = vectors
+        self.embedder = embedder
+        self.query_instruction = query_instruction
+        self._subject = np.array([c.subject_id for c in chunks])
+
+    def search(self, query: str, k: int, subject_id: str | None = None) -> list[ScoredChunk]:
+        q = self.embedder.embed([format_query(query, self.query_instruction)])[0]
+        scores = self.vectors @ q
+        candidates = np.arange(len(self.chunks))
+        if subject_id is not None:
+            candidates = candidates[self._subject == subject_id]
+        # Deterministic: ties broken by chunk_id.
+        order = sorted(
+            candidates.tolist(), key=lambda i: (-float(scores[i]), self.chunks[i].chunk_id)
+        )
+        return [
+            ScoredChunk(self.chunks[i], round(float(scores[i]), 6), rank)
+            for rank, i in enumerate(order[:k], start=1)
+        ]
+
+
+def reciprocal_rank_fusion(
+    rankings: list[list[ScoredChunk]], k: int, rrf_k: int = 60
+) -> list[ScoredChunk]:
+    """RRF: score = sum over rankings of 1 / (rrf_k + rank)."""
+    scores: dict[str, float] = {}
+    chunks: dict[str, Chunk] = {}
+    for ranking in rankings:
+        for hit in ranking:
+            cid = hit.chunk.chunk_id
+            scores[cid] = scores.get(cid, 0.0) + 1.0 / (rrf_k + hit.rank)
+            chunks[cid] = hit.chunk
+    order = sorted(scores, key=lambda cid: (-scores[cid], cid))
+    return [
+        ScoredChunk(chunks[cid], round(scores[cid], 6), rank)
+        for rank, cid in enumerate(order[:k], start=1)
+    ]
+
+
+class HybridRetriever:
+    def __init__(self, components: list, candidates: int, rrf_k: int = 60):
+        self.components = components
+        self.candidates = candidates
+        self.rrf_k = rrf_k
+
+    def search(self, query: str, k: int, subject_id: str | None = None) -> list[ScoredChunk]:
+        depth = max(k, self.candidates)
+        rankings = [c.search(query, depth, subject_id=subject_id) for c in self.components]
+        return reciprocal_rank_fusion(rankings, k, self.rrf_k)
+
+
+def build_retriever(
+    cfg: dict,
+    chunks: list[Chunk],
+    cache_root: Path,
+    chunking_version: str,
+    embedder: Embedder | None = None,
+):
+    """Returns (retriever, info) where info records model versions and embedding work."""
+    kind = cfg["type"]
+    if kind == "bm25":
+        return BM25Index(chunks, k1=cfg["k1"], b=cfg["b"]), {}
+    if kind == "dense":
+        emb_cfg = cfg["embedder"]
+        if emb_cfg["runtime"] != "ollama":
+            raise ValueError(f"unknown embedding runtime: {emb_cfg['runtime']}")
+        info: dict = {}
+        if embedder is None:
+            ollama = OllamaEmbedder(
+                emb_cfg["model"],
+                emb_cfg.get("base_url", "http://127.0.0.1:11434"),
+                emb_cfg.get("batch_size", 32),
+            )
+            info["embedder"] = ollama.model_info()
+            embedder = ollama
+        path = cache_path(cache_root, emb_cfg["model"], chunking_version)
+        vectors, fresh = embed_with_cache([c.text for c in chunks], embedder, path)
+        info["embedded_now"] = fresh
+        index = DenseIndex(chunks, vectors, embedder, emb_cfg.get("query_instruction"))
+        return index, info
+    if kind == "hybrid":
+        parts, info = [], {}
+        for i, component in enumerate(cfg["components"]):
+            retriever, part_info = build_retriever(
+                component, chunks, cache_root, chunking_version, embedder
+            )
+            parts.append(retriever)
+            if part_info:
+                info[f"component_{i}_{component['type']}"] = part_info
+        return HybridRetriever(parts, cfg["candidates"], cfg.get("rrf_k", 60)), info
+    raise ValueError(f"unknown retriever: {kind}")

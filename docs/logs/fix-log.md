@@ -50,6 +50,17 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
 - **Tests Added:** `test_pdf_heading_element_not_repeated_after_prefix` (fails on the old code, passes with the fix).
 - **Verification:** Full suite passes. The smoke-run report made with the buggy chunks was deleted, and the baseline was recorded after the fix. TCP/IP Hit@5 fell from 0.50 to 0.25: the duplicate heading had been helping one record by chance.
 
+## 2026-12-07 — Each Ollama request took ~2.3 s through `localhost`
+
+- **Symptom:** Dense queries took 2.2 s each (p50), and indexing 2,094 chunks took 220 s. The time was the same for 1 text or 32 texts per request.
+- **Root Cause:** On this Windows machine `localhost` resolves to IPv6 `::1` first. Ollama listens on IPv4 `127.0.0.1`, so every new connection waited about 2.2 s before falling back.
+- **Fix:** The default and configured base URL is now `http://127.0.0.1:11434`.
+- **Tests Added:** None automated, since this is environment-specific. It is documented in ADR-0004 and retrieval-design.md.
+- **Verification:**
+  - Measured 2,327 ms through `localhost` vs 123 ms through `127.0.0.1` for one text.
+  - Re-ran both experiments: rankings identical, query p50 136 ms, and a cold corpus embedding now takes 54 s.
+  - The reports with wrong timing were replaced.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**

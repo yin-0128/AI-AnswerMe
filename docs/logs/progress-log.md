@@ -131,3 +131,35 @@
   - Symbol-font arrows (`U+F0AE`) not normalised during ingestion.
 - **Tests:** 90 passed; ruff clean.
 - **Next (needs approval):** a dense-retrieval experiment (embedding model and runtime choice, ADR-0004), then hybrid with RRF if justified.
+
+## 2026-12-07 — Phase 3: dense and hybrid retrieval experiments
+
+- **Owner approved** Ollama + Qwen3-Embedding for dense retrieval. Pulled `qwen3-embedding:0.6b` (digest `ac6da0dfba84`, Q8_0, 1024 dimensions). It runs 100% on the GPU and uses about 2.4 GB VRAM.
+- **Implemented:**
+  - Ollama embedder: standard library HTTP client, no new dependency;
+  - embedding cache keyed by chunk-text hash;
+  - dense exact-cosine index (numpy);
+  - Reciprocal Rank Fusion (RRF) hybrid;
+  - a retriever factory from config;
+  - 9 tests with a deterministic fake embedder.
+- **Results** on `eval-all-v0.2`, development split, 17 records:
+
+  | Config | MRR | Hit@5 | Recall@20 | nDCG@10 | Query p50 |
+  |---|---|---|---|---|---|
+  | `retrieval-0.1` BM25 | 0.311 | 0.471 | 0.542 | 0.298 | ~5 ms |
+  | `retrieval-0.2-dense` | 0.495 | 0.588 | 0.600 | 0.416 | 136 ms |
+  | `retrieval-0.3-hybrid` (RRF) | 0.367 | 0.529 | 0.599 | 0.380 | 170 ms |
+
+  - Dense is better on 6 records and worse on 2.
+  - Six figure- or diagram-dependent records are not found in the top 10 by any retriever.
+  - Pilot-sized: indicative only.
+- **Benchmarks:**
+  - a cold embedding of the corpus takes 54 s;
+  - GPU re-embedding is not bit-exact (max difference 0.007), so results reproduce exactly from the cache.
+- **Evidence notes added** to ADR-0004 (runtime, VRAM) and ADR-0005 (recommend no vector database for the MVP). Both stay *Proposed*.
+- **Tests:** 99 passed; ruff clean.
+- **Next (owner decisions):**
+  - make dense the default retriever?
+  - accept ADR-0005 "no vector store"?
+  - label more questions (Step A) so the validation split can be used;
+  - then Phase 4 grounded generation.

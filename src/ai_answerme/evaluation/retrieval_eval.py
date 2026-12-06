@@ -24,8 +24,8 @@ from ai_answerme.evaluation.retrieval_metrics import (
     record_metrics,
     required_pages,
 )
-from ai_answerme.retrieval.bm25 import BM25Index
 from ai_answerme.retrieval.chunking import chunk_corpus
+from ai_answerme.retrieval.retrievers import build_retriever
 
 
 class HeldOutSplitError(RuntimeError):
@@ -37,6 +37,7 @@ class RetrievalPaths:
     processed_root: Path
     dataset: Path
     reports_dir: Path
+    indexes_root: Path | None = None  # embedding caches; default <processed_root>/../indexes
 
 
 def load_documents(processed_root: Path) -> list[SourceDocument]:
@@ -56,8 +57,13 @@ def _sha256(path: Path) -> str:
 
 
 def run_retrieval_eval(
-    config: dict, paths: RetrievalPaths, split: str | None = None, allow_test: bool = False
+    config: dict,
+    paths: RetrievalPaths,
+    split: str | None = None,
+    allow_test: bool = False,
+    embedder=None,
 ) -> dict:
+    """``embedder`` overrides the configured embedding runtime (used by tests)."""
     split = split or config["evaluation"]["split"]
     if split == "test" and not allow_test:
         raise HeldOutSplitError("the test split is held out; pass allow_test only for final runs")
@@ -78,11 +84,15 @@ def run_retrieval_eval(
         "".join(c.model_dump_json() + "\n" for c in chunks), encoding="utf-8", newline="\n"
     )
 
-    retriever_cfg = config["retriever"]
-    if retriever_cfg["type"] != "bm25":
-        raise ValueError(f"unknown retriever: {retriever_cfg['type']}")
+    indexes_root = paths.indexes_root or paths.processed_root.parent / "indexes"
     t0 = time.perf_counter()
-    index = BM25Index(chunks, k1=retriever_cfg["k1"], b=retriever_cfg["b"])
+    index, retriever_info = build_retriever(
+        config["retriever"],
+        chunks,
+        indexes_root / "embeddings",
+        config["chunking"]["version"],
+        embedder,
+    )
     index_seconds = time.perf_counter() - t0
 
     records = [
@@ -142,6 +152,7 @@ def run_retrieval_eval(
             "max_words": max((c.token_count for c in chunks), default=0),
             "split_pages": len({c.parent_id for c in chunks if c.parent_id}),
         },
+        "retriever_info": retriever_info,
         "environment": {"python": platform.python_version(), "platform": platform.platform()},
         "timing": {
             "index_seconds": round(index_seconds, 3),
@@ -155,6 +166,15 @@ def run_retrieval_eval(
         },
         "per_record": rows,
     }
+
+
+def _retriever_summary(cfg: dict) -> str:
+    if cfg["type"] == "hybrid":
+        parts = " + ".join(_retriever_summary(c) for c in cfg["components"])
+        return f"RRF(k={cfg.get('rrf_k', 60)}, candidates={cfg['candidates']}) of [{parts}]"
+    if cfg["type"] == "dense":
+        return f"dense {cfg['embedder']['model']}"
+    return f"bm25 k1={cfg['k1']} b={cfg['b']}"
 
 
 def _hit_summary(chunk: Chunk, score: float, rank: int, labels) -> dict:
@@ -182,7 +202,8 @@ def write_report(result: dict, reports_dir: Path, show_top: int = 5) -> Path:
         "",
         f"- Config `{cfg['config_version']}`: chunking `{cfg['chunking']['version']}` "
         f"(strategy {cfg['chunking']['strategy']}, max {cfg['chunking']['max_words']} words), "
-        f"retriever {cfg['retriever']}",
+        f"retriever `{cfg['retriever']['type']}`: {_retriever_summary(cfg['retriever'])}",
+        f"- Retriever info: {result['retriever_info'] or '-'}",
         f"- Corpus `{result['corpus_version']}` · dataset `{result['dataset']['path']}` "
         f"(sha256 {result['dataset']['sha256'][:12]}) · split `{result['split']}` · "
         f"{result['records']} records",
