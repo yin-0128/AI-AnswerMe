@@ -1,6 +1,6 @@
 # Retrieval Design
 
-**Status:** Phase 3. BM25 baseline, dense and hybrid experiments run (2026-12-07). Default retriever not yet chosen (owner decision).
+**Status:** Phase 3. BM25 baseline, dense and hybrid experiments run (2026-12-07). **Default: dense** `retrieval-0.2-dense` (owner decision 2026-12-07); no vector database (ADR-0005 accepted).
 
 ## 1. Pipeline
 
@@ -9,7 +9,7 @@ processed documents ──► chunking ──► index ────────�
 (canonical-doc/0.1)     (chunk-page)   BM25 | dense | hybrid (RRF)
 ```
 
-| Step | Code | Config (`configs/retrieval.json`) |
+| Step | Code | Config (`configs/retrieval.json` = default; alternatives in `configs/experiments/`) |
 |---|---|---|
 | Chunking | `retrieval/chunking.py` | `chunking.version`, `strategy`, `max_words` |
 | BM25 index and search | `retrieval/bm25.py` | `retriever.k1`, `retriever.b` |
@@ -118,7 +118,7 @@ Leaving out the parent context helps TCP/IP but hurts the other two subjects, so
 
 ## 6. Next experiments (one variable each, development split)
 
-1. **Choose the default retriever (owner decision).** The recommendation is dense (`retrieval-0.2-dense`). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.
+1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.
 2. **Label more questions (Step A).** This is the biggest lever for trustworthy comparisons. The validation split is still empty.
 3. **Query handling for long parent contexts.** For example, weight the subquestion text above the context.
 4. **Ingestion: map Symbol-font private-use arrows to `→`.** This needs a `pptx` format version bump.

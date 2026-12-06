@@ -163,3 +163,8 @@
   - accept ADR-0005 "no vector store"?
   - label more questions (Step A) so the validation split can be used;
   - then Phase 4 grounded generation.
+
+## 2026-12-07 — Owner decisions: dense default, no vector database
+
+- **Default retriever:** dense `retrieval-0.2-dense` is now `configs/retrieval.json`. The BM25 baseline moved to `configs/experiments/retrieval-0.1-bm25.json`.
+- **Vector store:** ADR-0005 accepted. No vector database for the MVP; numpy exact search plus the `.npz` cache. `QDRANT_*` removed from `.env.example`.
