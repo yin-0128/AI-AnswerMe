@@ -186,3 +186,12 @@
   1. Review the three `.draft.docx` copies in Word, correct them, add diagram images, and set status, reviewer and date.
   2. Replace the originals.
   3. Re-run the converter and build `eval-all-v0.3`.
+
+## 2026-12-07 — Answer models pulled; VRAM and speed spike
+
+- **Pulled** `qwen3:8b` and `qwen3:4b` (both Q4_K_M).
+- **Spike** `scripts/benchmarks/ollama_fit.py`:
+  - 8B warm: 46 tok/s, 100% GPU, but it does not fit next to the embedder (Ollama evicts it).
+  - 4B: fits with the embedder, 80 tok/s, but leaks its reasoning text despite `think: false`.
+  - Details are in ADR-0004.
+- **Next (Phase 4):** choose how to handle the 8B and embedder memory conflict (query embedding on CPU vs model swapping vs 4B), then implement grounded generation.

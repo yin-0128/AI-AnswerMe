@@ -35,3 +35,20 @@ Model choice stays reversible. All runs record the model tag, quantisation and r
 - **Use `http://127.0.0.1:11434`, not `localhost`.** On this Windows machine `localhost` adds about 2.2 s per request (see fix log).
 - **Reproducibility.** Re-embedding the same text on the GPU changes vectors slightly (max absolute difference 0.007). Results are exactly reproducible only from the cached vectors, which `data/indexes/embeddings/` provides.
 - **Retrieval quality.** See [retrieval-design.md §5](../../design/retrieval-design.md). Status stays *Proposed* until the answer model is benchmarked.
+
+## Evidence so far (2026-12-07, answer models)
+
+Owner approved pulling `qwen3:8b` (8.2B, Q4_K_M, digest `500a1f067a9f`) and `qwen3:4b` (4.0B, Q4_K_M, `359d7dd4bcda`). Ollama 0.30.11. Spike: `scripts/benchmarks/ollama_fit.py` (synthetic prompt). Other programs already used about 1.6 GB of VRAM at baseline.
+
+| Model | num_ctx | Loaded with embedder? | GPU share | Total VRAM used | Warm speed |
+|---|---|---|---|---|---|
+| qwen3:8b | 8192 | **No.** Ollama evicted the embedder | 100% | 7.5 GB of 8.2 GB | 46 tok/s |
+| qwen3:8b | 4096 | No | 100% | 7.0 GB | 46.5 tok/s |
+| qwen3:4b | 8192 | Yes | 100% | 7.7 GB | 80 tok/s |
+
+- **The first cold run of the 8B is slow:** 12 tok/s and a TTFT of 36 s including loading. Warm reloads take about 4 s.
+- **Consequence for Phase 4.** The 8B and the embedder do not fit on the GPU together. Every question would swap models, about 4 s each way. Options to measure:
+  - (a) embed queries on the CPU (the 0.6B embedder);
+  - (b) a smaller embedder context;
+  - (c) the 4B answer model, which fits.
+- **Problem with qwen3:4b.** `"think": false` is not honoured for it: the reasoning appears inside `response` ("Hmm, the user wants me to…"). The 8B honours the flag. Before using the 4B, test a `/no_think` prompt, an instruct-only tag, or the Ollama update offered (0.40.21). Updating changes the runtime version, so it needs owner approval.
