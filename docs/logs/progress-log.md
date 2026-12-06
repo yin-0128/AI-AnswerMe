@@ -195,3 +195,21 @@
   - 4B: fits with the embedder, 80 tok/s, but leaks its reasoning text despite `think: false`.
   - Details are in ADR-0004.
 - **Next (Phase 4):** choose how to handle the 8B and embedder memory conflict (query embedding on CPU vs model swapping vs 4B), then implement grounded generation.
+
+## 2026-12-07 — Step B reviewed; `eval-all-v0.3` built
+
+- **Key-point numbering fix:** see the fix log. Committed as `e72d362`.
+- **Owner review:**
+  - The owner reviewed all 17 draft records in Word. 16 are now `verified` (reviewer kow, 2026-12-07) and TCP/IP Q1(c) is `insufficient_evidence`.
+  - Answer diagrams for OS Q1A and Q1C-III were drawn in draw.io. The sources are in `data/assets/editable_sources/`, named `<asset_id>.drawio`.
+  - Relevant locations of 5 records were revised (see retrieval-design.md §5a).
+- **Notes correction:**
+  - A find-and-replace of "draft" → "verified" had turned the reviewer notes into "Verified by Claude … needs owner review".
+  - With the owner's approval, Claude rewrote the notes only, to "Drafted by Claude …; reviewed and accepted by kow". Open questions the owner had already settled were reworded as decisions.
+  - Verified that only the notes field changed.
+- **Dataset:**
+  - Backed up the originals, then replaced them with the reviewed copies. Backups are in `data/evaluation/authoring/backups/`.
+  - Conversion: 0 errors, 0 warnings.
+  - Built `eval-all-v0.3`: 17 records, all `development`.
+- **Retrieval re-run on v0.3:** dense MRR 0.573, Hit@5 0.706, Recall@20 0.703. Dense remains the best. The rise from v0.2 comes from the label changes, not from a system change.
+- **Next:** Phase 4 generation (pending the 8B/embedder memory decision) and Step A labels for the validation papers.

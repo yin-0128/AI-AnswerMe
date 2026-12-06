@@ -62,6 +62,32 @@ These are fixed in `retrieval_metrics.py` and were defined before scores were in
 - **nDCG@K:** gain is 2^rel − 1; the ideal ranking is taken over all chunks of the subject.
 - **Held-out split.** The `test` split is refused unless `--allow-test` is passed.
 
+## 5a. Results on `eval-all-v0.3` (same configs and corpus `5c9e1a59c3de`, 2026-12-07)
+
+v0.3 contains the owner-reviewed reference answers. During that review the owner also revised the relevant locations of 5 records:
+- OOSAD Q1A: added p21.
+- OS Q1B-V: removed slide 37.
+- OS Q1C-I and Q1C-III: `os_notes_01` added as the main source.
+- TCP/IP Q1B: added p9.
+
+**These scores rose because the labels changed, not because retrieval improved.** Compare configs only within the same dataset version.
+
+| Config | Hit@5 | Hit@10 | Recall@10 | Recall@20 | MRR | nDCG@10 | Query p50 |
+|---|---|---|---|---|---|---|---|
+| `retrieval-0.1` BM25 | 0.471 | 0.588 | 0.358 | 0.513 | 0.297 | 0.287 | 4 ms |
+| `retrieval-0.2-dense` (default) | **0.706** | **0.706** | **0.534** | **0.703** | **0.573** | **0.467** | 135 ms |
+| `retrieval-0.3-hybrid` | 0.529 | **0.706** | 0.532 | 0.687 | 0.369 | 0.394 | 143 ms |
+
+MRR per subject:
+
+| Subject | BM25 | Dense | Hybrid |
+|---|---|---|---|
+| OOSAD | 0.833 | 0.875 | 1.000 |
+| Operating Systems | 0.120 | 0.471 | 0.161 |
+| TCP/IP | 0.156 | 0.500 | 0.208 |
+
+Dense remains the best retriever overall. Most of the gain on OS comes from the new `os_notes_01` labels, which dense ranks highly.
+
 ## 5. Results (`eval-all-v0.2`, development split, 17 records, corpus `5c9e1a59c3de`)
 
 These come from 17 pilot records, so they are indicative only. Every record is in the development split, so these numbers can be used to guide changes.
