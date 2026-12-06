@@ -109,3 +109,25 @@
 - **Tests:** 77 passed; ruff clean.
 - **Known limitations:** no OCR of image-only slides/pages; no per-file parse timeout; 8 OS elements before a deck's first title have no heading.
 - **Next (needs approval):** Phase 3: structure-aware chunking and a retrieval baseline (BM25 first, then dense), evaluated on `eval-all-v0.2` relevant locations.
+
+## 2026-12-07 — Phase 3 start: chunking and BM25 retrieval baseline
+
+- **Implemented** (see `docs/design/retrieval-design.md`):
+  - `Chunk` model;
+  - page/slide chunking `chunk-page-0.1` with a heading prefix, split at element boundaries above 300 words;
+  - BM25 (in-house, no new dependency), with a tokenizer that keeps IP/CIDR and dotted or hyphenated terms;
+  - retrieval metrics (Hit@K, page-level Recall@K, Precision@K, MRR, nDCG@10);
+  - an experiment runner (`scripts/eval_retrieval.py`) that writes self-describing reports. The test split is refused by default.
+- **Baseline** `retrieval-0.1` on `eval-all-v0.2`, development split, 17 records, corpus `5c9e1a59c3de`, 2,122 chunks:
+  - Hit@10 0.588, Recall@20 0.542, MRR 0.311, nDCG@10 0.298;
+  - MRR by subject: OOSAD 0.833, OS 0.148, TCP/IP 0.156;
+  - query p50 ~4 ms.
+- **Ablation** `retrieval-0.1-noctx` (no parent context): MRR 0.280, so the parent context is kept.
+- These are pilot-sized results: indicative only.
+- **Main failure causes:**
+  - questions depend on a figure in the exam paper;
+  - wording mismatch (the case for dense retrieval);
+  - diagram slides with few words;
+  - Symbol-font arrows (`U+F0AE`) not normalised during ingestion.
+- **Tests:** 90 passed; ruff clean.
+- **Next (needs approval):** a dense-retrieval experiment (embedding model and runtime choice, ADR-0004), then hybrid with RRF if justified.

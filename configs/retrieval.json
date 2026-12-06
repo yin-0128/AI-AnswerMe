@@ -1,0 +1,8 @@
+{
+  "config_version": "retrieval-0.1",
+  "notes": "Baseline: one chunk per page/slide, BM25 (own implementation), query = parent context + subquestion text, subject filter. Change one variable per experiment and bump config_version. See docs/design/retrieval-design.md.",
+  "chunking": {"version": "chunk-page-0.1", "strategy": "page", "max_words": 300},
+  "retriever": {"type": "bm25", "k1": 1.2, "b": 0.75},
+  "query": {"include_parent_context": true},
+  "evaluation": {"ks": [5, 10, 20], "ndcg_k": 10, "split": "development"}
+}

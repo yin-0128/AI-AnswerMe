@@ -46,6 +46,8 @@ Implemented as schema `canonical-doc/0.1` in `src/ai_answerme/domain/corpus.py`.
 
 ### 1.3 `Chunk`
 
+Implemented in `domain/corpus.py`; written to `data/processed/chunks/<chunking_config_version>.jsonl`. Strategy: [retrieval-design.md §2](../design/retrieval-design.md#2-chunking-chunk-page-01).
+
 | Field | Type | Notes |
 |---|---|---|
 | `chunk_id` | str | Deterministic: hash of (`source_id`, element IDs, `chunking_config_version`) |
@@ -53,9 +55,9 @@ Implemented as schema `canonical-doc/0.1` in `src/ai_answerme/domain/corpus.py`.
 | `pages` | list[int] | Pages/slides covered |
 | `heading_path` | list[str] | |
 | `element_ids` | list[str] | Provenance back to elements |
-| `parent_id` | str \| null | For parent-child retrieval |
+| `parent_id` | str \| null | `<source_id>#p<page>` when a large page is split into parts; null otherwise |
 | `text` | str | Text that is indexed |
-| `token_count` | int | |
+| `token_count` | int | Whitespace word count for now (approximation, until a model tokenizer is selected) |
 | `chunking_config_version` | str | |
 
 ### 1.4 `Citation` (in answers)

@@ -1,6 +1,6 @@
 # Evaluation Framework
 
-**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-06
+**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-07
 
 Each stage is evaluated separately before end-to-end scores are trusted. Dataset rules are in [dataset-governance.md](dataset-governance.md).
 
@@ -19,7 +19,7 @@ Each stage is evaluated separately before end-to-end scores are trusted. Dataset
 
 ## 2. Relevance definition
 
-A retrieved chunk counts as **relevant** if its `source_id` matches and its `pages` overlap a `relevant_locations` entry. Graded relevance (2/1) feeds nDCG. Because chunking strategies differ, metrics are computed at the **page level** (deduplicated pages in rank order) as well as the chunk level, so strategies can be compared fairly.
+A retrieved chunk counts as **relevant** if its `source_id` matches and its `pages` overlap a `relevant_locations` entry. Graded relevance (2/1) feeds nDCG. Recall@K is computed at the **page level** (share of required pages covered by the top K chunks); the other metrics are computed over ranked chunks. With the current one-chunk-per-page strategy the two levels coincide except for split pages. If a strategy with multi-page chunks is tested, add page-level ranking (deduplicated pages in rank order) before comparing. Exact definitions: [retrieval-design.md §4](../design/retrieval-design.md#4-metric-definitions).
 
 ## 3. Experiment protocol
 
@@ -27,7 +27,7 @@ A retrieved chunk counts as **relevant** if its `source_id` matches and its `pag
 2. Run the baseline and record its full config ([system-architecture.md §5](../architecture/system-architecture.md#5-versioning-and-reproducibility)).
 3. Change **one** variable.
 4. Re-run on the same data. Compare, and **inspect per-question wins and losses**, not only averages.
-5. Save to `reports/experiments/<experiment_id>/` (`config.json`, `metrics.json`, `per_question.csv`, `notes.md`).
+5. Save the results. Retrieval experiments write `reports/retrieval/<timestamp>-<config_version>.{json,md}`, which hold the config, metrics and per-question results. Interpretation goes into [retrieval-design.md §5](../design/retrieval-design.md#5-results-eval-all-v02-development-split-17-records-corpus-5c9e1a59c3de) and the progress log.
 
 The first baselines are BM25 (lexical) and one dense embedder, both on slide/page chunks.
 

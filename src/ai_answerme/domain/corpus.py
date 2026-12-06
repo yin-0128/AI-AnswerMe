@@ -93,3 +93,18 @@ class SourceDocument(_Strict):
     pages: list[PageSummary] = Field(default_factory=list)
     dropped_notes: list[DroppedNote] = Field(default_factory=list)
     warnings: list[str] = Field(default_factory=list)
+
+
+class Chunk(_Strict):
+    """A retrievable unit built from consecutive elements of one source (data-schema.md §1.3)."""
+
+    chunk_id: str
+    subject_id: SubjectId
+    source_id: str
+    pages: list[int] = Field(min_length=1)
+    heading_path: list[str] = Field(default_factory=list)
+    element_ids: list[str] = Field(min_length=1)
+    parent_id: str | None = None
+    text: str
+    token_count: int = Field(ge=0)
+    chunking_config_version: str

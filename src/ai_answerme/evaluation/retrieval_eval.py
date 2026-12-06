@@ -1,0 +1,226 @@
+"""Retrieval experiment runner: chunk the corpus, index, query with evaluation questions, score.
+
+Every run writes a self-describing report (config, corpus version, dataset version and hash,
+environment, per-record results with the retrieved chunks) so results are reproducible and
+misses can be inspected. The held-out ``test`` split is refused unless explicitly allowed.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import platform
+import statistics
+import time
+from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
+
+from ai_answerme.domain.corpus import Chunk, SourceDocument
+from ai_answerme.evaluation.retrieval_metrics import (
+    chunk_relevance,
+    labels_from_record,
+    mean_metrics,
+    record_metrics,
+    required_pages,
+)
+from ai_answerme.retrieval.bm25 import BM25Index
+from ai_answerme.retrieval.chunking import chunk_corpus
+
+
+class HeldOutSplitError(RuntimeError):
+    pass
+
+
+@dataclass
+class RetrievalPaths:
+    processed_root: Path
+    dataset: Path
+    reports_dir: Path
+
+
+def load_documents(processed_root: Path) -> list[SourceDocument]:
+    files = sorted((processed_root / "documents").rglob("*.json"))
+    return [SourceDocument.model_validate_json(f.read_text(encoding="utf-8")) for f in files]
+
+
+def build_query(record: dict, include_parent_context: bool) -> str:
+    q = record["question"]
+    parts = [q.get("parent_context")] if include_parent_context else []
+    parts.append(q["text"])
+    return "\n".join(p for p in parts if p)
+
+
+def _sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def run_retrieval_eval(
+    config: dict, paths: RetrievalPaths, split: str | None = None, allow_test: bool = False
+) -> dict:
+    split = split or config["evaluation"]["split"]
+    if split == "test" and not allow_test:
+        raise HeldOutSplitError("the test split is held out; pass allow_test only for final runs")
+
+    docs = load_documents(paths.processed_root)
+    if not docs:
+        raise FileNotFoundError(f"no processed documents under {paths.processed_root}")
+    manifest_path = paths.processed_root / "corpus_manifest.json"
+    corpus_version = (
+        json.loads(manifest_path.read_text("utf-8"))["corpus_version"]
+        if manifest_path.is_file()
+        else None
+    )
+    chunks = chunk_corpus(docs, config["chunking"])
+    chunk_file = paths.processed_root / "chunks" / f"{config['chunking']['version']}.jsonl"
+    chunk_file.parent.mkdir(parents=True, exist_ok=True)
+    chunk_file.write_text(
+        "".join(c.model_dump_json() + "\n" for c in chunks), encoding="utf-8", newline="\n"
+    )
+
+    retriever_cfg = config["retriever"]
+    if retriever_cfg["type"] != "bm25":
+        raise ValueError(f"unknown retriever: {retriever_cfg['type']}")
+    t0 = time.perf_counter()
+    index = BM25Index(chunks, k1=retriever_cfg["k1"], b=retriever_cfg["b"])
+    index_seconds = time.perf_counter() - t0
+
+    records = [
+        json.loads(line)
+        for line in paths.dataset.read_text(encoding="utf-8").splitlines()
+        if line.strip()
+    ]
+    records = [r for r in records if r["dataset_split"] == split and r["relevant_locations"]]
+    ks = config["evaluation"]["ks"]
+    ndcg_k = config["evaluation"]["ndcg_k"]
+    depth = max(max(ks), ndcg_k)
+    pages_with_chunks = {(c.source_id, p) for c in chunks for p in c.pages}
+    pool_by_subject: dict[str, list[tuple[str, list[int]]]] = {}
+    for c in chunks:
+        pool_by_subject.setdefault(c.subject_id, []).append((c.source_id, c.pages))
+
+    rows, latencies = [], []
+    for record in records:
+        query = build_query(record, config["query"]["include_parent_context"])
+        labels = labels_from_record(record)
+        t = time.perf_counter()
+        hits = index.search(query, depth, subject_id=record["subject_id"])
+        latencies.append((time.perf_counter() - t) * 1000)
+        ranked = [(h.chunk.source_id, h.chunk.pages) for h in hits]
+        metrics = record_metrics(
+            ranked, labels, pool_by_subject.get(record["subject_id"], []), ks, ndcg_k
+        )
+        required = required_pages(labels)
+        rows.append(
+            {
+                "record_id": record["record_id"],
+                "subject_id": record["subject_id"],
+                "question_type": record["question_type"],
+                "query": query,
+                "metrics": metrics,
+                "required_pages": sorted(f"{s}#p{p}" for s, p in required),
+                "unreachable_required_pages": sorted(
+                    f"{s}#p{p}" for s, p in required if (s, p) not in pages_with_chunks
+                ),
+                "retrieved": [_hit_summary(h.chunk, h.score, h.rank, labels) for h in hits],
+            }
+        )
+
+    by_subject: dict[str, list[dict]] = {}
+    for row in rows:
+        by_subject.setdefault(row["subject_id"], []).append(row["metrics"])
+    return {
+        "experiment_id": datetime.now().strftime("%Y%m%d-%H%M%S"),
+        "config": config,
+        "split": split,
+        "dataset": {"path": paths.dataset.name, "sha256": _sha256(paths.dataset)},
+        "corpus_version": corpus_version,
+        "chunks": {
+            "file": str(chunk_file.relative_to(paths.processed_root.parent.parent)),
+            "count": len(chunks),
+            "median_words": statistics.median(c.token_count for c in chunks) if chunks else 0,
+            "max_words": max((c.token_count for c in chunks), default=0),
+            "split_pages": len({c.parent_id for c in chunks if c.parent_id}),
+        },
+        "environment": {"python": platform.python_version(), "platform": platform.platform()},
+        "timing": {
+            "index_seconds": round(index_seconds, 3),
+            "query_ms_p50": round(statistics.median(latencies), 2) if latencies else None,
+            "query_ms_max": round(max(latencies), 2) if latencies else None,
+        },
+        "records": len(rows),
+        "metrics": mean_metrics([r["metrics"] for r in rows]),
+        "metrics_by_subject": {
+            s: {"records": len(m), **mean_metrics(m)} for s, m in sorted(by_subject.items())
+        },
+        "per_record": rows,
+    }
+
+
+def _hit_summary(chunk: Chunk, score: float, rank: int, labels) -> dict:
+    return {
+        "rank": rank,
+        "chunk_id": chunk.chunk_id,
+        "location": f"{chunk.source_id}#p{','.join(map(str, chunk.pages))}",
+        "score": score,
+        "relevance": chunk_relevance(chunk.source_id, chunk.pages, labels),
+        "heading": " > ".join(chunk.heading_path),
+    }
+
+
+def write_report(result: dict, reports_dir: Path, show_top: int = 5) -> Path:
+    reports_dir.mkdir(parents=True, exist_ok=True)
+    stem = f"{result['experiment_id']}-{result['config']['config_version']}"
+    (reports_dir / f"{stem}.json").write_text(
+        json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8"
+    )
+    cfg = result["config"]
+    m = result["metrics"]
+    keys = list(m)
+    lines = [
+        f"# Retrieval experiment {result['experiment_id']}",
+        "",
+        f"- Config `{cfg['config_version']}`: chunking `{cfg['chunking']['version']}` "
+        f"(strategy {cfg['chunking']['strategy']}, max {cfg['chunking']['max_words']} words), "
+        f"retriever {cfg['retriever']}",
+        f"- Corpus `{result['corpus_version']}` · dataset `{result['dataset']['path']}` "
+        f"(sha256 {result['dataset']['sha256'][:12]}) · split `{result['split']}` · "
+        f"{result['records']} records",
+        f"- Chunks: {result['chunks']['count']} (median {result['chunks']['median_words']} words,"
+        f" max {result['chunks']['max_words']}, {result['chunks']['split_pages']} pages split)",
+        f"- Timing: index {result['timing']['index_seconds']} s, "
+        f"query p50 {result['timing']['query_ms_p50']} ms",
+        "- Pilot-sized dataset: indicative only, not statistically strong evidence.",
+        "",
+        "| scope | records | " + " | ".join(keys) + " |",
+        "|---|---|" + "---|" * len(keys),
+        f"| all | {result['records']} | " + " | ".join(f"{m[k]:.3f}" for k in keys) + " |",
+    ]
+    for subject, sm in result["metrics_by_subject"].items():
+        lines.append(
+            f"| {subject} | {sm['records']} | " + " | ".join(f"{sm[k]:.3f}" for k in keys) + " |"
+        )
+    lines += ["", "## Per record", ""]
+    for row in result["per_record"]:
+        rm = row["metrics"]
+        lines.append(
+            f"### {row['record_id']} ({row['question_type']}) — MRR {rm['mrr']:.2f}, "
+            f"recall@10 {rm['recall@10']:.2f}"
+            if "recall@10" in rm
+            else f"### {row['record_id']} — MRR {rm['mrr']:.2f}"
+        )
+        lines.append(f"- Query: {row['query'][:200]!r}")
+        lines.append(f"- Required: {', '.join(row['required_pages'])}")
+        if row["unreachable_required_pages"]:
+            lines.append(
+                f"- **No indexed text on:** {', '.join(row['unreachable_required_pages'])}"
+            )
+        for hit in row["retrieved"][:show_top]:
+            lines.append(
+                f"  {hit['rank']}. rel {hit['relevance']} · {hit['location']} · "
+                f"{hit['score']:.2f} · {hit['heading'][:70]}"
+            )
+        lines.append("")
+    path = reports_dir / f"{stem}.md"
+    path.write_text("\n".join(lines), encoding="utf-8")
+    return path

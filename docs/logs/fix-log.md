@@ -42,6 +42,14 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
 - **Tests Added:** `test_format_version_bump_reparses_and_changes_corpus_version` (fails on the old key, passes with the fix).
 - **Verification:** New corpus version `5c9e1a59c3de` after the pptx-0.3 run.
 
+## 2026-12-07 — PDF chunks repeated their heading
+
+- **Symptom:** TCP/IP chunks began with the heading twice (for example "UCCN2243: IP Subnet rule #7" on two lines), which doubled its BM25 weight.
+- **Root Cause:** The chunker skipped only `title` elements that duplicate the heading prefix. Docling emits section headers as `heading` elements.
+- **Fix:** Skip both `title` and `heading` elements when they equal the current heading.
+- **Tests Added:** `test_pdf_heading_element_not_repeated_after_prefix` (fails on the old code, passes with the fix).
+- **Verification:** Full suite passes. The smoke-run report made with the buggy chunks was deleted, and the baseline was recorded after the fix. TCP/IP Hit@5 fell from 0.50 to 0.25: the duplicate heading had been helping one record by chance.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**
