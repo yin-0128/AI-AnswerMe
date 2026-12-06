@@ -1,0 +1,108 @@
+# Data Schema
+
+**Status:** Draft v0.1 for review (Phase 0) · **Last updated:** 2026-12-06
+
+These models will be implemented as Pydantic classes in `src/ai_answerme/domain/`. Field changes need a schema version bump and an entry here.
+
+## 1. Production domain (corpus)
+
+### 1.1 `SourceDocument`
+
+| Field | Type | Notes |
+|---|---|---|
+| `source_id` | str | `<subject_id>:<filename stem>`, e.g. `oosad:oosad_notes_03` |
+| `subject_id` | enum | `tcpip_internetworking` \| `oosad` \| `operating_systems` |
+| `source_type` | enum | `lecture_notes` (MVP only) |
+| `filename` | str | Original filename |
+| `relative_path` | str | Relative to `data/raw/` |
+| `sha256` | str | Hash of the original file bytes |
+| `file_format` | enum | `pdf` \| `pptx` |
+| `page_count` | int | Pages or slides |
+| `pdf_kind` | enum \| null | `text` \| `scanned` \| `mixed` (PDF only) |
+| `ingested_at` | datetime | |
+| `parser` | str | Parser name and version |
+
+### 1.2 `Element` (canonical representation)
+
+| Field | Type | Notes |
+|---|---|---|
+| `element_id` | str | `<source_id>#p<page>-e<n>` |
+| `source_id` | str | |
+| `page` | int | 1-based page or slide number |
+| `order` | int | Reading order within the page |
+| `type` | enum | `title` \| `heading` \| `paragraph` \| `list_item` \| `table` \| `figure` \| `caption` \| `code` \| `equation` \| `speaker_notes` |
+| `text` | str | Normalised text (table: Markdown rendering) |
+| `raw_text` | str \| null | Pre-normalisation text, for audit |
+| `table` | list[list[str]] \| null | Cell grid for tables |
+| `heading_path` | list[str] | E.g. `["Process Scheduling", "Round Robin"]` |
+| `bbox` | [float×4] \| null | PDF coordinates, if available |
+| `extraction_method` | enum | `native_text` \| `ocr` \| `pptx_shape` \| `pptx_table` \| `pptx_notes` |
+| `flags` | list[str] | E.g. `low_text`, `unextracted_visual`, `deduplicated`, `letter_spacing_repaired` |
+
+### 1.3 `Chunk`
+
+| Field | Type | Notes |
+|---|---|---|
+| `chunk_id` | str | Deterministic: hash of (`source_id`, element IDs, `chunking_config_version`) |
+| `subject_id`, `source_id` | str | Used for filtering |
+| `pages` | list[int] | Pages/slides covered |
+| `heading_path` | list[str] | |
+| `element_ids` | list[str] | Provenance back to elements |
+| `parent_id` | str \| null | For parent-child retrieval |
+| `text` | str | Text that is indexed |
+| `token_count` | int | |
+| `chunking_config_version` | str | |
+
+### 1.4 `Citation` (in answers)
+
+`chunk_id`, `source_id`, `filename`, `pages`, `heading_path`, `quote` (optional exact span). A citation is **valid** only if its `chunk_id` was in the context given to the model.
+
+## 2. Evaluation domain
+
+### 2.1 Evaluation record (JSONL, one object per subquestion), schema `eval-record/0.1`
+
+Follows CLAUDE.md §9.1, plus `schema_version` and `relevant_locations`:
+
+```json
+{
+  "schema_version": "eval-record/0.1",
+  "record_id": "OS-2024-T1-Q1A",
+  "subject_id": "operating_systems",
+  "exam": {"year": 2024, "session": null, "course_code": null, "paper_id": "OS-2024-T1",
+           "original_pdf": "os_exam_2024_t1.pdf", "original_pages": [2]},
+  "question": {"parent_number": "Q1", "parent_context": null, "subquestion_number": "a",
+               "text": "…", "marks": null, "original_page": 2},
+  "question_type": "short_answer",
+  "relevant_locations": [
+    {"source_id": "operating_systems:os_notes_04", "pages": [12, 13], "relevance": 2}
+  ],
+  "reference_answer": null,
+  "key_points": [],
+  "evidence": [],
+  "visual_assets": [],
+  "verification": {"status": "draft", "reviewer": null, "date": null, "notes": null},
+  "dataset_split": "development",
+  "notes": null
+}
+```
+
+The example above is illustrative only, not real exam content.
+
+Rules:
+
+- `marks`: `null` when unknown. `0` only if the paper states zero.
+- `question_type`: `definition` \| `short_answer` \| `explanation` \| `comparison` \| `calculation` \| `diagram` \| `essay` \| `other`.
+- `relevant_locations`: retrieval ground truth. It can be filled **before** any reference answer exists (Step A in [dataset-governance.md](../evaluation/dataset-governance.md)). `relevance`: 2 means the location contains the answer, 1 means partial or supporting.
+- `reference_answer`: `null` or `{"text": str, "content_blocks": [...]}`.
+- `key_points`: `[{"point": str, "marks": int|null}]`.
+- `evidence`: `[{"source_id", "filename", "page_or_slide", "section", "supporting_points": [str]}]`. Each entry supports specific answer points.
+- `verification.status`: `draft` \| `needs_review` \| `insufficient_evidence` \| `verified`. A `verified` record requires a non-empty `reference_answer` and a non-null `reviewer` and `date`.
+- `dataset_split`: `development` \| `validation` \| `test`.
+
+### 2.2 Asset manifest (`data/evaluation/assets-manifest.jsonl`)
+
+`asset_id` (e.g. `OS-2024-T1-Q1A-QIMG-01`), `record_id`, `role` (`question_image` \| `answer_image`), `path` (relative), `caption`, `source` (e.g. original PDF page), `editable_source_path`, `sha256`.
+
+### 2.3 Dataset versioning
+
+Files are named `data/evaluation/eval-<subject_id|all>-v<MAJOR>.<MINOR>.jsonl`. Each has a `CHANGELOG` entry in `data/evaluation/CHANGELOG.md` recording added, changed and removed records and their reasons.

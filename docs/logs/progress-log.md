@@ -25,3 +25,21 @@
   - `operating_systems` (`12` PPTXs, `641` slides): `35` zero-text slides (`33` in `os_notes_08.pptx` containing pictures + grouped/drawn shapes), `113` low-text slides, `21` tables, `129` grouped shapes, `5` SmartArt parts (`os_notes_11.pptx`), `234` media files (`.png`, `.jpeg`, `.wmf`, `.emf`, `.tmp`), `132` slides with non-empty speaker notes (`60,774+` chars).
 - **Pending user confirmation:**
   - Confirm Phase 0 discovery findings and approve drafting Phase 0 planning documents (`docs/architecture/`, ADRs, `docs/data/`, `docs/security/`, `docs/evaluation/`).
+
+## 2026-12-06 — Phase 0 (Review of prior work + planning documents)
+
+- **Reviewed prior (Gemini) session work:** corpus counts and file layout match the 2026-12-04 audit (13 PDF + 16 PPTX + 12 PPTX lecture notes; 68 transcripts; `past_year_papers/` empty). Scaffold, `pyproject.toml`, README and `.env.example` are sound.
+- **Fixed:** `.gitignore` (see fix log); removed stale `raw_notes/` and `raw_transcriptions/` entries; `data/evaluation/*` now private by default; added `.gitattributes` (LF normalisation); README setup section.
+- **Git:** initialised local repository on `main`; initial scaffold commit. Verified with `git check-ignore` that raw notes, processed data, evaluation data, `.env` and reports are ignored, and that `.gitkeep` placeholders are tracked.
+- **User approved** drafting the Phase 0 documents. Created:
+  - `docs/architecture/problem-statement.md` (incl. MVP acceptance criteria), `system-architecture.md`
+  - ADR-0001 modular monolith (accepted), ADR-0002 exclude transcripts (accepted), ADR-0003 raw data layout and Git policy (accepted), ADR-0004 local model runtime (proposed), ADR-0005 vector store (proposed)
+  - `docs/design/ingestion-design.md`, `docs/data/data-schema.md` (eval-record/0.1), `docs/data/docx-authoring-template.md`
+  - `docs/evaluation/evaluation-framework.md`, `dataset-governance.md`
+  - `docs/security/threat-model.md`, `docs/development/development-workflow.md`
+- **User clarified:** only lecture notes are present; exam papers are available **without answers**. Documented a two-step workflow: (A) label relevant lecture pages per question for retrieval evaluation; (B) human-authored, human-verified reference answers for generation evaluation.
+- **Open decisions (need user input):**
+  1. Include OS speaker notes (132 slides) as cited evidence? Recommendation: yes, as `speaker_notes` elements.
+  2. Review and approve the Phase 0 documents (exit condition for Phase 0).
+  3. Place exam papers in `data/raw/past_year_papers/<subject_id>/` (proposed naming `<prefix>_exam_<YYYY>_<session>.pdf`).
+- **Next:** Phase 1: create the Word template and implement the DOCX→JSONL converter with tests; begin Step A labelling of 3–4 subquestions per subject.

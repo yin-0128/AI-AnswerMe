@@ -1,0 +1,42 @@
+# Evaluation Framework
+
+**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-06
+
+Each stage is evaluated separately before end-to-end scores are trusted. Dataset rules are in [dataset-governance.md](dataset-governance.md).
+
+## 1. Stages and metrics
+
+| Stage | What is measured | How | Needs |
+|---|---|---|---|
+| Extraction | Text coverage per page; duplicate/garbled rate; tables kept as structure; count of unextracted visuals | Ingestion report + manual spot-check of ~10 pages per subject (incl. known problem pages) | Corpus only |
+| Chunking | Chunk size distribution; split tables/lists; provenance completeness (100% required) | Automated checks + spot-check | Corpus only |
+| Retrieval | Recall@5/10/20, Hit@K, MRR, nDCG@10, latency | Retrieved chunks vs `relevant_locations` (a chunk is relevant if it covers a labelled page) | Step A labels |
+| Reranking (optional) | Change in the retrieval metrics above vs added latency | Same | Step A labels |
+| Generation | Correctness, completeness, faithfulness, syllabus alignment, clarity (rubric 0–2 each) | Human rubric against reference answer + key points | Step B answers |
+| Citations | Citation validity (resolves to supplied chunk), citation precision (cited chunk supports the claim), coverage | Automated validity + human support check | Step B |
+| Abstention | Correct refusal on `insufficient_evidence` records; false refusals on answerable ones | Automated label + human check | Both |
+| Performance | P50/P95 latency, TTFT, tokens/s, peak RAM/VRAM, error rate | Benchmark script with hardware info recorded | — |
+
+## 2. Relevance definition
+
+A retrieved chunk counts as **relevant** if its `source_id` matches and its `pages` overlap a `relevant_locations` entry. Graded relevance (2/1) feeds nDCG. Because chunking strategies differ, metrics are computed at the **page level** (deduplicated pages in rank order) as well as the chunk level, so strategies can be compared fairly.
+
+## 3. Experiment protocol
+
+1. Fix the dataset version and split.
+2. Run the baseline and record its full config ([system-architecture.md §5](../architecture/system-architecture.md#5-versioning-and-reproducibility)).
+3. Change **one** variable.
+4. Re-run on the same data. Compare, and **inspect per-question wins and losses**, not only averages.
+5. Save to `reports/experiments/<experiment_id>/` (`config.json`, `metrics.json`, `per_question.csv`, `notes.md`).
+
+The first baselines are BM25 (lexical) and one dense embedder, both on slide/page chunks.
+
+## 4. LLM-as-judge
+
+It may be used for triage only, after calibration against at least 20 human-rated answers, with the rubric, model and prompt recorded. Human scores are reported separately and remain the authority on academic correctness. A hosted judge model would send course content off-machine, so it requires explicit approval.
+
+## 5. Reporting integrity
+
+- Pilot results are labelled **indicative** and include the sample size.
+- Regressions and failures are reported alongside improvements.
+- The `test` split is run only for milestone reports.

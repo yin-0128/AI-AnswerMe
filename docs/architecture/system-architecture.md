@@ -1,0 +1,101 @@
+# System Architecture
+
+**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-06
+**Decision basis:** [ADR-0001](architecture-decision-records/ADR-0001-modular-monolith.md)
+
+## 1. Overview
+
+AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) with clear module boundaries, run as one process on one local machine. Offline pipelines (ingestion, indexing, evaluation) run as CLI scripts. Question answering runs behind a thin API and UI.
+
+```text
+            OFFLINE (CLI scripts)                          ONLINE (per question)
+ ┌──────────────────────────────────────────┐   ┌──────────────────────────────────────┐
+ │ data/raw/lecture_notes/<subject>/*        │   │ Streamlit UI ──► FastAPI (later)      │
+ │        │                                  │   │                    │                 │
+ │        ▼                                  │   │                    ▼                 │
+ │ ingestion: validate → hash → source_id    │   │ application: AnswerQuestion use case │
+ │        │                                  │   │        │                             │
+ │        ▼                                  │   │        ▼                             │
+ │ document_processing: parse → normalise →  │   │ retrieval: subject filter → lexical  │
+ │   canonical document (elements+provenance)│   │   + dense → fusion → (rerank)        │
+ │        │                                  │   │        │                             │
+ │        ▼                                  │   │        ▼                             │
+ │ chunking → storage (data/processed/)      │   │ generation: context assembly →       │
+ │        │                                  │   │   grounded prompt → LLM → citation   │
+ │        ▼                                  │   │   validation → answer | insufficient │
+ │ indexing: sparse + vector (data/indexes/) │──►│                                      │
+ └──────────────────────────────────────────┘   └──────────────────────────────────────┘
+                     ▲                                            │
+                     │          evaluation (CLI): runs retrieval  │
+                     └──────────and generation against data/evaluation/*.jsonl
+                                → reports/<experiment_id>/
+```
+
+## 2. Modules and responsibilities
+
+| Module (`src/ai_answerme/…`) | Responsibility | Must not |
+|---|---|---|
+| `domain/` | Pydantic models: `SourceDocument`, `Element`, `Chunk`, `Citation`, `Answer`, `EvalRecord`. Pure, no I/O. | Import any other project module |
+| `config/` | Load settings from env and `.env`, plus versioned pipeline configs (parser, chunking, retrieval, prompt) | Hold secrets in code |
+| `ingestion/` | File validation (signature, size, zip limits), hashing, source IDs, ingestion reports | Parse content (delegates to `document_processing`) |
+| `document_processing/` | Format-specific parsers (PDF, PPTX), normalisation, canonical representation, chunking | Know about indexes or models |
+| `storage/` | Read and write canonical docs, chunks, manifests; index persistence | Contain retrieval logic |
+| `retrieval/` | Lexical and dense retrieval, metadata filtering, fusion, optional rerank; returns scored chunks with provenance | Generate text |
+| `generation/` | Context assembly, prompt templates (versioned), LLM client, citation parsing and validation, insufficient-evidence logic | Retrieve directly; it receives chunks |
+| `application/` | Use cases that coordinate modules (`ingest_corpus`, `answer_question`, `run_evaluation`) | Contain parsing or model details |
+| `evaluation/` | Dataset loading and validation, retrieval metrics, generation rubric capture, experiment reports | Write to the production corpus |
+| `api/` | FastAPI routes: request validation, then a call to `application` | Contain business logic |
+| `observability/` | Structured logging, correlation IDs, timing, resource metrics | Log secrets or full documents |
+
+**Dependency direction:** `api` → `application` → (`retrieval`, `generation`, `ingestion`, `document_processing`, `evaluation`) → (`storage`, `config`) → `domain`. Nothing depends on `api`. `observability` may be used by any module.
+
+## 3. Key data flows
+
+### 3.1 Ingestion (offline)
+
+1. Discover files under `data/raw/lecture_notes/<subject_id>/`. Only approved corpus folders are read ([ADR-0003](architecture-decision-records/ADR-0003-raw-data-layout.md)).
+2. Validate each file. Compute its SHA-256 and derive `source_id`.
+3. Parse into a canonical document: ordered elements, each with page/slide, heading path, element type and extraction method.
+4. Normalise deterministically. Chunk with structure awareness.
+5. Write the results to `data/processed/<corpus_version>/` and produce `reports/ingestion/<run_id>.json`.
+6. Build the sparse and vector indexes in `data/indexes/<index_version>/`.
+
+Details: [ingestion-design.md](../design/ingestion-design.md).
+
+### 3.2 Question answering (online)
+
+1. Receive the question and `subject_id`, and validate them.
+2. Retrieve the top-K chunks within the subject. Each carries scores and provenance.
+3. Assemble the context. Each chunk gets a citation handle (e.g. `[S3]`) that maps to `source_id` plus page/slide.
+4. The LLM answers from that context only, citing handles. If the evidence is insufficient, it says so.
+5. Post-processing checks that every cited handle exists in the supplied context. Unresolvable citations are removed and flagged.
+6. Return the answer, the resolved citations, the evidence snippets, and the versions used.
+
+### 3.3 Evaluation (offline)
+
+The evaluation runner loads a dataset version, runs retrieval and/or generation for each record, computes metrics and writes a versioned report. See [evaluation-framework.md](../evaluation/evaluation-framework.md).
+
+## 4. Production / evaluation separation
+
+| Production knowledge domain | Evaluation domain |
+|---|---|
+| `data/raw/lecture_notes/` | `data/raw/past_year_papers/` |
+| `data/processed/`, `data/indexes/` | `data/evaluation/` (JSONL, DOCX sources, manifests) |
+| | `data/assets/question_images/`, `answer_images/` |
+
+- Ingestion code reads **only** corpus folders, never `past_year_papers/`, `evaluation/` or `assets/`. A test enforces this.
+- Reference answers never enter an index. This prevents answer leakage.
+
+## 5. Versioning and reproducibility
+
+Every answer and evaluation report records these versions: `corpus_version` (set of source hashes), `parser_config`, `chunking_config`, `embedding_model`, `index_version`, `retrieval_config`, `llm_model` plus quantisation, `prompt_version` and `dataset_version`. Configs live in versioned files, not in code constants.
+
+## 6. Deployment (MVP)
+
+Single machine, single user. Python venv, plus Ollama as a local service ([ADR-0004](architecture-decision-records/ADR-0004-local-model-runtime.md)). The vector store is embedded or local ([ADR-0005](architecture-decision-records/ADR-0005-vector-store.md)). Docker is not required for the MVP and is not currently installed.
+
+## 7. Open decisions
+
+- Vector store and embedding/answer models: decided by Phase 3/4 benchmarks.
+- Whether OS speaker notes are corpus evidence: see [ingestion-design.md §5](../design/ingestion-design.md#5-open-decisions).
+- When to add FastAPI: the Streamlit UI could call `application` directly at first. Decide in Phase 5.
