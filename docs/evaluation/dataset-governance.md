@@ -56,7 +56,16 @@ Include a mix of question types, and at least one `insufficient_evidence` record
 - `test`: held out and run rarely. Not used for tuning prompts, retrieval or models.
 - Assign splits **by paper**, so all subquestions from one paper share a split. Duplicate and near-duplicate questions across years go in the same split.
 - Split assignments are recorded in each record and frozen per dataset version. Changing them requires approval and a version bump.
-- **Proposed** (needs owner approval before any labelling uses it), per subject: 3 papers `development`, 1 `validation`, 1 `test`. The test paper should be the **most recent** one (e.g. MAY2026 or DEC2025). That best reflects future exams, and it should be labelled last, so it is not looked at while the system is being tuned. Revisit after the near-duplicate check: a test question that repeats a development question moves with its group.
+- **Approved 2026-12-06** (owner), recorded in `configs/evaluation_dataset.json`, which is the single source of truth. Per subject: 3 papers `development`, 1 `validation`, and the most recent paper as `test`:
+
+  | Subject | development | validation | test |
+  |---|---|---|---|
+  | OOSAD (UCCD2003) | SEP2024, MAY2025, OCT2025 | DEC2025 | MAY2026 |
+  | OS (UCCD2103) | MAY2023, MAY2024, DEC2024 | MAY2025 | DEC2025 |
+  | TCP/IP (UCCN2243) | MAY2024, SEP2024, MAY2025 | OCT2025 | MAY2026 |
+
+  Label the test papers **last** and don't use them while tuning. If the converter flags a cross-split near-duplicate (**ACTION REQUIRED**), resolve it before using the dataset: move one of the questions, with approval and a version bump.
+- **Pilot papers** (generated 2026-12-06): `UCCD2103_MAY2024`, `UCCD2003_MAY2025`, `UCCN2243_MAY2025`, all `development`.
 
 ## 5. Leakage prevention
 

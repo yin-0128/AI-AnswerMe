@@ -53,3 +53,19 @@
 - **Backup tool:** `src/ai_answerme/storage/backup.py` + `scripts/backup_data.py` (verified ZIP with SHA-256 manifest, keeps newest N, refuses destinations inside the project). 5 unit tests pass. First backup written to `C:/Users/User/OneDrive/AI-AnswerMe-backups/` (58.4 MiB, 137 files, `testzip` clean).
 - **Docs:** new `docs/operations/setup-and-deployment.md` (per-phase install list, backup); README course codes; `.env.example` `BACKUP_DIR`; `pytest` `pythonpath = ["src"]`.
 - **Next:** owner approves the split proposal, then Phase 1 (Word template and DOCX→JSONL converter).
+
+## 2026-12-06 — Phase 1 (Word template + DOCX→JSONL converter)
+
+- **Approved (owner):** paper-level splits, recorded in `configs/evaluation_dataset.json` (single source of truth; the DOCX no longer carries `dataset_split`).
+- **Implemented:**
+  - `domain/evaluation.py`: Pydantic `eval-record/0.1` and asset-manifest models; `verified` requires answer, reviewer and date.
+  - `evaluation/docx_reader.py`: DOCX safety checks (extension, size, ZIP limits, macros); ordered blocks; inline PNG/JPG extraction; unsupported content reported, never dropped.
+  - `evaluation/docx_converter.py`: template parsing, record building, lecture-note and exam-PDF path resolution, cross-record checks (duplicate IDs, near-duplicates within and across papers, cross-split ACTION REQUIRED), outputs written only when error-free, Markdown report.
+  - `evaluation/docx_template.py` + `scripts/make_docx_template.py`: per-paper documents with metadata pre-filled; `scripts/convert_docx_to_jsonl.py` CLI (`--check` mode).
+  - Dependencies added: `pydantic>=2.14,<3`, `python-docx>=1.2,<2`. Project `.venv` created (`pip install -e .[dev]`).
+- **Tests:** 38 passed (33 new: models, converter happy path, 9 parametrised field errors, verification rules, duplicates, unknown paper/subject, unsupported content, image association, near-duplicates, input rejection, template round-trip). Mutation check: disabling the near-duplicate rule or the key-point reference check makes the corresponding test fail. Ruff lint and format clean.
+- **End-to-end with real folders (`--check`):** a filled synthetic document resolved `os_notes_04` and `UCCD2103_MAY2024.pdf` from `data/raw`, and flagged a non-existent `os_notes_99`. The generated pilot templates fail only on "QUESTION TEXT is empty", as expected. A PDF input is rejected.
+- **Pilot authoring documents generated** (private, `data/evaluation/authoring/`): `UCCD2103_MAY2024`, `UCCD2003_MAY2025`, `UCCN2243_MAY2025`, each with Q1(a), Q1(b), Q1(c), Q2(a) placeholder blocks. The owner adjusts headings to each paper's real numbering. `UCCD2103_MAY2024` has 5 questions with about 30+ subquestions, which confirms 5 papers per subject is ample.
+- **Docs:** `docx-authoring-template.md` (rewritten to match implementation), new `docx-to-jsonl-converter.md`, `data-schema.md`, `dataset-governance.md` (approved split table, pilot papers).
+- **Known limitations:** page numbers not yet checked against lecture-file page counts (needs the Phase 2 ingestion manifest); lexical near-duplicate detection only; equations, SmartArt and floating images are reported, not converted.
+- **Next:** owner fills the pilot documents (Step A first: question text + relevant locations; 3–4 subquestions per subject) and runs the converter. Then add a dataset-assembly step (`eval-all-v0.1.jsonl` + CHANGELOG) to finish the Phase 1 exit condition.

@@ -1,41 +1,57 @@
 # DOCX Authoring Template Specification
 
-**Status:** Draft for review (Phase 0; template file is created in Phase 1) · **Last updated:** 2026-12-06
+**Status:** Implemented (Phase 1) · **Last updated:** 2026-12-06
 
-Word is the human authoring interface. The DOCX→JSONL converter (Phase 1) turns a document that follows this template into [`eval-record/0.1`](data-schema.md#21-evaluation-record-jsonl-one-object-per-subquestion-schema-eval-record01) records. Use **one DOCX per exam paper**. Name it `<paper_id>.docx`.
+Word is the human authoring interface. The converter ([docx-to-jsonl-converter.md](docx-to-jsonl-converter.md)) turns a document that follows this template into [`eval-record/0.1`](data-schema.md#21-evaluation-record-jsonl-one-object-per-subquestion-schema-eval-record01) records. Use **one DOCX per exam paper**.
 
-## 1. Document structure
+## 1. Getting a document
 
-```text
-[Heading 1] PAPER METADATA
-  Two-column table: Field | Value
-    subject_id | course_code | course_title | year | session | paper_id |
-    original_pdf | exam_date | dataset_split
+Don't build one by hand. Generate it, so the metadata is pre-filled from `configs/evaluation_dataset.json`:
 
-[Heading 1] QUESTION Q1(a)            ← one block per independently answerable subquestion
-  [Heading 2] QUESTION METADATA
-    Table: parent_number | subquestion_number | marks | question_type | original_page
-  [Heading 2] PARENT CONTEXT          (shared stem text for Q1, or "none")
-  [Heading 2] QUESTION TEXT           (exact transcription)
-  [Heading 2] QUESTION ASSETS         (inline images only; one caption paragraph under each)
-  [Heading 2] RELEVANT LOCATIONS      Table: source_id | pages | relevance (1|2)
-  [Heading 2] REFERENCE ANSWER        (may be empty while status = draft)
-  [Heading 2] KEY POINTS              Numbered list; optional "(n marks)" suffix
-  [Heading 2] EVIDENCE REFERENCES     Table: source_id | page_or_slide | section | supports_points
-  [Heading 2] ANSWER ASSETS           (inline images; caption under each)
-  [Heading 2] VERIFICATION            Table: status | reviewer | date | notes
+```bash
+python scripts/make_docx_template.py --paper UCCD2103_MAY2024 --questions "Q1(a),Q1(b),Q2(a)"
+# -> data/evaluation/authoring/UCCD2103_MAY2024.docx  (private, not in Git; never overwritten)
 ```
 
-## 2. Rules
+A blank reference copy is kept at [templates/eval-paper-template.docx](templates/eval-paper-template.docx).
 
-- Labels must match exactly, in upper case. The converter matches them literally.
-- Leave a value cell **empty** when unknown. Never write `0` or a guessed value.
-- `marks` is only what the paper states.
-- `supports_points` refers to KEY POINTS numbers, e.g. `1, 3`.
-- Images must be **inline** (not floating), PNG or JPG. Floating images, text boxes, SmartArt, equations and embedded objects are reported by the converter as unsupported, never silently dropped.
-- Diagrams drawn for answers: keep the editable `.drawio`/`.pptx` in `data/assets/editable_sources/`, and paste an exported PNG inline.
-- Status rules: `verified` requires a reference answer, a reviewer and a date. Use `insufficient_evidence` when the lecture notes don't cover the question. In that case, write what the notes *do* say, or leave the answer blank.
+## 2. Structure
 
-## 3. Converter output
+```text
+(instructions — anything above PAPER METADATA is ignored)
 
-`data/evaluation/<paper_id>.jsonl` holds the records. Extracted images go to `data/assets/question_images/` and `answer_images/` with stable asset IDs. The validation report goes to `reports/conversion/<paper_id>.md`. A clean conversion does not mean the answers are academically correct.
+[Heading 1] PAPER METADATA
+  Field | Value: subject_id, course_code, course_title, year, session, paper_id, original_pdf, exam_date
+
+[Heading 1] QUESTION Q1(a)            ← numbering comes ONLY from this heading
+  [Heading 2] QUESTION METADATA       Field | Value: marks, question_type, original_page
+  [Heading 2] PARENT CONTEXT          shared stem of Q1, or the word "none"
+  [Heading 2] QUESTION TEXT           exact transcription (required)
+  [Heading 2] QUESTION ASSETS         inline images, caption paragraph under each
+  [Heading 2] RELEVANT LOCATIONS      source_id | pages | relevance
+  [Heading 2] REFERENCE ANSWER        paragraphs, lists, simple tables (may be empty in Step A)
+  [Heading 2] KEY POINTS              numbered list; optional "(n marks)" at the end
+  [Heading 2] EVIDENCE REFERENCES     source_id | page_or_slide | section | supports_points
+  [Heading 2] ANSWER ASSETS           inline images, caption paragraph under each
+  [Heading 2] VERIFICATION            Field | Value: status, reviewer, date, notes
+```
+
+**Not in the document:** `dataset_split`. It comes only from `configs/evaluation_dataset.json`, so there is a single source of truth.
+
+## 3. Rules
+
+| Item | Rule |
+|---|---|
+| Labels | Upper-case section labels must match exactly. Copy a whole QUESTION block to add one. |
+| Numbering | `QUESTION Q1`, `QUESTION Q1(a)`, `QUESTION Q3(b)(ii)` → record IDs `<paper_id>-Q1`, `-Q1A`, `-Q3B-II` |
+| Granularity | One block per **independently answerable** subquestion. Tiny linked parts (e.g. five 1-mark items of one table) may stay as one block. |
+| Unknown values | Leave empty. **Never** guess marks. An empty mark becomes `null`; `0` means a stated zero. |
+| `question_type` | `definition`, `short_answer`, `explanation`, `comparison`, `calculation`, `diagram`, `essay`, `other` |
+| Sources | Lecture file name without extension, e.g. `os_notes_04` (also accepted: `os_notes_04.pptx`, `operating_systems:os_notes_04`). It must exist in `data/raw/lecture_notes/<subject>/`. |
+| Pages | `12`, `12-14`, `12, 15`. Slide numbers for PPTX, page numbers for PDF. |
+| `relevance` | `2` = this location answers the question; `1` = partial or supporting |
+| `supports_points` | KEY POINTS numbers, e.g. `1, 3` |
+| Images | PNG/JPG, **In line with text**, only in the ASSETS sections, with one caption paragraph directly under each. Keep editable diagram sources in `data/assets/editable_sources/`. |
+| Status | `draft` → `needs_review` → `verified` (needs answer, reviewer and date `YYYY-MM-DD`). Use `insufficient_evidence` when the notes don't cover the question. |
+
+Floating images, equations, text boxes, SmartArt, charts, embedded objects and nested tables are **reported** by the converter as not extracted. Replace them with an inline PNG, or with plain text.

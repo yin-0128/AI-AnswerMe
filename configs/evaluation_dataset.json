@@ -1,0 +1,38 @@
+{
+  "config_version": "1.0",
+  "approved": "2026-12-06",
+  "notes": "Paper-level split assignment approved by the project owner (dataset-governance.md §4). Changing a split requires approval and a dataset version bump.",
+  "subjects": {
+    "oosad": {
+      "course_code": "UCCD2003",
+      "title": "Object-Oriented System Analysis and Design (OOSAD)"
+    },
+    "operating_systems": {
+      "course_code": "UCCD2103",
+      "title": "Operating Systems"
+    },
+    "tcpip_internetworking": {
+      "course_code": "UCCN2243",
+      "title": "TCP/IP Internetworking, Internetwork Principles & Practices"
+    }
+  },
+  "papers": {
+    "UCCD2003_SEPTEMBER2024": {"subject_id": "oosad", "split": "development"},
+    "UCCD2003_MAY2025": {"subject_id": "oosad", "split": "development"},
+    "UCCD2003_OCTOBER2025": {"subject_id": "oosad", "split": "development"},
+    "UCCD2003_DECEMBER2025": {"subject_id": "oosad", "split": "validation"},
+    "UCCD2003_MAY2026": {"subject_id": "oosad", "split": "test"},
+
+    "UCCD2103_MAY2023": {"subject_id": "operating_systems", "split": "development"},
+    "UCCD2103_MAY2024": {"subject_id": "operating_systems", "split": "development"},
+    "UCCD2103_DECEMBER2024": {"subject_id": "operating_systems", "split": "development"},
+    "UCCD2103_MAY2025": {"subject_id": "operating_systems", "split": "validation"},
+    "UCCD2103_DECEMBER2025": {"subject_id": "operating_systems", "split": "test"},
+
+    "UCCN2243_MAY2024": {"subject_id": "tcpip_internetworking", "split": "development"},
+    "UCCN2243_SEPTEMBER2024": {"subject_id": "tcpip_internetworking", "split": "development"},
+    "UCCN2243_MAY2025": {"subject_id": "tcpip_internetworking", "split": "development"},
+    "UCCN2243_OCTOBER2025": {"subject_id": "tcpip_internetworking", "split": "validation"},
+    "UCCN2243_MAY2026": {"subject_id": "tcpip_internetworking", "split": "test"}
+  }
+}

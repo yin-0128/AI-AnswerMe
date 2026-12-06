@@ -88,10 +88,13 @@ Follows CLAUDE.md §9.1, plus `schema_version` and `relevant_locations`:
 
 The example above is illustrative only, not real exam content.
 
+Implemented in `src/ai_answerme/domain/evaluation.py`. `exam` also carries `course_title` and `exam_date`. Records are written to `data/evaluation/records/<paper_id>.jsonl` by the [converter](docx-to-jsonl-converter.md).
+
 Rules:
 
 - `marks`: `null` when unknown. `0` only if the paper states zero.
-- `question_type`: `definition` \| `short_answer` \| `explanation` \| `comparison` \| `calculation` \| `diagram` \| `essay` \| `other`.
+- `visual_assets`: list of `asset_id`s; details are in the asset manifest (§2.2).
+- `question_type` (`null` until set): `definition` \| `short_answer` \| `explanation` \| `comparison` \| `calculation` \| `diagram` \| `essay` \| `other`.
 - `relevant_locations`: retrieval ground truth. It can be filled **before** any reference answer exists (Step A in [dataset-governance.md](../evaluation/dataset-governance.md)). `relevance`: 2 means the location contains the answer, 1 means partial or supporting.
 - `reference_answer`: `null` or `{"text": str, "content_blocks": [...]}`.
 - `key_points`: `[{"point": str, "marks": int|null}]`.
@@ -99,7 +102,7 @@ Rules:
 - `verification.status`: `draft` \| `needs_review` \| `insufficient_evidence` \| `verified`. A `verified` record requires a non-empty `reference_answer` and a non-null `reviewer` and `date`.
 - `dataset_split`: `development` \| `validation` \| `test`.
 
-### 2.2 Asset manifest (`data/evaluation/assets-manifest.jsonl`)
+### 2.2 Asset manifest (`data/evaluation/records/<paper_id>.assets.jsonl`)
 
 `asset_id` (e.g. `UCCD2103_MAY2024-Q1A-QIMG-01`), `record_id`, `role` (`question_image` \| `answer_image`), `path` (relative), `caption`, `source` (e.g. original PDF page), `editable_source_path`, `sha256`.
 
