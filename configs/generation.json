@@ -1,0 +1,26 @@
+{
+  "config_version": "gen-0.1",
+  "notes": "Baseline grounded generation (Phase 4): qwen3:8b on GPU via Ollama (ADR-0004), top dense chunks as numbered evidence, prompt answer-0.1. Bump config_version for any change.",
+  "retrieval_config": "configs/retrieval.json",
+  "context": {
+    "max_chunks": 8,
+    "max_words": 2400
+  },
+  "prompt_version": "answer-0.1",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": false,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 8192,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 1200
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  }
+}

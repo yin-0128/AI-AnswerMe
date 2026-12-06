@@ -242,3 +242,15 @@ def build_dataset(
 
     result.dataset_path = dataset_path
     return result
+
+
+def latest_dataset(datasets_dir: Path) -> Path:
+    """Highest-versioned eval-all-v<major>.<minor>.jsonl in ``datasets_dir``."""
+    found = []
+    for p in datasets_dir.glob("eval-all-v*.jsonl"):
+        m = re.fullmatch(r"eval-all-v(\d+)\.(\d+)\.jsonl", p.name)
+        if m:
+            found.append(((int(m[1]), int(m[2])), p))
+    if not found:
+        raise FileNotFoundError(f"no eval-all-v*.jsonl in {datasets_dir}")
+    return max(found)[1]

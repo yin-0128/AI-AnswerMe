@@ -1,0 +1,26 @@
+{
+  "config_version": "gen-0.4-think",
+  "notes": "Experiment: gen-0.1 (prompt answer-0.1) with Qwen3 thinking enabled (reasoning is returned separately and not shown); num_predict raised to 4096 to fit the reasoning.",
+  "retrieval_config": "configs/retrieval.json",
+  "context": {
+    "max_chunks": 8,
+    "max_words": 2400
+  },
+  "prompt_version": "answer-0.1",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": true,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 8192,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 4096
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  }
+}

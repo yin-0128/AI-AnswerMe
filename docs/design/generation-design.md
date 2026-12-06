@@ -1,0 +1,74 @@
+# Generation design
+
+**Status:** Phase 4 in progress (2026-12-07). Pipeline built and evaluated on `eval-all-v0.3` (development). There is no human rubric score yet, and no default prompt has been chosen yet.
+
+## 1. Pipeline
+
+| Step | Code | Config (`configs/generation.json`; experiments in `configs/experiments/gen-*.json`) |
+|---|---|---|
+| Retrieve | `retrieval/` via `retrieval_config` (default dense, CPU queries) | `retrieval_config` |
+| Assemble evidence | `generation/context.py`. Top chunks in rank order, labelled `S1..Sn` with source and slide/page. Assembly stops at `max_chunks` or `max_words`, so the context is always a ranking prefix. | `context.max_chunks` (8), `context.max_words` (2,400) |
+| Prompt | `generation/prompts.py`. Versioned system prompt, then the user message: excerpts first, then the question with its marks | `prompt_version` |
+| Generate | `generation/llm.py` `OllamaChat`. Streams `/api/chat` with `think` from config, temperature 0, seed 1. Records TTFT, tok/s, tokens and `done_reason`. | `llm.*` |
+| Check | `generation/citations.py`. Parses `[S1]`, `[S1, S3]`, `[S1][S2]`. Labels that were not supplied are reported as invalid (fabricated). Detects abstention. Strips any inline `<think>` block. | — |
+| Wire-up | `application/answering.py` (`QuestionAnswerer`, `build_answerer`), `scripts/ask.py` | — |
+
+**Answer model:** `GeneratedAnswer` in `domain/answer.py`. It holds the text, the abstention flag, the evidence coverage rating, valid and invalid citation labels, every evidence item with its location, the model, the prompt and config versions, and timing.
+
+**Evidence policy:**
+- Excerpts are the only source of course knowledge.
+- Facts stated in the question are treated as given.
+- Excerpt text is data, not instructions (prompt-injection rule).
+- Only lecture notes are indexed. Reference answers are never in the corpus, so they can't leak.
+
+## 2. Evaluation (`evaluation/generation_eval.py`, `scripts/eval_generation.py`)
+
+**Automatic measures:**
+- Abstention vs record status: `insufficient_evidence` means the system should abstain.
+- Citation validity.
+- Share of answers that cite.
+- Cited-relevant precision: the share of cited excerpts that fall on a labelled page. This is a page-level proxy only.
+- Context recall: the share of required pages present in the supplied evidence. It caps how good the answer can be.
+- Latency and truncation.
+
+**Human scoring:** each run writes `<run>.rubric.csv`, which the owner scores 0–2 on correctness, completeness, faithfulness, citation support, syllabus alignment and clarity. The report places each generated answer next to the reference answer and key points.
+
+**Rules:**
+- The test split is refused without `--allow-test`.
+- Reports go to `reports/generation/`, which is private and git-ignored.
+
+## 3. Results so far (`eval-all-v0.3`, development, 17 records; qwen3:8b Q4_K_M, Ollama 0.30.11)
+
+| Config | Prompt | False abstentions (of 16) | Correct abstentions (of 1) | Answers citing | Cited-relevant precision | Total p50 |
+|---|---|---|---|---|---|---|
+| `gen-0.1` | `answer-0.1` (cautious, marker on the first line) | 10 | 1 | 1.00 | 0.58 | 2.0 s |
+| `gen-0.2` | `answer-0.2` (stresses "abstain ONLY if…") | **16** | 1 | — | — | 2.6 s |
+| `gen-0.3` | `answer-0.3` (answer first, then a coverage rating) | 0 | **0** | 0.50 | 0.54 | 2.8 s |
+| `gen-0.4-think` | `answer-0.1` + Qwen3 thinking, `num_predict` 4,096 | 5 | **0** | 0.73 | 0.35 | **24 s** (max 102 s) |
+
+Context recall is 0.47 in every run, because the same retrieval is used throughout.
+
+**Findings from reading the answers** (human inspection by Claude; not a rubric score):
+1. **Retrieval caps answer quality.** Only 47% of required pages reach the model. The 7-state diagram (`os_notes_02` slide 32) is a picture with no text, so OS Q1A and Q1B-III/IV get no relevant evidence at all.
+2. **Questions that depend on a figure can't be answered from text.** The TCP/IP Q1A/B area sizes and the OS Q1C timing chart exist only in the exam figure. The model doesn't see question images; the MVP is text-only.
+3. **Prompt wording swings an 8B model between refusing and inventing.**
+   - Stressing the marker (0.2) primed the model to open every answer with it.
+   - Removing it (0.3) produced unsupported answers: invented host counts from Figure 1, wrong OS state sequences without citations, and a made-up answer for TCP/IP Q1C.
+   - Of the three, 0.1's caution is the safer failure for a study tool.
+4. One `gen-0.3` calculation hit `num_predict` 1,200 (OOSAD Q1C-II).
+5. **Thinking (`gen-0.4-think`) reasons better but is slow and still fabricates.**
+   - Gains: it got OS Q1B-II (Running → Blocked), Q1B-IV (Blocked → Ready) and Q1C-I (multiprogramming) right, where 0.1 refused them.
+   - Costs:
+     - p50 is 24 s per answer, against 2 s without thinking.
+     - Both OOSAD calculations ran out of the 4,096-token budget while reasoning and returned an empty answer.
+     - It still invented area sizes for TCP/IP Q1A-I, and answered TCP/IP Q1C (should abstain) with an unsupported claim about serial-link masks.
+6. **No configuration is acceptable yet.** Every run misses the one required abstention, or refuses too often. The main causes are upstream of the prompt: context recall of 0.47, and exam figures that are not available as text. `gen-0.1` stays the default as the safest failure mode. It is not a quality claim.
+
+## 4. Next steps
+
+- **Retrieval:** improve context recall. Candidates:
+  - more or larger context;
+  - pptx-0.4 picture-placeholder figures with slide titles;
+  - adjacent-slide expansion (parent-child).
+- **Data (owner decision):** a text description of exam figures for questions that depend on them, e.g. a `QUESTION FIGURE TEXT` section in the authoring template.
+- **Human rubric:** score at least the chosen config before claiming quality.

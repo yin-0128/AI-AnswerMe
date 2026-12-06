@@ -1,0 +1,26 @@
+{
+  "config_version": "gen-0.3",
+  "notes": "Experiment: gen-0.1 with prompt answer-0.3 only (answer first, final \"Evidence coverage\" line; abstain = coverage none). Same retrieval, context and model.",
+  "retrieval_config": "configs/retrieval.json",
+  "context": {
+    "max_chunks": 8,
+    "max_words": 2400
+  },
+  "prompt_version": "answer-0.3",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": false,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 8192,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 1200
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  }
+}

@@ -229,3 +229,25 @@
   - Query p50 is 272 ms on CPU vs 135 ms on GPU.
   - Metrics on `eval-all-v0.3` are identical except nDCG@10 (0.460 vs 0.467, one record). Details in ADR-0004, which is now Accepted.
 - **Next:** grounded generation (context assembly, prompt, citations, insufficient evidence) and the generation evaluation.
+
+## 2026-12-07 — Phase 4: grounded generation pipeline and first evaluation
+
+- **Built:**
+  - `domain/answer.py`.
+  - `generation/`: context assembly, versioned prompts, citation parsing, abstention and coverage detection, and the Ollama chat client with streaming and TTFT.
+  - `application/answering.py`.
+  - `evaluation/generation_eval.py` with a report and a blank human rubric CSV.
+  - Scripts `scripts/ask.py` and `scripts/eval_generation.py`.
+  - `latest_dataset` moved to `evaluation/dataset_builder.py`.
+- **Tests:** 22 new; 129 pass in total. Fixed and regression-tested: a null `reference_answer` crashed the report (TCP/IP Q1C).
+- **Experiments on `eval-all-v0.3` development** (qwen3:8b), details in generation-design.md §3:
+  - `gen-0.1`: 10 of 16 false abstentions, correct abstention 1/1.
+  - `gen-0.2`: 16 of 16 false abstentions.
+  - `gen-0.3`: 0 false abstentions, but missed the required abstention and fabricated answers.
+  - `gen-0.4-think`: better reasoning, p50 24 s, 2 empty truncated answers, still fabricates.
+  - Context recall is 0.47 in every run.
+- **Conclusion:** none of the four is acceptable yet. The bottlenecks are retrieval context recall and exam figures that are not available as text. `gen-0.1` stays the default (safest failure mode).
+- **Next:**
+  - Owner decisions: figure text for figure-dependent questions; whether the thinking latency is acceptable.
+  - Context-recall work: pptx-0.4 picture-placeholder figures, more or adjacent context.
+  - Human rubric scoring.

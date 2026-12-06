@@ -1,0 +1,44 @@
+"""Answer and evidence models for grounded generation (docs/design/generation-design.md)."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class EvidenceItem(_Strict):
+    """One retrieved chunk shown to the model under a citation label such as ``S1``."""
+
+    label: str
+    chunk_id: str
+    subject_id: str
+    source_id: str
+    pages: list[int] = Field(min_length=1)
+    location: str  # human-readable, e.g. "os_notes_02 slide 32"
+    heading_path: list[str] = Field(default_factory=list)
+    text: str
+    retrieval_rank: int
+    retrieval_score: float
+
+
+class GeneratedAnswer(_Strict):
+    question: str
+    subject_id: str | None
+    text: str  # model output with any reasoning block removed
+    insufficient_evidence: bool
+    evidence_coverage: str | None = None  # complete | partial | none (prompt answer-0.3+)
+    cited_labels: list[str]  # in order of first use, only labels that exist in ``evidence``
+    invalid_labels: list[str]  # cited labels that were not supplied (fabricated citations)
+    evidence: list[EvidenceItem]
+    model: dict
+    prompt_version: str
+    config_version: str
+    timing: dict
+
+    @property
+    def cited_evidence(self) -> list[EvidenceItem]:
+        by_label = {e.label: e for e in self.evidence}
+        return [by_label[label] for label in self.cited_labels]
