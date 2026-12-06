@@ -79,3 +79,9 @@
 - **Built `eval-all-v0.1`:** 17 records (OOSAD 4, OS 9, TCP/IP 4), all development and draft, 17/17 with relevant locations, 0 with reference answers.
 - **Phase 1 exit condition:** author → convert → validate → build is working end to end on real papers. The remaining part is the owner's review of the v0.1 records.
 - **Next:** Phase 2, ingestion baseline. Start with the parser benchmark (Docling vs PyMuPDF/python-pptx) on the known problem pages, so retrieval can be evaluated against v0.1.
+
+## 2026-12-07 — Dataset v0.2; repository pushed
+
+- Owner set `question_type = explanation` for `UCCD2103_MAY2024-Q1C-I`. `Q1C-III` stays with relevance-1 locations only: the owner found no slide that directly covers the simple batch execution pattern. That makes it a useful partial-coverage case for evaluation.
+- Rebuilt as `eval-all-v0.2` (17 records; 1 changed vs v0.1).
+- Pushed `main` to the private GitHub repository `yin-0128/AI-AnswerMe`. Verified before the push: no course materials, evaluation data or `.env` are tracked.
