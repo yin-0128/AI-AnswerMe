@@ -11,6 +11,8 @@
 | `oosad` | PPTX | 16 | 711 | 111 low-text slides (UML diagrams); 19 tables; 37 grouped shapes; 270 media files incl. EMF; no speaker notes |
 | `operating_systems` | PPTX | 12 | 641 | 35 zero-text slides (33 in `os_notes_08.pptx`: pictures and drawn shapes); 113 low-text slides; 21 tables; 129 grouped shapes; 5 SmartArt parts (`os_notes_11.pptx`); WMF/EMF media; 132 slides with speaker notes (60,774+ chars) |
 
+**Update 2026-12-07 (parser benchmark, [ADR-0006](../architecture/architecture-decision-records/ADR-0006-document-parsers.md)):** the TCP/IP "duplicate runs" are real hidden duplicate text layers in the PDFs, plus stray fragments. The "letter-spaced commands" and the garbled text appeared only with `pypdf`; the visible slides are clean. Docling removes both. Docling drops PPTX speaker notes; python-pptx keeps them.
+
 **Implication:** text is extractable for almost all pages. The main risks are **duplicated or garbled text** (TCP/IP) and **meaning held in diagrams** (OOSAD UML, OS figures). OCR is needed for only a handful of pages.
 
 ## 2. Pipeline stages

@@ -85,3 +85,10 @@
 - Owner set `question_type = explanation` for `UCCD2103_MAY2024-Q1C-I`. `Q1C-III` stays with relevance-1 locations only: the owner found no slide that directly covers the simple batch execution pattern. That makes it a useful partial-coverage case for evaluation.
 - Rebuilt as `eval-all-v0.2` (17 records; 1 changed vs v0.1).
 - Pushed `main` to the private GitHub repository `yin-0128/AI-AnswerMe`. Verified before the push: no course materials, evaluation data or `.env` are tracked.
+
+## 2026-12-07 — Phase 2 start: parser benchmark (spike)
+
+- Installed into `.venv` for the spike (not yet in `pyproject.toml`): docling 2.156.0 (+ torch 2.14.1 CPU, transformers, rapidocr), pymupdf 1.28.2, python-pptx 1.0.2.
+- Spike `scripts/benchmarks/parser_benchmark.py`: 20 PDF pages and 21 slides (known problem pages + `eval-all-v0.2` relevant pages). Rendered problem pages were checked visually.
+- **Findings:** Docling removes hidden duplicate and fragment text in the TCP/IP PDFs (output matched rendered slides). PyMuPDF keeps them (64 duplicate lines). The audit's letter-spacing and garbled text were `pypdf` artifacts. Docling drops PPTX speaker notes and sometimes emits the slide title last; python-pptx captures notes and titles. Neither parser extracts image-only content. Docling on CPU takes ~4–5 s per PDF page (~1 h for all TCP/IP notes).
+- **Proposed ADR-0006:** Docling for PDF, our own python-pptx extractor for PPTX, image-only content flagged as unextracted, per-file caching by hash. **Awaiting owner approval.**
