@@ -95,5 +95,6 @@ PPTX specifics:
 **Not implemented (known limitations):**
 - No per-file parse timeout, since Docling runs in-process. Size and page limits apply.
 - No OCR of image-only content.
+- **Picture placeholders not flagged (found 2026-12-07; fix pending as pptx-0.4).** Pictures placed in a PPTX picture placeholder (71 across 12 decks, e.g. the 7-state diagram, `os_notes_02` p32) are skipped by the extractor. No text is lost, but those pages are missing their `figure` element and `has_unextracted_visual` flag.
 - Speaker notes are matched to a slide, but not to positions within it.
 - The corpus version hashes each file's SHA-256 and its own cache key, so a PPTX-only change gives a new corpus version.

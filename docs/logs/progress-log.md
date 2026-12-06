@@ -168,3 +168,21 @@
 
 - **Default retriever:** dense `retrieval-0.2-dense` is now `configs/retrieval.json`. The BM25 baseline moved to `configs/experiments/retrieval-0.1-bm25.json`.
 - **Vector store:** ADR-0005 accepted. No vector database for the MVP; numpy exact search plus the `.npz` cache. `QDRANT_*` removed from `.env.example`.
+
+## 2026-12-07 — Step B: draft reference answers for the 17 pilot records
+
+- **Owner asked** Claude to draft the answers, and approved pulling the answer models (`qwen3:8b`, `qwen3:4b`).
+- **Tool.** New `evaluation/docx_drafts.py` and `scripts/fill_docx_drafts.py`, with 4 tests. The tool writes into a copy, `data/evaluation/authoring/drafts/<paper>.draft.docx`, fills only empty sections and never changes the status. Draft content is private (`drafts.json`, git-ignored). All numbers were computed by script, not typed by hand.
+- **Drafted:** 16 of 17 records, all still `draft`.
+- **Not drafted: TCP/IP Q1(c)** (link error). The notes never mention cable types and the greyscale scan can't show line styles. Recommended status: `insufficient_evidence`.
+- **Validation:** converter `--check` on all three copies gives 0 errors; 1 warning, the empty TCP/IP Q1(c).
+- **Found while drafting** (recorded in the draft notes for owner review):
+  - **Conflicts in the notes.**
+    - `oosad_notes_03`: slide 53 has an arithmetic slip (−39,357 vs −30,357), and slide 54 gives 1.76 years where the spreadsheet on slide 55 gives 1.8 years.
+    - `os_notes_02`: slide 37 ends a sequence with "Ready → Exit", but the diagram only allows Exit from Running.
+  - **Missing labels.** The OS "simple batch" question *is* covered by `os_notes_01` p20–21, and OS Q1C-I by p22–24. Neither is in RELEVANT LOCATIONS yet. Changing labels is the owner's decision.
+  - **Ingestion gap.** 71 PPTX picture placeholders are not flagged as figures (see ingestion-design §7). Fix planned as pptx-0.4.
+- **Owner's next action:**
+  1. Review the three `.draft.docx` copies in Word, correct them, add diagram images, and set status, reviewer and date.
+  2. Replace the originals.
+  3. Re-run the converter and build `eval-all-v0.3`.

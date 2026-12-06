@@ -35,6 +35,13 @@ Step A alone is enough to run the **Phase 3 retrieval evaluation** (Recall@K, MR
 
 4. Write the reference answer **from the pages identified in Step A**. Add KEY POINTS, with marks if the paper gives them, and EVIDENCE REFERENCES.
 5. An AI assistant may draft an answer, but only from the cited note pages, and the record stays `draft` or `needs_review`. An AI-drafted answer is never `verified` without human review.
+   - **Tool:** `scripts/fill_docx_drafts.py <drafts.json>` writes the drafts into a **copy**, `data/evaluation/authoring/drafts/<paper_id>.draft.docx`.
+   - **Safety:** it fills only empty sections, never changes the status, and leaves the original DOCX untouched.
+   - **Review and promote:**
+     1. Review the copy in Word: correct it, add diagrams under ANSWER ASSETS, and set the status, reviewer and date yourself.
+     2. Replace the original DOCX with the reviewed copy.
+     3. Re-run the converter and build a new dataset version.
+   - **Notes field:** each draft's VERIFICATION notes say what to check (conflicts in the notes, assumptions, suggested extra locations).
 6. The reviewer checks correctness against the notes and sets `verified` with their name and date.
 
 Step B is needed for the **Phase 4 generation evaluation**.
