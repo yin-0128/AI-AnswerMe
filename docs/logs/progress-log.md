@@ -1,0 +1,27 @@
+# Progress Log
+
+## 2026-12-02 — Phase 0 (Discovery & Repository Architecture Setup)
+
+- **Completed:**
+  - Read `CLAUDE.md` master instructions thoroughly.
+  - Inspected initial workspace files (`41` lecture notes: `13` PDFs for `tcpip_internetworking`, `16` PPTX for `oosad`, `12` PPTX for `operating_systems`; `68` ASR transcript JSONs across the 3 subjects; `0` past-year papers present yet).
+  - Evaluated transcript quality across all 3 subjects: identified heavy ASR distortion of technical terms, lack of timestamps/slide provenance, and extensive classroom logistics/lab walkthrough noise; recommended excluding transcripts from the MVP baseline corpus while keeping them archived.
+  - Created full repository folder structure (`docs/`, `src/ai_answerme/`, `scripts/`, `data/`, `tests/`, `reports/`, `.gitignore`, `.env.example`, `README.md`, `pyproject.toml`).
+- **Pending user confirmation:**
+  - Confirm transcript exclusion for MVP baseline, new file organization/naming under `data/raw/`, and readiness to continue Phase 0 planning documents (`docs/architecture/`, ADRs, data schema, threat model, evaluation framework).
+
+## 2026-12-04 — Phase 0 (Hardware Verification & Corpus Audit)
+
+- **User confirmed:** Exclude `supplementary_transcripts/` from the MVP corpus; keep current folder layout and file names; proceed with Phase 0 discovery.
+- **Hardware & Runtime Verified:**
+  - OS: `Windows-10-10.0.26300-SP0` | Python: `3.10.11` | Git: `2.53.0`
+  - CPU: `AMD Ryzen 5 5600G` (12 logical processors) | RAM: `31.79 GB` (`21.67 GB` available)
+  - GPU: `NVIDIA GeForce RTX 4060` (`8,188 MiB` VRAM total, `6,666 MiB` free, driver `617.42`)
+  - Disk: `205.3 GB` free / `930.5 GB` total
+  - Ollama CLI: `0.30.11` (not currently running/reachable from sandbox); Docker & Tesseract: not installed in PATH; `torch 2.12.1+cpu` installed; `fitz`/`pdfplumber`/`pptx`/`docling` not yet installed.
+- **Lecture Notes Audit (`41` files, `2,174` pages/slides):**
+  - `tcpip_internetworking` (`13` PDFs, `822` pages): slide-exported text PDFs (`821/822` pages have text; `1` zero-text image page in `tcpip_notes_13.pdf` p.35; `130` low-text `<50` chars). Key risks: duplicate text runs (`pypdf` prints repeated titles/bullets/commands), letter-spaced CLI commands (`m k d i r`), and `57,386` embedded micro-images (`45,715` in `tcpip_notes_04.pdf`).
+  - `oosad` (`16` PPTXs, `711` slides): `0` zero-text slides, `111` low-text slides (UML diagrams), `19` tables, `37` grouped shapes, `270` media files (`.png`, `.jpg`, `.jpeg`, `.emf`), `0` speaker notes.
+  - `operating_systems` (`12` PPTXs, `641` slides): `35` zero-text slides (`33` in `os_notes_08.pptx` containing pictures + grouped/drawn shapes), `113` low-text slides, `21` tables, `129` grouped shapes, `5` SmartArt parts (`os_notes_11.pptx`), `234` media files (`.png`, `.jpeg`, `.wmf`, `.emf`, `.tmp`), `132` slides with non-empty speaker notes (`60,774+` chars).
+- **Pending user confirmation:**
+  - Confirm Phase 0 discovery findings and approve drafting Phase 0 planning documents (`docs/architecture/`, ADRs, `docs/data/`, `docs/security/`, `docs/evaluation/`).
