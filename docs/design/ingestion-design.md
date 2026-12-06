@@ -60,7 +60,7 @@
 |---|---|---|
 | Are OS speaker notes lecture evidence? | **Decided 2026-12-06: yes, if relevant to the topic content.** Index them as separate `speaker_notes` elements, cited as "slide N (notes)". Relevance filter (deterministic, tested): drop empty or whitespace-only notes, and notes that are pure logistics or boilerplate (e.g. only a slide number, date, or "see lab sheet"). Every dropped note is listed in the ingestion report with its reason, so it can be reviewed. In Phase 2, manually spot-check about 20 kept and all dropped notes. | Done |
 | OCR for the ~36 zero-text pages/slides? | Defer until evaluation questions show a need; report them as unextracted | Install Tesseract if adopted |
-| Parser choice | Docling leads; confirm or fall back after the §3 sample benchmark | Benchmark results |
+| Parser choice | **Decided 2026-12-07:** Docling for PDF, our own python-pptx extractor for PPTX ([ADR-0006](../architecture/architecture-decision-records/ADR-0006-document-parsers.md)) | Done |
 
 ## 6. Chunking strategies to compare (Phase 2/3)
 

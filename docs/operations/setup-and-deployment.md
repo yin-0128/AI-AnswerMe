@@ -18,7 +18,7 @@ Install things **when the phase needs them**, not all at once. Each Python packa
 | Phase | Install | Notes |
 |---|---|---|
 | 1 Evaluation data | `python-docx`, `pydantic` (pip); Microsoft Word; optional diagrams.net (draw.io) desktop | Word is the authoring tool |
-| 2 Ingestion | `docling` (pulls PyTorch and models, several GB); `pymupdf`, `python-pptx` (comparison and fallback); optional Tesseract OCR (Windows installer) | Benchmark first (ingestion-design §3). For GPU speed, install a CUDA build of PyTorch. The current one is CPU-only. |
+| 2 Ingestion | `docling`, `python-pptx` (installed via `pip install -e .[dev]`); `pymupdf` only for benchmarks (`.[bench]`) | **GPU (installed 2026-12-07):** replace the CPU PyTorch with the CUDA build, about 7.5× faster for Docling (ADR-0006): `pip install --force-reinstall --no-deps "torch==2.14.1+cu130" "torchvision==0.29.1+cu130" --index-url https://download.pytorch.org/whl/cu130`. Check with `python -c "import torch; print(torch.cuda.is_available())"`. A plain `pip install` may put the CPU build back; re-run this if so. |
 | 3 Retrieval | `rank-bm25` (lexical baseline); an embedding model via Ollama or `sentence-transformers`; vector store per ADR-0005 (`qdrant-client` local mode or `faiss-cpu`) | Decided by benchmark |
 | 4 Generation | Ollama (installed, 0.30.11) plus an answer model, e.g. a Qwen3 8B 4-bit tag via `ollama pull …` | Check the exact model tags at install time; record them in the experiment config |
 | 5 UI/API | `streamlit`; later `fastapi`, `uvicorn` | |

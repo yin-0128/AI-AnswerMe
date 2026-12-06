@@ -92,3 +92,10 @@
 - Spike `scripts/benchmarks/parser_benchmark.py`: 20 PDF pages and 21 slides (known problem pages + `eval-all-v0.2` relevant pages). Rendered problem pages were checked visually.
 - **Findings:** Docling removes hidden duplicate and fragment text in the TCP/IP PDFs (output matched rendered slides). PyMuPDF keeps them (64 duplicate lines). The audit's letter-spacing and garbled text were `pypdf` artifacts. Docling drops PPTX speaker notes and sometimes emits the slide title last; python-pptx captures notes and titles. Neither parser extracts image-only content. Docling on CPU takes ~4–5 s per PDF page (~1 h for all TCP/IP notes).
 - **Proposed ADR-0006:** Docling for PDF, our own python-pptx extractor for PPTX, image-only content flagged as unextracted, per-file caching by hash. **Awaiting owner approval.**
+
+## 2026-12-07 — ADR-0006 accepted; GPU enabled for Docling
+
+- **Owner approved** ADR-0006: Docling for PDF, own python-pptx extractor for PPTX. Dependencies declared: `docling`, `python-pptx` (runtime); `pymupdf` (optional `bench` extra).
+- **GPU:** installed `torch 2.14.1+cu130` + `torchvision 0.29.1+cu130` (no CUDA build of torchvision 0.29.2 exists; 0.29.1 verified with a GPU `nms` call). First attempt failed cleanly (no package changed).
+- **Timing** (`scripts/benchmarks/docling_speed.py`, `tcpip_notes_02` pp.62–101, warmed up): CPU 4.86 s/page vs CUDA 0.65 s/page (≈7.5×), peak VRAM 1,239 MiB. Outputs 22,592 vs 22,593 chars. A full TCP/IP parse is estimated at ~9 min on GPU.
+- **Next:** implement the ingestion pipeline: canonical models, PPTX extractor, Docling PDF adapter, file validation, hash cache, notes relevance filter, ingestion report, tests.

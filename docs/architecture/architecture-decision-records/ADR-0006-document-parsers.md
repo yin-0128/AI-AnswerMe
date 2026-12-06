@@ -1,6 +1,6 @@
 # ADR-0006: Document parsers: Docling for PDF, python-pptx for PPTX
 
-- **Status:** Proposed. Awaiting owner approval (2026-12-07).
+- **Status:** Accepted (owner, 2026-12-07).
 - **Evidence:** parser benchmark spike, `scripts/benchmarks/parser_benchmark.py`. Run 2026-12-07 on 20 PDF pages and 21 slides, covering known problem pages and pages labelled relevant in `eval-all-v0.2`. Outputs are in `reports/benchmarks/parsers-2026-12-07/` (private). Selected pages were checked visually against rendered images.
 
 ## Results
@@ -18,12 +18,19 @@
 
 **Correction to the 2026-12-04 audit:** the "garbled" and "letter-spaced" TCP/IP text came from the `pypdf` library and from hidden duplicate text layers in the PDFs. It does not appear in the visible slides.
 
-## Proposed decision
+## Decision
 
 1. **PDF (TCP/IP): Docling.** It is clearly better on our main risk (duplicated or hidden text). Its structured output (headings, lists, tables, page numbers) maps directly onto our canonical representation.
 2. **PPTX (OOSAD, OS): python-pptx extractor of our own.** It is fast and deterministic, captures speaker notes (required by the 2026-12-06 decision), identifies the title placeholder reliably, and exposes the full table cell grid. Docling's PPTX backend adds formatting but drops notes and sometimes misorders titles.
 3. **Image-only pages and slides:** recorded as `figure` elements with the `unextracted_visual` flag and listed in the ingestion report. OCR is deferred until evaluation shows that a relevant answer lives only in an image.
-4. **Speed:** a full TCP/IP parse is about 822 pages × 4–5 s ≈ **1 hour on CPU**. Results are cached per file by SHA-256, so only changed files are re-parsed. A CUDA build of PyTorch (RTX 4060) may cut this a lot, but that has not been measured yet.
+4. **Speed: run Docling on the GPU.** Measured with `scripts/benchmarks/docling_speed.py` on `tcpip_notes_02.pdf` pp.62–101 (40 pages, models warmed up):
+
+   | Device | Seconds | s/page | Peak VRAM | Output |
+   |---|---|---|---|---|
+   | CPU (Ryzen 5 5600G) | 194.3 | 4.86 | — | 22,592 chars |
+   | **CUDA (RTX 4060, torch 2.14.1+cu130)** | **26.2** | **0.65** | 1,239 MiB | 22,593 chars |
+
+   That is about **7.5× faster**, so a full TCP/IP parse is roughly 822 × 0.65 s ≈ **9 minutes**. CPU and GPU output differed by one character, so the parser configuration must record the device for reproducibility. Results are still cached per file by SHA-256. The ~1.2 GB VRAM peak leaves room, but Docling should not run while the answer LLM is loaded in VRAM.
 
 ## Consequences
 
