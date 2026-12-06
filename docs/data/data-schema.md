@@ -6,6 +6,8 @@ These models will be implemented as Pydantic classes in `src/ai_answerme/domain/
 
 ## 1. Production domain (corpus)
 
+Implemented as schema `canonical-doc/0.1` in `src/ai_answerme/domain/corpus.py`. One JSON file per source: `data/processed/documents/<subject_id>/<stem>.json`. Index: `data/processed/corpus_manifest.json` (corpus_version = hash of all source IDs, file hashes and the ingestion config version).
+
 ### 1.1 `SourceDocument`
 
 | Field | Type | Notes |
@@ -18,9 +20,12 @@ These models will be implemented as Pydantic classes in `src/ai_answerme/domain/
 | `sha256` | str | Hash of the original file bytes |
 | `file_format` | enum | `pdf` \| `pptx` |
 | `page_count` | int | Pages or slides |
-| `pdf_kind` | enum \| null | `text` \| `scanned` \| `mixed` (PDF only) |
 | `ingested_at` | datetime | |
-| `parser` | str | Parser name and version |
+| `parser` | str | Parser name, version and device, e.g. `docling 2.156.0 (cuda)`, `python-pptx 1.0.2` |
+| `parser_config_version` | str | `config_version` from `configs/ingestion.json`; part of the cache key |
+| `pages` | list[PageSummary] | Per page/slide: `chars` (excluding speaker notes), `elements`, `flags` (`zero_text`, `low_text` < 50 chars, `has_unextracted_visual`) |
+| `dropped_notes` | list | Speaker notes removed by the relevance filter: `page`, `reason`, `text` (for human review) |
+| `warnings` | list[str] | Parser warnings |
 
 ### 1.2 `Element` (canonical representation)
 
@@ -36,8 +41,8 @@ These models will be implemented as Pydantic classes in `src/ai_answerme/domain/
 | `table` | list[list[str]] \| null | Cell grid for tables |
 | `heading_path` | list[str] | E.g. `["Process Scheduling", "Round Robin"]` |
 | `bbox` | [float×4] \| null | PDF coordinates, if available |
-| `extraction_method` | enum | `native_text` \| `ocr` \| `pptx_shape` \| `pptx_table` \| `pptx_notes` |
-| `flags` | list[str] | E.g. `low_text`, `unextracted_visual`, `deduplicated`, `letter_spacing_repaired` |
+| `extraction_method` | enum | `docling` \| `ocr` \| `pptx_shape` \| `pptx_table` \| `pptx_smartart` \| `pptx_notes` |
+| `flags` | list[str] | `unextracted_visual` (picture/chart/diagram; `text` holds alt text or caption if any), `chart`, `hidden_slide`, `deduplicated` (an exact repeat on the same page was removed), `unmapped_label:<docling label>` |
 
 ### 1.3 `Chunk`
 

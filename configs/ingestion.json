@@ -1,0 +1,14 @@
+{
+  "config_version": "ingest-0.1",
+  "notes": "Cache key = config_version + pdf/pptx version. Bump the format version when that parser's behaviour changes (pptx-0.2: inferred titles, slide-number boxes skipped, junk alt text ignored; pptx-0.3: machine-generated captions and file paths ignored); bump config_version for global changes, which invalidates the per-file cache. See docs/design/ingestion-design.md and ADR-0006.",
+  "subjects": ["tcpip_internetworking", "oosad", "operating_systems"],
+  "limits": {
+    "max_file_bytes": 209715200,
+    "max_zip_entries": 5000,
+    "max_uncompressed_bytes": 1073741824,
+    "max_pages": 1500
+  },
+  "pdf": {"version": "pdf-0.1", "parser": "docling", "device": "cuda", "do_ocr": true},
+  "pptx": {"version": "pptx-0.3", "parser": "python-pptx", "include_speaker_notes": true},
+  "low_text_chars": 50
+}

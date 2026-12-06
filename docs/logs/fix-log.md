@@ -18,6 +18,30 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
 - **Tests Added:** Covered by `test_verified_requires_answer_reviewer_and_date` (model and converter level).
 - **Verification:** Full suite passes (38 tests).
 
+## 2026-12-07 — Normalisation removed bullet indentation
+
+- **Symptom:** Nested PPTX bullets lost their level; sub-points merged with parent points.
+- **Root Cause:** `normalise_text` collapsed all runs of spaces, including the leading indentation that encodes the bullet level.
+- **Fix:** Collapse only inner whitespace; keep leading indentation (tabs become two spaces).
+- **Tests Added:** indentation case in `tests/unit/test_ingestion.py`.
+- **Verification:** Full suite passes; levels visible in processed OS/OOSAD documents.
+
+## 2026-12-07 — Slide content hidden or polluted on real decks (pptx-0.1 → 0.3)
+
+- **Symptom:** Inspection of the first full run showed: (1) OS decks 06, 09, 10 had no titles (blank layouts with text-box titles), so their slides inherited wrong headings; (2) slide-number text boxes were indexed as content; (3) alt text such as "Picture 2" (×33), "Screen Clipping", file names, a Windows temp path and Office auto-captions ("Description generated with very high confidence") made picture-only slides look like they had text.
+- **Root Cause:** The extractor trusted only title placeholders and took any non-empty alt text as a description.
+- **Fix:** Infer the title from the topmost single-line text box in the top 15% (flag `title_inferred`; compare by `shape_id`, because python-pptx returns new proxy objects); skip text boxes equal to the slide number; accept alt text only if it is ≥ 3 words and not a default name, file name, path or machine caption. Raw alt text stays in `raw_text`. Format version bumped to pptx-0.2, then pptx-0.3.
+- **Tests Added:** slide-4 fixture (blank layout, text-box title, slide-number box, default alt text) and parametrised `test_meaningful_alt_text` cases.
+- **Verification:** 147 inferred titles checked; 5 remaining alt texts are real descriptions.
+
+## 2026-12-07 — Corpus version ignored format-specific versions
+
+- **Symptom:** After the pptx-0.3 bump, the corpus version would not change, although PPTX documents had.
+- **Root Cause:** The corpus hash used the global `config_version` only, not each file's `config_version/<format version>` cache key.
+- **Fix:** Hash each file's own cache key.
+- **Tests Added:** `test_format_version_bump_reparses_and_changes_corpus_version` (fails on the old key, passes with the fix).
+- **Verification:** New corpus version `5c9e1a59c3de` after the pptx-0.3 run.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**

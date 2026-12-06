@@ -8,7 +8,6 @@ in ``Block.unsupported`` so it is never silently discarded (CLAUDE.md §11.5).
 
 from __future__ import annotations
 
-import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -16,6 +15,8 @@ import docx
 from docx.oxml.ns import qn
 from docx.table import Table
 from docx.text.paragraph import Paragraph
+
+from ai_answerme.ingestion.file_validation import UnsafeFileError, check_zip_container
 
 MAX_DOCX_BYTES = 50 * 1024 * 1024
 MAX_UNCOMPRESSED_BYTES = 500 * 1024 * 1024
@@ -73,19 +74,10 @@ def validate_docx_file(path: Path) -> None:
         raise DocxInputError(f"File not found: {path}")
     if path.stat().st_size > MAX_DOCX_BYTES:
         raise DocxInputError(f"File exceeds {MAX_DOCX_BYTES // 1_048_576} MiB limit")
-    if not zipfile.is_zipfile(path):
-        raise DocxInputError("File is not a valid DOCX (ZIP) container")
-    with zipfile.ZipFile(path) as zf:
-        infos = zf.infolist()
-        if len(infos) > MAX_ZIP_ENTRIES:
-            raise DocxInputError("DOCX contains too many entries")
-        if sum(i.file_size for i in infos) > MAX_UNCOMPRESSED_BYTES:
-            raise DocxInputError("DOCX uncompressed size exceeds limit (possible ZIP bomb)")
-        names = {i.filename for i in infos}
-        if "word/document.xml" not in names:
-            raise DocxInputError("Not a Word document: word/document.xml missing")
-        if "word/vbaProject.bin" in names:
-            raise DocxInputError("Document contains macros; macro-enabled files are rejected")
+    try:
+        check_zip_container(path, "word/document.xml", MAX_ZIP_ENTRIES, MAX_UNCOMPRESSED_BYTES)
+    except UnsafeFileError as exc:
+        raise DocxInputError(f"Unsafe or invalid DOCX: {exc}") from exc
 
 
 def _outside_fallback(el) -> bool:

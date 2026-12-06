@@ -99,3 +99,13 @@
 - **GPU:** installed `torch 2.14.1+cu130` + `torchvision 0.29.1+cu130` (no CUDA build of torchvision 0.29.2 exists; 0.29.1 verified with a GPU `nms` call). First attempt failed cleanly (no package changed).
 - **Timing** (`scripts/benchmarks/docling_speed.py`, `tcpip_notes_02` pp.62–101, warmed up): CPU 4.86 s/page vs CUDA 0.65 s/page (≈7.5×), peak VRAM 1,239 MiB. Outputs 22,592 vs 22,593 chars. A full TCP/IP parse is estimated at ~9 min on GPU.
 - **Next:** implement the ingestion pipeline: canonical models, PPTX extractor, Docling PDF adapter, file validation, hash cache, notes relevance filter, ingestion report, tests.
+
+## 2026-12-07 — Phase 2: ingestion pipeline implemented and run on all lecture notes
+
+- **Implemented** (see `docs/design/ingestion-design.md` §7): canonical models `canonical-doc/0.1` (`domain/corpus.py`); file validation shared with the DOCX converter; Docling PDF adapter (GPU, CPU fallback); own python-pptx extractor (reading order, groups, tables, SmartArt, inferred titles, alt text); speaker-notes relevance filter; conservative normalisation; per-file hash cache; corpus manifest; Markdown + JSON ingestion report. Command: `python scripts/ingest_corpus.py`.
+- **Inspection-driven fixes** (pptx-0.2, pptx-0.3): titles inferred on blank-layout OS decks (147 slides); slide-number text boxes skipped; default, file-name, file-path and Office auto-generated alt text ignored. See fix log.
+- **Final run** (`20261207-012128`, config `ingest-0.1`, pdf-0.1, pptx-0.3): 41/41 files OK (13 PDF cached, 28 PPTX parsed), 2,174 pages/slides, 9,220 elements, corpus version `5c9e1a59c3de`. 63 zero-text pages (33 in `os_notes_08`), 1,632 visuals without text, 10 speaker notes dropped (all checked: logistics only), 122 kept. 5 figures keep alt text, all real descriptions.
+- **Checks:** a PDF re-parse with `--force` gave identical output for 13/13 files (deterministic). Docling removed the hidden duplicate text layers in the TCP/IP PDFs; 0 letter-spaced runs; 18 residual duplicate lines across 822 pages.
+- **Tests:** 77 passed; ruff clean.
+- **Known limitations:** no OCR of image-only slides/pages; no per-file parse timeout; 8 OS elements before a deck's first title have no heading.
+- **Next (needs approval):** Phase 3: structure-aware chunking and a retrieval baseline (BM25 first, then dense), evaluated on `eval-all-v0.2` relevant locations.

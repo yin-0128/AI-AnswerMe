@@ -69,3 +69,31 @@
 3. **Parent-child:** retrieve on slide-level children, return the parent section as context.
 
 Tables are kept whole within a chunk where possible. Every chunk stores `source_id`, the page/slide range, the heading path, and its `parent_id`.
+
+## 7. Implementation (Phase 2, 2026-12-07)
+
+Run: `python scripts/ingest_corpus.py [--subject <id>] [--force]` (config: `configs/ingestion.json`).
+
+| Stage | Code |
+|---|---|
+| Discover (allow-list: `data/raw/lecture_notes/<subject>/` only) | `ingestion/pipeline.py::discover_sources` |
+| Validate (extension, signature, size, ZIP entry/size limits, macros, symlinks) | `ingestion/file_validation.py` (also used by the DOCX converter) |
+| Hash + cache (key = SHA-256 + `config_version/<format version>`) | `ingestion/pipeline.py` |
+| Parse PDF (Docling, GPU) → elements | `document_processing/pdf_extractor.py` (`elements_from_docling` is model-free and unit-tested) |
+| Parse PPTX → elements | `document_processing/pptx_extractor.py` |
+| Notes relevance filter | `document_processing/notes_filter.py` |
+| Normalise (whitespace only; leading indentation kept) + same-page de-duplication | `document_processing/normalise.py` |
+| Persist + manifest + report | `data/processed/documents/…`, `data/processed/corpus_manifest.json`, `reports/ingestion/<run_id>.{md,json}` |
+
+PPTX specifics:
+- **Reading order** is top-to-bottom, then left-to-right (rows within 0.25 in), not z-order.
+- **Groups** are recursed.
+- **Titles:** from the title placeholder. Otherwise *inferred* from the topmost single-line text box in the top 15% of the slide (flag `title_inferred`; OS decks 06, 09 and 10 use blank layouts).
+- **Skipped as boilerplate:** slide-number, footer and date placeholders, and text boxes containing only the slide number.
+- **Alt text** is used only if it is a description: at least 3 words, and not a default name or file name such as "Picture 2", "Screen Clipping" or "x.jpg". It is also rejected if it is a file path or an Office auto-generated caption ("Description generated with very high confidence"), since those are often wrong. The raw value is kept in `raw_text`.
+
+**Not implemented (known limitations):**
+- No per-file parse timeout, since Docling runs in-process. Size and page limits apply.
+- No OCR of image-only content.
+- Speaker notes are matched to a slide, but not to positions within it.
+- The corpus version hashes each file's SHA-256 and its own cache key, so a PPTX-only change gives a new corpus version.
