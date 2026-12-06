@@ -20,6 +20,22 @@ python scripts/convert_docx_to_jsonl.py data/evaluation/authoring/*.docx        
 
 The exit code is 1 if any file has errors. Converting an unchanged document gives identical output. Records in `records/` are **not yet the dataset**: they become part of a versioned dataset only after review (see [dataset-governance.md](../evaluation/dataset-governance.md)).
 
+## Building a dataset version
+
+After review, assemble all converted papers into one immutable version:
+
+```bash
+python scripts/build_eval_dataset.py --version 0.2 --note "Why this version exists"
+```
+
+Before writing anything, the build re-validates every record and checks that:
+- record IDs are unique;
+- each record's split matches the approved config;
+- every asset file exists and is unchanged since conversion;
+- something has actually changed since the previous version.
+
+Code: `src/ai_answerme/evaluation/dataset_builder.py`.
+
 ## Code
 
 | Module | Role |

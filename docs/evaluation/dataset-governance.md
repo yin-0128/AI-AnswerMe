@@ -74,6 +74,6 @@ Include a mix of question types, and at least one `insufficient_evidence` record
 
 ## 6. Versioning and change control
 
-- Dataset files are versioned (`eval-all-v0.1.jsonl`, …). `data/evaluation/CHANGELOG.md` records every change with a reason.
+- Dataset files are versioned (`data/evaluation/datasets/eval-all-v0.1.jsonl`, …) and built only with `scripts/build_eval_dataset.py`. `data/evaluation/CHANGELOG.md` records every change with a reason. **v0.1 (2026-12-06):** 17 Step A pilot records (OOSAD 4, OS 9, TCP/IP 4), all `development`, all `draft`.
 - Changing a `verified` answer requires a reason, a new review date and a version bump.
 - `data/evaluation/` is excluded from Git because it is derived from private papers. **Back it up separately.**

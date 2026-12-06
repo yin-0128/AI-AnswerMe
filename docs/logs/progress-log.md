@@ -69,3 +69,13 @@
 - **Docs:** `docx-authoring-template.md` (rewritten to match implementation), new `docx-to-jsonl-converter.md`, `data-schema.md`, `dataset-governance.md` (approved split table, pilot papers).
 - **Known limitations:** page numbers not yet checked against lecture-file page counts (needs the Phase 2 ingestion manifest); lexical near-duplicate detection only; equations, SmartArt and floating images are reported, not converted.
 - **Next:** owner fills the pilot documents (Step A first: question text + relevant locations; 3–4 subquestions per subject) and runs the converter. Then add a dataset-assembly step (`eval-all-v0.1.jsonl` + CHANGELOG) to finish the Phase 1 exit condition.
+
+## 2026-12-06 — Phase 1 pilot dataset v0.1
+
+- **Owner authored** Step A pilot labels in 3 development papers. Converter `--check`: 0 errors. Warnings: empty reference answers (expected for Step A) and one empty `question_type` (`UCCD2103_MAY2024-Q1C-I`).
+- **Extra checks beyond the converter:** every relevant page or slide exists in its file (PPTX slide counts via ZIP; `tcpip_notes_01` 91 pages, `tcpip_notes_02` 102 pages); no page is labelled both relevance 1 and 2 in the same record. Note: `UCCD2103_MAY2024-Q1C-III` has only relevance-1 locations (owner to confirm).
+- **Converted:** 17 records and 11 question images into `data/evaluation/records/`; reports in `reports/conversion/`.
+- **Implemented:** `evaluation/dataset_builder.py` + `scripts/build_eval_dataset.py`. Immutable, increasing versions; re-validation; approved-split check; asset existence and SHA-256 check; diff vs the previous version; manifest; CHANGELOG entry with a required note. 6 new tests; the suite has 44 passing. Fixed tests that read UTF-8 files with the Windows default encoding.
+- **Built `eval-all-v0.1`:** 17 records (OOSAD 4, OS 9, TCP/IP 4), all development and draft, 17/17 with relevant locations, 0 with reference answers.
+- **Phase 1 exit condition:** author → convert → validate → build is working end to end on real papers. The remaining part is the owner's review of the v0.1 records.
+- **Next:** Phase 2, ingestion baseline. Start with the parser benchmark (Docling vs PyMuPDF/python-pptx) on the known problem pages, so retrieval can be evaluated against v0.1.

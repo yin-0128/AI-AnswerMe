@@ -108,4 +108,4 @@ Rules:
 
 ### 2.3 Dataset versioning
 
-Files are named `data/evaluation/eval-<subject_id|all>-v<MAJOR>.<MINOR>.jsonl`. Each has a `CHANGELOG` entry in `data/evaluation/CHANGELOG.md` recording added, changed and removed records and their reasons.
+Built by `scripts/build_eval_dataset.py` into `data/evaluation/datasets/eval-all-v<MAJOR>.<MINOR>.jsonl`, plus `.assets.jsonl` and `.manifest.json` (counts, SHA-256 hashes, source files, config version). Versions are immutable and must increase. Each build prepends an entry to `data/evaluation/CHANGELOG.md` listing added, changed and removed record IDs and a required note. Per-subject views are filtered from `eval-all` at evaluation time, not stored separately.

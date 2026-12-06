@@ -50,7 +50,9 @@ def test_converts_valid_document_and_writes_outputs(tmp_path, converter, project
         (project.records_dir / "UCCD2103_MAY2024.jsonl").read_text(encoding="utf-8").splitlines()
     )
     assert len(lines) == 2 and json.loads(lines[0])["schema_version"] == "eval-record/0.1"
-    manifest = json.loads((project.records_dir / "UCCD2103_MAY2024.assets.jsonl").read_text())
+    manifest = json.loads(
+        (project.records_dir / "UCCD2103_MAY2024.assets.jsonl").read_text(encoding="utf-8")
+    )
     assert manifest["role"] == "question_image"
     assert manifest["caption"] == "Figure 1: process states"
     assert manifest["path"] == "data/assets/question_images/UCCD2103_MAY2024-Q1A-QIMG-01.png"
