@@ -10,6 +10,7 @@ from docx.shared import Pt
 
 from ai_answerme.domain.evaluation import QUESTION_TYPES, VERIFICATION_STATUSES
 from ai_answerme.evaluation.docx_converter import PAPER_LABEL, question_ids
+from ai_answerme.evaluation.docx_numbering import restart_key_point_numbering
 
 PAPER_ID_RE = re.compile(r"^(?P<code>[A-Z]{4}\d{4})_(?P<month>[A-Z]+)(?P<year>\d{4})$")
 
@@ -104,6 +105,7 @@ def build_template(path: Path, config: dict, paper_id: str | None, questions: li
         document.add_heading("VERIFICATION", level=2)
         _field_table(document, [("status", "draft"), ("reviewer", ""), ("date", ""), ("notes", "")])
 
+    restart_key_point_numbering(document)
     path.parent.mkdir(parents=True, exist_ok=True)
     document.save(str(path))
     return path

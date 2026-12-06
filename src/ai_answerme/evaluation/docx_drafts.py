@@ -24,6 +24,8 @@ from docx import Document
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
+from ai_answerme.evaluation.docx_numbering import restart_key_point_numbering
+
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 
@@ -199,6 +201,7 @@ def fill_drafts(source: Path, output: Path, drafts: dict, overwrite: bool = Fals
         report.filled[question] = filled
         report.skipped[question] = skipped
 
+    restart_key_point_numbering(document)
     output.parent.mkdir(parents=True, exist_ok=True)
     document.save(str(output))
     return report

@@ -61,6 +61,17 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
   - Re-ran both experiments: rankings identical, query p50 136 ms, and a cold corpus embedding now takes 54 s.
   - The reports with wrong timing were replaced.
 
+## 2026-12-07 — KEY POINTS numbering continued across questions in Word
+
+- **Symptom:** In the authoring DOCX files, the second question's KEY POINTS displayed as 4, 5, 6... instead of 1, 2, 3 (reported by the owner).
+- **Root Cause:** The template and the draft tool used the "List Number" style for every key point. In Word that is one list for the whole document, so the count never restarts. The converter already counted key points per question, so the JSONL was correct. But reviewers read the displayed numbers when filling `supports_points`, so a wrong number could be typed into the evidence table.
+- **Fix:** `docx_numbering.restart_key_point_numbering` gives each question's KEY POINTS its own list that starts at 1. Only numbering properties change, and a second run changes nothing. The template generator and `fill_drafts` call it. `scripts/fix_key_point_numbering.py` repairs existing files after copying them to `data/evaluation/authoring/backups/`.
+- **Tests Added:** `tests/unit/test_docx_numbering.py`. The template test failed before the template called the fix.
+- **Verification:**
+  - Ran the script on the 3 authoring originals and the 3 draft copies (34 lists).
+  - The converter output (records, errors, warnings) was byte-identical before and after.
+  - A second run reported every file as unchanged.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**

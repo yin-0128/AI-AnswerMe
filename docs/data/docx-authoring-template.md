@@ -50,7 +50,7 @@ A blank reference copy is kept at [templates/eval-paper-template.docx](templates
 | Sources | Lecture file name without extension, e.g. `os_notes_04` (also accepted: `os_notes_04.pptx`, `operating_systems:os_notes_04`). It must exist in `data/raw/lecture_notes/<subject>/`. |
 | Pages | `12`, `12-14`, `12, 15`. Slide numbers for PPTX, page numbers for PDF. |
 | `relevance` | `2` = this location answers the question; `1` = partial or supporting |
-| `supports_points` | KEY POINTS numbers, e.g. `1, 3` |
+| `supports_points` | KEY POINTS numbers **within this question**, e.g. `1, 3`. Numbering restarts at 1 in each question. If Word shows otherwise, run `python scripts/fix_key_point_numbering.py <file>`. |
 | Images | PNG/JPG, **In line with text**, only in the ASSETS sections, with one caption paragraph directly under each. Keep editable diagram sources in `data/assets/editable_sources/`. |
 | Status | `draft` → `needs_review` → `verified` (needs answer, reviewer and date `YYYY-MM-DD`). Use `insufficient_evidence` when the notes don't cover the question. |
 
