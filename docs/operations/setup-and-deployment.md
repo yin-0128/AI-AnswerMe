@@ -10,8 +10,8 @@ Install things **when the phase needs them**, not all at once. Each Python packa
 |---|---|---|
 | Python 3.10+ | Installed (3.10.11) | Everything |
 | Git | Installed (2.53) | Version control |
-| GitHub CLI `gh` | Installed (2.93), **not logged in** | Push and repo settings: run `gh auth login` |
-| Project venv | Not created | `python -m venv .venv` → `.venv\Scripts\activate` → `pip install -e .[dev]` (pytest, ruff) |
+| GitHub CLI `gh` | Installed (2.93), logged in as `yin-0128` | Run `gh auth setup-git` once so `git push` uses this login (otherwise the Windows credential manager asks to sign in) |
+| Project venv | Created (`.venv`) | `python -m venv .venv` → `.venv\Scripts\activate` → `pip install -e .[dev]`, then the CUDA PyTorch step in §2 |
 
 ## 2. By phase
 
