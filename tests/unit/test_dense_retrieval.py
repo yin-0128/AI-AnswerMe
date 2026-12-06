@@ -139,3 +139,38 @@ def test_runner_with_dense_retriever(workspace):  # noqa: F811
     assert result["records"] == 2
     assert result["retriever_info"]["embedded_now"] > 0
     assert (workspace.processed_root.parent / "indexes/embeddings/fake-embed/c1.npz").is_file()
+
+
+def test_ollama_embedder_sends_options_only_when_given(monkeypatch):
+    sent = []
+
+    def fake_post(self, path, payload):
+        sent.append(payload)
+        return {"embeddings": [[1.0, 0.0]] * len(payload["input"])}
+
+    monkeypatch.setattr(OllamaEmbedder, "_post", fake_post)
+    OllamaEmbedder("m").embed(["a"])
+    OllamaEmbedder("m", options={"num_gpu": 0}).embed(["a"])
+    assert "options" not in sent[0]
+    assert sent[1]["options"] == {"num_gpu": 0}
+
+
+def test_query_options_apply_to_queries_not_documents(monkeypatch, tmp_path):
+    calls = []
+
+    def fake_post(self, path, payload):
+        calls.append((payload["input"], payload.get("options")))
+        return {"embeddings": [[1.0, 0.0]] * len(payload["input"])}
+
+    monkeypatch.setattr(OllamaEmbedder, "_post", fake_post)
+    monkeypatch.setattr(OllamaEmbedder, "model_info", lambda self: {"model": self.model})
+    cfg = {
+        "type": "dense",
+        "embedder": {"runtime": "ollama", "model": "m", "query_options": {"num_gpu": 0}},
+    }
+    retriever, info = build_retriever(cfg, _chunks(), tmp_path, "c1")
+    assert all(options is None for _, options in calls)  # chunk embedding: default device
+    calls.clear()
+    retriever.search("a question", k=1)
+    assert calls == [([calls[0][0][0]], {"num_gpu": 0})]
+    assert info["query_options"] == {"num_gpu": 0}

@@ -99,18 +99,24 @@ def build_retriever(
         if emb_cfg["runtime"] != "ollama":
             raise ValueError(f"unknown embedding runtime: {emb_cfg['runtime']}")
         info: dict = {}
+        query_embedder = embedder
         if embedder is None:
-            ollama = OllamaEmbedder(
-                emb_cfg["model"],
-                emb_cfg.get("base_url", "http://127.0.0.1:11434"),
-                emb_cfg.get("batch_size", 32),
-            )
+            base = emb_cfg.get("base_url", "http://127.0.0.1:11434")
+            batch = emb_cfg.get("batch_size", 32)
+            ollama = OllamaEmbedder(emb_cfg["model"], base, batch)
             info["embedder"] = ollama.model_info()
-            embedder = ollama
+            embedder = query_embedder = ollama
+            # Query-time runtime options (e.g. {"num_gpu": 0}: embed questions on the CPU so
+            # the answer model keeps the GPU, ADR-0004). Chunks still use the default device.
+            if emb_cfg.get("query_options"):
+                query_embedder = OllamaEmbedder(
+                    emb_cfg["model"], base, batch, options=emb_cfg["query_options"]
+                )
+                info["query_options"] = emb_cfg["query_options"]
         path = cache_path(cache_root, emb_cfg["model"], chunking_version)
         vectors, fresh = embed_with_cache([c.text for c in chunks], embedder, path)
         info["embedded_now"] = fresh
-        index = DenseIndex(chunks, vectors, embedder, emb_cfg.get("query_instruction"))
+        index = DenseIndex(chunks, vectors, query_embedder, emb_cfg.get("query_instruction"))
         return index, info
     if kind == "hybrid":
         parts, info = [], {}

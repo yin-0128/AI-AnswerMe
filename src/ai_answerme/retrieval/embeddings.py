@@ -49,11 +49,14 @@ class OllamaEmbedder:
         base_url: str = "http://127.0.0.1:11434",
         batch_size: int = 32,
         timeout: float = 120.0,
+        options: dict | None = None,
     ):
+        """``options`` are Ollama runtime options, e.g. ``{"num_gpu": 0}`` to run on CPU."""
         self.model = model
         self.base_url = base_url.rstrip("/")
         self.batch_size = batch_size
         self.timeout = timeout
+        self.options = options
 
     def _post(self, path: str, payload: dict) -> dict:
         request = urllib.request.Request(
@@ -74,7 +77,10 @@ class OllamaEmbedder:
         out: list[list[float]] = []
         for start in range(0, len(texts), self.batch_size):
             batch = list(texts[start : start + self.batch_size])
-            data = self._post("/api/embed", {"model": self.model, "input": batch})
+            payload: dict = {"model": self.model, "input": batch}
+            if self.options:
+                payload["options"] = self.options
+            data = self._post("/api/embed", payload)
             vectors = data.get("embeddings")
             if not isinstance(vectors, list) or len(vectors) != len(batch):
                 raise EmbeddingError(f"unexpected embed response for {len(batch)} inputs")

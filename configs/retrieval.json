@@ -1,6 +1,6 @@
 {
-  "config_version": "retrieval-0.2-dense",
-  "notes": "DEFAULT (owner decision 2026-12-07): dense Qwen3-Embedding-0.6B via Ollama, exact numpy search, no vector database (ADR-0005). Chosen over BM25 (configs/experiments/retrieval-0.1-bm25.json) and hybrid on eval-all-v0.2 development. Bump config_version for any change.",
+  "config_version": "retrieval-0.4-dense-cpuq",
+  "notes": "DEFAULT (owner decision 2026-12-07): dense Qwen3-Embedding-0.6B via Ollama, exact numpy search, no vector database (ADR-0005). Query embeddings run on CPU (num_gpu 0) so qwen3:8b keeps the GPU (ADR-0004); chunk vectors from the GPU-built cache. Same metrics as retrieval-0.2-dense on eval-all-v0.3 except nDCG@10 0.460 vs 0.467 (one record). Bump config_version for any change.",
   "chunking": {
     "version": "chunk-page-0.1",
     "strategy": "page",
@@ -13,7 +13,10 @@
       "model": "qwen3-embedding:0.6b",
       "base_url": "http://127.0.0.1:11434",
       "batch_size": 32,
-      "query_instruction": "Given a university exam question, retrieve lecture slides that contain the answer"
+      "query_instruction": "Given a university exam question, retrieve lecture slides that contain the answer",
+      "query_options": {
+        "num_gpu": 0
+      }
     }
   },
   "query": {

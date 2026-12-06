@@ -213,3 +213,19 @@
   - Built `eval-all-v0.3`: 17 records, all `development`.
 - **Retrieval re-run on v0.3:** dense MRR 0.573, Hit@5 0.706, Recall@20 0.703. Dense remains the best. The rise from v0.2 comes from the label changes, not from a system change.
 - **Next:** Phase 4 generation (pending the 8B/embedder memory decision) and Step A labels for the validation papers.
+
+## 2026-12-07 — Phase 4 runtime: qwen3:8b on GPU, query embeddings on CPU
+
+- **Owner decision:** keep `qwen3:8b` on the GPU and embed queries on the CPU.
+- **Code:**
+  - `OllamaEmbedder(options=...)` passes Ollama runtime options.
+  - The retriever's `embedder.query_options` applies to queries only, so chunks are still embedded on the default device.
+  - 2 tests added; both failed before the change.
+- **Config:**
+  - `configs/retrieval.json` is now `retrieval-0.4-dense-cpuq`.
+  - The former default moved to `configs/experiments/retrieval-0.2-dense.json`.
+- **Measured:**
+  - Both models stay resident (8B 100% GPU, embedder on CPU at about 2.2 GB RAM).
+  - Query p50 is 272 ms on CPU vs 135 ms on GPU.
+  - Metrics on `eval-all-v0.3` are identical except nDCG@10 (0.460 vs 0.467, one record). Details in ADR-0004, which is now Accepted.
+- **Next:** grounded generation (context assembly, prompt, citations, insufficient evidence) and the generation evaluation.

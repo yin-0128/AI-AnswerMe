@@ -1,6 +1,6 @@
 # Retrieval Design
 
-**Status:** Phase 3. BM25 baseline, dense and hybrid experiments run (2026-12-07). **Default: dense** `retrieval-0.2-dense` (owner decision 2026-12-07); no vector database (ADR-0005 accepted).
+**Status:** Phase 3. BM25 baseline, dense and hybrid experiments run (2026-12-07). **Default: dense** `retrieval-0.4-dense-cpuq`: `retrieval-0.2-dense` with question embeddings computed on the CPU so `qwen3:8b` keeps the GPU (owner decision 2026-12-07; ADR-0004); no vector database (ADR-0005 accepted).
 
 ## 1. Pipeline
 
@@ -75,7 +75,8 @@ v0.3 contains the owner-reviewed reference answers. During that review the owner
 | Config | Hit@5 | Hit@10 | Recall@10 | Recall@20 | MRR | nDCG@10 | Query p50 |
 |---|---|---|---|---|---|---|---|
 | `retrieval-0.1` BM25 | 0.471 | 0.588 | 0.358 | 0.513 | 0.297 | 0.287 | 4 ms |
-| `retrieval-0.2-dense` (default) | **0.706** | **0.706** | **0.534** | **0.703** | **0.573** | **0.467** | 135 ms |
+| `retrieval-0.2-dense` | **0.706** | **0.706** | **0.534** | **0.703** | **0.573** | **0.467** | 135 ms |
+| `retrieval-0.4-dense-cpuq` (default; CPU queries, 8B loaded) | **0.706** | **0.706** | **0.534** | **0.703** | **0.573** | 0.460 | 272 ms |
 | `retrieval-0.3-hybrid` | 0.529 | **0.706** | 0.532 | 0.687 | 0.369 | 0.394 | 143 ms |
 
 MRR per subject:
