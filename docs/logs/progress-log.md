@@ -43,3 +43,13 @@
   2. Review and approve the Phase 0 documents (exit condition for Phase 0).
   3. Place exam papers in `data/raw/past_year_papers/<subject_id>/` (proposed naming `<prefix>_exam_<YYYY>_<session>.pdf`).
 - **Next:** Phase 1: create the Word template and implement the DOCX→JSONL converter with tests; begin Step A labelling of 3–4 subquestions per subject.
+
+## 2026-12-06 (later) — Owner decisions, exam papers, backup
+
+- **Exam papers placed:** 15 PDFs, 5 per subject (OOSAD `UCCD2003`, OS `UCCD2103`, TCP/IP `UCCN2243`; 2023–2026). Original naming `<COURSECODE>_<MONTH><YYYY>.pdf` kept and recorded in ADR-0003, with `paper_id` and `record_id` conventions. **Finding:** 14/15 papers are scanned images with no text layer (`pypdf` check); only `UCCD2103_MAY2024.pdf` has text. Questions will be transcribed manually, optionally with OCR pre-fill and human checking.
+- **Decided (owner):** OS speaker notes are included as `speaker_notes` evidence if relevant to topic content. A deterministic relevance filter applies, and dropped notes are reported (ingestion-design §5).
+- **Changed (owner request):** Docling promoted to lead parser candidate. It still has to pass the Phase 2 sample benchmark against PyMuPDF and python-pptx (ingestion-design §3).
+- **Proposed (needs approval):** splits per subject are 3 papers `development`, 1 `validation`, 1 `test` (most recent paper) (dataset-governance §4).
+- **Backup tool:** `src/ai_answerme/storage/backup.py` + `scripts/backup_data.py` (verified ZIP with SHA-256 manifest, keeps newest N, refuses destinations inside the project). 5 unit tests pass. First backup written to `C:/Users/User/OneDrive/AI-AnswerMe-backups/` (58.4 MiB, 137 files, `testzip` clean).
+- **Docs:** new `docs/operations/setup-and-deployment.md` (per-phase install list, backup); README course codes; `.env.example` `BACKUP_DIR`; `pytest` `pythonpath = ["src"]`.
+- **Next:** owner approves the split proposal, then Phase 1 (Word template and DOCX→JSONL converter).

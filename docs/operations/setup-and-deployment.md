@@ -1,0 +1,43 @@
+# Setup and Deployment
+
+**Last updated:** 2026-12-06 · Target: single Windows 11 machine (see [problem-statement.md](../architecture/problem-statement.md))
+
+Install things **when the phase needs them**, not all at once. Each Python package is added to `pyproject.toml` in the phase that first uses it.
+
+## 1. Required now
+
+| Tool | Status (2026-12-06) | Purpose |
+|---|---|---|
+| Python 3.10+ | Installed (3.10.11) | Everything |
+| Git | Installed (2.53) | Version control |
+| GitHub CLI `gh` | Installed (2.93), **not logged in** | Push and repo settings: run `gh auth login` |
+| Project venv | Not created | `python -m venv .venv` → `.venv\Scripts\activate` → `pip install -e .[dev]` (pytest, ruff) |
+
+## 2. By phase
+
+| Phase | Install | Notes |
+|---|---|---|
+| 1 Evaluation data | `python-docx`, `pydantic` (pip); Microsoft Word; optional diagrams.net (draw.io) desktop | Word is the authoring tool |
+| 2 Ingestion | `docling` (pulls PyTorch and models, several GB); `pymupdf`, `python-pptx` (comparison and fallback); optional Tesseract OCR (Windows installer) | Benchmark first (ingestion-design §3). For GPU speed, install a CUDA build of PyTorch. The current one is CPU-only. |
+| 3 Retrieval | `rank-bm25` (lexical baseline); an embedding model via Ollama or `sentence-transformers`; vector store per ADR-0005 (`qdrant-client` local mode or `faiss-cpu`) | Decided by benchmark |
+| 4 Generation | Ollama (installed, 0.30.11) plus an answer model, e.g. a Qwen3 8B 4-bit tag via `ollama pull …` | Check the exact model tags at install time; record them in the experiment config |
+| 5 UI/API | `streamlit`; later `fastapi`, `uvicorn` | |
+| 6 Hardening | `pip-audit`; optional Docker Desktop | CI via GitHub Actions |
+
+## 3. Backup
+
+Private data (`data/raw`, `data/evaluation`, `data/assets`) is not in Git, so back it up separately:
+
+```bash
+python scripts/backup_data.py --dest "C:/Users/User/OneDrive/AI-AnswerMe-backups"
+# or set BACKUP_DIR in .env / environment and run: python scripts/backup_data.py
+```
+
+- Creates `ai-answerme-data-<timestamp>.zip` with a `MANIFEST.json` of SHA-256 hashes, verifies the archive, and keeps the newest 5 (`--keep N`).
+- The destination must be outside the project folder.
+- Run it after each labelling or authoring session.
+- First backup: 2026-12-06, to OneDrive (58.4 MiB, 137 files). OneDrive is the only off-disk option on this machine. Confirm in the OneDrive app that the folder is syncing.
+
+## 4. Deployment (MVP)
+
+Local only: run the app bound to `127.0.0.1`. Any network or multi-user exposure first requires the changes listed in [threat-model.md](../security/threat-model.md).

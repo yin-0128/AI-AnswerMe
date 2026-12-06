@@ -66,10 +66,10 @@ Follows CLAUDE.md §9.1, plus `schema_version` and `relevant_locations`:
 ```json
 {
   "schema_version": "eval-record/0.1",
-  "record_id": "OS-2024-T1-Q1A",
+  "record_id": "UCCD2103_MAY2024-Q1A",
   "subject_id": "operating_systems",
-  "exam": {"year": 2024, "session": null, "course_code": null, "paper_id": "OS-2024-T1",
-           "original_pdf": "os_exam_2024_t1.pdf", "original_pages": [2]},
+  "exam": {"year": 2024, "session": "MAY", "course_code": "UCCD2103", "paper_id": "UCCD2103_MAY2024",
+           "original_pdf": "UCCD2103_MAY2024.pdf", "original_pages": [2]},
   "question": {"parent_number": "Q1", "parent_context": null, "subquestion_number": "a",
                "text": "…", "marks": null, "original_page": 2},
   "question_type": "short_answer",
@@ -101,7 +101,7 @@ Rules:
 
 ### 2.2 Asset manifest (`data/evaluation/assets-manifest.jsonl`)
 
-`asset_id` (e.g. `OS-2024-T1-Q1A-QIMG-01`), `record_id`, `role` (`question_image` \| `answer_image`), `path` (relative), `caption`, `source` (e.g. original PDF page), `editable_source_path`, `sha256`.
+`asset_id` (e.g. `UCCD2103_MAY2024-Q1A-QIMG-01`), `record_id`, `role` (`question_image` \| `answer_image`), `path` (relative), `caption`, `source` (e.g. original PDF page), `editable_source_path`, `sha256`.
 
 ### 2.3 Dataset versioning
 

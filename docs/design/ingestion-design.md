@@ -29,8 +29,17 @@
 
 ## 3. Parser strategy (candidates to benchmark)
 
-- **PDF:** PyMuPDF (`fitz`) is the primary candidate: page-level text blocks with bounding boxes allow de-duplication of overlapping runs and title detection by font size. Compare against `pdfplumber` and Docling on a sample of about 30 pages that includes the known problem pages.
-- **PPTX:** `python-pptx`. Walk shapes recursively, including groups, to read titles, body text, tables (kept as row/column structure) and speaker notes. Record any picture, chart or SmartArt as a `figure` element with an `unextracted` flag. Docling is the comparison.
+**Docling is the lead candidate** (updated 2026-12-06 at the owner's request). Its `DoclingDocument` already matches the canonical representation we need: typed elements (titles, paragraphs, lists, tables with cell structure, pictures with captions), reading order, page numbers and bounding boxes. Docling is not adopted unconditionally, for three reasons:
+
+1. It does not by itself fix the known TCP/IP defects. Duplicated text runs and letter-spaced commands exist in the PDF text layer, which Docling reads for born-digital PDFs. Our normalisation rules (§4) are still needed.
+2. Its layout and table models are machine-learned. They usually preserve content well, but they can drop, merge or reorder text. That has to be measured on our files, not assumed.
+3. It is a heavy dependency (PyTorch plus model downloads), and the installed PyTorch is CPU-only. Parse time for all 2,174 pages must be measured.
+
+**Benchmark (Phase 2):** a sample of about 30 PDF pages and 30 slides, including the known problem pages (`tcpip_notes_04`, `tcpip_notes_13` p.35, `os_notes_08`, `os_notes_11` SmartArt, OOSAD UML slides). Compare text completeness against the original, duplicate rate, table fidelity, heading detection, speaker-notes capture, run time and memory.
+
+- **PDF:** Docling vs PyMuPDF (`fitz`). PyMuPDF gives text blocks with bounding boxes, is fast and has few dependencies. It is the fallback and the comparison baseline.
+- **PPTX:** Docling vs `python-pptx`. With python-pptx, walk shapes recursively, including groups, to read titles, body text, tables and speaker notes. Check whether Docling captures speaker notes and grouped-shape text. If it doesn't, combine the two: Docling for slide structure and python-pptx for notes.
+- Any picture, chart or SmartArt that yields no text is recorded as a `figure` element with an `unextracted_visual` flag. It is never silently dropped.
 - **Image-only pages/slides:** Tesseract OCR (not yet installed) is a candidate, applied only to pages flagged zero-text. OCR output carries `extraction_method = ocr` and a lower confidence.
 - **Diagrams:** for the MVP, keep the slide title, caption and any text inside shapes. Do not generate diagram descriptions with a vision model in the MVP. Measure how often evaluation questions depend on diagram-only content before deciding.
 
@@ -47,9 +56,9 @@
 
 | Decision | Recommendation | Needs |
 |---|---|---|
-| Are OS speaker notes lecture evidence? | **Yes.** They are lecturer-authored content in the notes file. Index them as separate elements of type `speaker_notes`, cited as "slide N (notes)" | User approval |
+| Are OS speaker notes lecture evidence? | **Decided 2026-12-06: yes, if relevant to the topic content.** Index them as separate `speaker_notes` elements, cited as "slide N (notes)". Relevance filter (deterministic, tested): drop empty or whitespace-only notes, and notes that are pure logistics or boilerplate (e.g. only a slide number, date, or "see lab sheet"). Every dropped note is listed in the ingestion report with its reason, so it can be reviewed. In Phase 2, manually spot-check about 20 kept and all dropped notes. | Done |
 | OCR for the ~36 zero-text pages/slides? | Defer until evaluation questions show a need; report them as unextracted | Install Tesseract if adopted |
-| Parser choice | Decide after the §3 sample benchmark | Benchmark results |
+| Parser choice | Docling leads; confirm or fall back after the §3 sample benchmark | Benchmark results |
 
 ## 6. Chunking strategies to compare (Phase 2/3)
 

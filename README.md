@@ -4,11 +4,13 @@ Course-material-grounded, evaluation-driven educational RAG application for univ
 
 ## Initial Pilot Subjects
 
-| Subject ID | Display Title |
-|---|---|
-| `tcpip_internetworking` | TCP/IP Internetworking, Internetwork Principles & Practices |
-| `oosad` | Object-Oriented System Analysis and Design (OOSAD) |
-| `operating_systems` | Operating Systems |
+| Subject ID | Course Code | Display Title |
+|---|---|---|
+| `tcpip_internetworking` | UCCN2243 | TCP/IP Internetworking, Internetwork Principles & Practices |
+| `oosad` | UCCD2003 | Object-Oriented System Analysis and Design (OOSAD) |
+| `operating_systems` | UCCD2103 | Operating Systems |
+
+Course materials are private and are **not** included in this repository.
 
 ## Development Setup
 
@@ -19,7 +21,7 @@ pip install -e .[dev]
 ruff check . && pytest
 ```
 
-Private course materials go in `data/raw/` (ignored by Git). See [docs/development/development-workflow.md](docs/development/development-workflow.md).
+Private course materials go in `data/raw/` (ignored by Git). See [docs/development/development-workflow.md](docs/development/development-workflow.md) and [docs/operations/setup-and-deployment.md](docs/operations/setup-and-deployment.md) (what to install per phase, backups).
 
 ## Project Structure
 

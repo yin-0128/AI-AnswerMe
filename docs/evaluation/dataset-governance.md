@@ -4,8 +4,18 @@
 
 ## 1. Situation
 
-- Available: lecture notes for all three subjects, and past-year exam papers **without answers** (to be placed in `data/raw/past_year_papers/<subject_id>/`).
+- Available: lecture notes for all three subjects, and **15 past-year exam papers without answers**, 5 per subject (2023–2026). They are in `data/raw/past_year_papers/<subject_id>/`, named per [ADR-0003](../architecture/architecture-decision-records/ADR-0003-raw-data-layout.md).
+- **14 of the 15 papers are scanned images with no text layer.** Only `UCCD2103_MAY2024.pdf` has text. Questions must be transcribed by hand into the DOCX template. OCR (Tesseract, or Docling's OCR) may be used to pre-fill the text, but a human must check every transcription against the scan. These papers are evaluation inputs, not corpus, so this OCR does not affect the retrieval corpus.
 - No official answer schemes, tutorial answers or textbooks exist.
+
+### 1.1 Are 5 papers per subject enough?
+
+Yes for the MVP. A paper typically holds several questions, each with subquestions, so 5 papers should yield far more subquestions than the 10–15 per subject needed for the initial evaluation. Two caveats:
+
+- Exams repeat topics across years. Near-duplicate questions count once for effective size and must share a split. The real number of distinct questions will be lower than the raw count.
+- Five papers are few for a **paper-level** test split. The test set is effectively one paper per subject, so test results are indicative only.
+
+Add more papers later if they become available, especially for topics the current papers miss.
 
 So **ground truth is built by the project owner** from the lecture notes. This is the intended design, not a workaround. The system is meant to answer from the notes, so the evaluation measures whether it finds and uses the right parts of them.
 
@@ -46,6 +56,7 @@ Include a mix of question types, and at least one `insufficient_evidence` record
 - `test`: held out and run rarely. Not used for tuning prompts, retrieval or models.
 - Assign splits **by paper**, so all subquestions from one paper share a split. Duplicate and near-duplicate questions across years go in the same split.
 - Split assignments are recorded in each record and frozen per dataset version. Changing them requires approval and a version bump.
+- **Proposed** (needs owner approval before any labelling uses it), per subject: 3 papers `development`, 1 `validation`, 1 `test`. The test paper should be the **most recent** one (e.g. MAY2026 or DEC2025). That best reflects future exams, and it should be labelled last, so it is not looked at while the system is being tuned. Revisit after the near-duplicate check: a test question that repeats a development question moves with its group.
 
 ## 5. Leakage prevention
 
