@@ -24,6 +24,7 @@ import statistics
 from datetime import datetime
 from pathlib import Path
 
+from ai_answerme.evaluation.oracle import OracleRetriever
 from ai_answerme.evaluation.retrieval_eval import (
     HeldOutSplitError,
     build_query,
@@ -162,7 +163,10 @@ def run_generation_eval(
     model_earlier = config.get("question", {}).get("include_previous_parts", search_earlier)
     records = [r for r in records if r["dataset_split"] == split]
     rows = []
+    oracle = isinstance(getattr(answerer, "retriever", None), OracleRetriever)
     for record in records:
+        if oracle:
+            answerer.retriever.labels = labels_from_record(record)
         parts = earlier.get(record["record_id"])
         question = build_query(record, include_ctx, parts if model_earlier else None)
         search = build_query(record, include_ctx, parts if search_earlier else None)
@@ -171,11 +175,13 @@ def run_generation_eval(
         )
         row = _record_row(record, answer, question)
         row["retrieval_query"] = search
+        row["query_expansion"] = answer.query_expansion
         rows.append(row)
     return {
         "experiment_id": datetime.now().strftime("%Y%m%d-%H%M%S"),
         "config": config,
         "split": split,
+        "oracle_context": oracle,
         "dataset": {"path": dataset.name, "sha256": _sha256(dataset)},
         "info": info or {},
         "environment": {"python": platform.python_version(), "platform": platform.platform()},
@@ -187,6 +193,8 @@ def run_generation_eval(
 def write_report(result: dict, reports_dir: Path) -> Path:
     reports_dir.mkdir(parents=True, exist_ok=True)
     stem = f"{result['experiment_id']}-{result['config']['config_version']}"
+    if result.get("oracle_context"):
+        stem += "-oracle"
     (reports_dir / f"{stem}.json").write_text(
         json.dumps(result, indent=1, ensure_ascii=False), encoding="utf-8"
     )
@@ -205,6 +213,14 @@ def write_report(result: dict, reports_dir: Path) -> Path:
         f"dataset `{result['dataset']['path']}` (sha256 {result['dataset']['sha256'][:12]})",
         f"- Model: `{result['info'].get('model_info', {})}`",
         f"- Prompt: `{result['config']['prompt_version']}`; context {result['config']['context']}",
+        *(
+            [
+                "- **Oracle context (diagnostic):** the model was given the labelled relevant "
+                "pages, not retrieved evidence. Not a result of the answering system."
+            ]
+            if result.get("oracle_context")
+            else []
+        ),
         "- Automatic measures only. Score answers with the rubric sheet "
         f"`{stem}.rubric.csv` (0-2 each: {', '.join(RUBRIC_FIELDS)}).",
         "",
@@ -244,6 +260,11 @@ def write_report(result: dict, reports_dir: Path) -> Path:
             f"status {row['status']}){' — ' + ', '.join(flags) if flags else ''}",
             "",
             "**Question:** " + row["question"].replace("\n", " "),
+            *(
+                ["", "**Search expansion (search only):** " + row["query_expansion"]]
+                if row.get("query_expansion")
+                else []
+            ),
             "",
             "**Generated answer:**",
             "",

@@ -19,7 +19,9 @@ sys.path.insert(0, str(PROJECT_ROOT / "src"))
 from ai_answerme.application.answering import build_answerer, load_config  # noqa: E402
 from ai_answerme.evaluation.dataset_builder import latest_dataset  # noqa: E402
 from ai_answerme.evaluation.generation_eval import run_generation_eval, write_report  # noqa: E402
+from ai_answerme.evaluation.oracle import OracleRetriever  # noqa: E402
 from ai_answerme.evaluation.retrieval_eval import load_documents  # noqa: E402
+from ai_answerme.retrieval.chunking import chunk_corpus  # noqa: E402
 
 
 def main() -> int:
@@ -28,12 +30,21 @@ def main() -> int:
     parser.add_argument("--dataset", type=Path)
     parser.add_argument("--split")
     parser.add_argument("--allow-test", action="store_true")
+    parser.add_argument(
+        "--oracle-context",
+        action="store_true",
+        help="diagnostic: give the model the labelled relevant pages instead of retrieved ones",
+    )
     args = parser.parse_args()
 
     config = load_config(args.config)
     dataset = args.dataset or latest_dataset(PROJECT_ROOT / "data/evaluation/datasets")
     docs = load_documents(PROJECT_ROOT / "data/processed")
     answerer, info = build_answerer(config, PROJECT_ROOT, docs)
+    if args.oracle_context:
+        retrieval_cfg = info["retrieval_config"]
+        chunks = chunk_corpus(docs, retrieval_cfg["chunking"])
+        answerer.retriever = OracleRetriever(answerer.retriever, chunks)
     result = run_generation_eval(config, answerer, dataset, args.split, args.allow_test, info)
     path = write_report(result, PROJECT_ROOT / "reports/generation")
     print(f"Dataset: {dataset.name}")

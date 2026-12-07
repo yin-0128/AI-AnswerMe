@@ -1,0 +1,29 @@
+{
+  "config_version": "gen-0.13-think-ctx12-p05",
+  "notes": "gen-0.12 + prompt answer-0.5 (evidence check before answering, current part only). No query expansion: expand-0.1 gave no retrieval gain (gen-0.11 vs gen-0.9).",
+  "retrieval_config": "configs/retrieval.json",
+  "context": {
+    "max_chunks": 12,
+    "max_words": 3000
+  },
+  "prompt_version": "answer-0.5",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": true,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 10240,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 6500
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  }
+}

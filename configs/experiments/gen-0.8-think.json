@@ -1,0 +1,29 @@
+{
+  "config_version": "gen-0.8-think",
+  "notes": "Experiment: gen-0.6 with Qwen3 thinking on; num_predict 6000 so reasoning is not cut off (gen-0.4-think truncated at 4096). Prompt answer-0.1.",
+  "retrieval_config": "configs/retrieval.json",
+  "context": {
+    "max_chunks": 8,
+    "max_words": 2400
+  },
+  "prompt_version": "answer-0.1",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": true,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 8192,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 6000
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  }
+}

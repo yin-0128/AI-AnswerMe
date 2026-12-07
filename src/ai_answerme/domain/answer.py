@@ -28,6 +28,8 @@ class GeneratedAnswer(_Strict):
     question: str
     subject_id: str | None
     text: str  # model output with any reasoning block removed
+    search_query: str | None = None  # text sent to retrieval (question, earlier parts, expansion)
+    query_expansion: str | None = None  # search-only passage; never evidence (query_expansion.py)
     insufficient_evidence: bool
     evidence_coverage: str | None = None  # complete | partial | none (prompt answer-0.3+)
     cited_labels: list[str]  # in order of first use, only labels that exist in ``evidence``

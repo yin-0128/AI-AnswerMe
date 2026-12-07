@@ -1,0 +1,37 @@
+{
+  "config_version": "gen-0.11-exp-ctx12",
+  "notes": "Retrieval diagnostic: gen-0.6 + query expansion + 12 chunks / 3000 words.",
+  "retrieval_config": "configs/retrieval.json",
+  "context": {
+    "max_chunks": 12,
+    "max_words": 3000
+  },
+  "prompt_version": "answer-0.1",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": false,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 10240,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 1200
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  },
+  "query_expansion": {
+    "prompt_version": "expand-0.1",
+    "options": {
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 200
+    }
+  }
+}

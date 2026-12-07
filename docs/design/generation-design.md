@@ -109,6 +109,42 @@ Each row changes one thing relative to the row above it.
 - The remaining errors are mostly reasoning: applying a state model to a scenario, and VLSM arithmetic.
 - `gen-0.4-think` fixed exactly these OS cases (on v0.3) at about 10× the latency. That trade-off is the owner's decision.
 
+### 3c. Prompt, thinking and oracle context (`eval-all-v0.4`, development, 17 records)
+
+**Oracle context** (`scripts/eval_generation.py --oracle-context`, `evaluation/oracle.py`) is a diagnostic only. It gives the model the chunks on the labelled relevant pages first, so its result is an upper bound for perfect retrieval, not a result of the system. The labels are lecture-note locations, never reference answers.
+
+Verdicts are Claude's reading against the reference answers, not a rubric score. "Repeats" means the correct final transition, preceded by the earlier parts listed again. The last column is the total answer time (median, then slowest).
+
+| Run | Correct (of 16 answerable) | Correct abstention | Context recall | p50 / max |
+|---|---|---|---|---|
+| `gen-0.6` (default) | 3 (+2 partial) | 1/1 | 0.52 | 2 s / 6 s |
+| `gen-0.7-prompt` (`answer-0.4`) | about 3; OS Q1C-II regressed | **0/1** | 0.52 | 3 s / 27 s |
+| `gen-0.8-think` (thinking, `num_predict` 6,000) | 6 (+3 repeats); both OOSAD calculations right | **0/1** | 0.52 | 35 s / 161 s; 2 truncated |
+| `gen-0.6` + oracle | worse: 7 false abstentions | 1/1 | 0.92 | 3 s / 19 s |
+| `gen-0.8-think` + oracle | about 11 (+2 repeats); OS Q1A, Q1B-IV and TCP/IP Q1A-II now right | **0/1** | 0.92 | 45 s / 155 s; 1 truncated |
+
+**Interpretation:**
+- **Reasoning is the first bottleneck.** Without thinking, perfect evidence does not help: the model refuses even more often. With thinking, the answers improve a lot.
+- **Retrieval is the second bottleneck, once thinking is on.** Perfect evidence takes thinking from about 6 to about 11 correct. The 7-state diagram (`os_notes_02` slide 32, titled "Two Suspend States") ranks 15–18 for the OS Q1 parts. Its text never says "7-state", so the query vocabulary doesn't match.
+- **Thinking never abstains.** It answered TCP/IP Q1C, which should be refused, in every run. Abstention needs its own fix, such as a check step or prompt wording for thinking mode.
+- **Prompt `answer-0.4` gives no gain** over `answer-0.1`.
+
+**Follow-up runs.** Same dataset and split. The 12-excerpt context uses `num_ctx` 10,240, which puts 8% of the model on the CPU, so generation runs at about 27 tok/s instead of 43.
+
+| Run | Change | Context recall | Claude's reading | p50 / max |
+|---|---|---|---|---|
+| `gen-0.9-ctx12` | no thinking, 12 chunks / 3,600 words | **0.61** | retrieval diagnostic | 5 s |
+| `gen-0.10-exp` | no thinking, query expansion `expand-0.1` | 0.55 | retrieval diagnostic | 3 s |
+| `gen-0.11-exp-ctx12` | expansion + 12 chunks / 3,000 words | 0.59 | retrieval diagnostic | 4 s |
+| `gen-0.12-think-ctx12` | `gen-0.8` + 12 chunks / 3,000 words | 0.61 | about 5 correct; 3 truncated (empty) | 72 s / 283 s |
+| `gen-0.13-think-ctx12-p05` | `gen-0.12` + prompt `answer-0.5` | 0.61 | about 6 correct; 3 truncated; still answers TCP/IP Q1C | 96 s / 266 s |
+
+**Findings from the follow-up runs:**
+- **Query expansion** (`generation/query_expansion.py`; the passage is used for search only and is never shown as evidence) gives no gain. Without thinking, qwen3:8b doesn't know the 7-state model: it invents states such as "Ready (blocked)". The code and `expand-0.1` are kept for a possible later test with a stronger model.
+- **More context helps retrieval but not the thinking model.** Its reasoning gets longer: more truncation, slower, and some regressions (OS Q1C-II, Q1B-III, Q1B-IV).
+- **`answer-0.5` doesn't make thinking mode abstain.** With a single expected-abstention record, abstention can't be tuned reliably anyway. That needs more unanswerable records (owner decision).
+- **Best so far is `gen-0.8-think`** (8 chunks, `answer-0.1`, thinking on). It is not the default: it is slow, it misses the abstention, and it has no human rubric score yet.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:
