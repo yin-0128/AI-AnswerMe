@@ -2,13 +2,15 @@
 
 Per slide, in reading order: the title placeholder first, then shapes sorted top-to-bottom,
 left-to-right (groups recursed), tables as cell grids, SmartArt text from its data part,
-pictures/charts/media as ``figure`` elements flagged ``unextracted_visual`` (alt text kept),
-and finally speaker notes that pass the relevance filter. Slide number, footer and date
-placeholders are skipped as boilerplate.
+pictures/charts/media as ``figure`` elements flagged ``unextracted_visual`` (alt text kept;
+pictures inside picture placeholders included), optionally the OCR'd text of raster
+pictures (pptx-0.4, ``image_ocr``), and finally speaker notes that pass the relevance
+filter. Slide number, footer and date placeholders are skipped as boilerplate.
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -17,6 +19,7 @@ from lxml import etree
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE_TYPE, PP_PLACEHOLDER
 
+from ai_answerme.document_processing.image_ocr import OcrEngine, OcrResult, ocr_image
 from ai_answerme.document_processing.normalise import normalise_text
 from ai_answerme.document_processing.notes_filter import classify_note
 from ai_answerme.domain.corpus import DroppedNote, Element
@@ -42,12 +45,30 @@ _MACHINE_ALT = re.compile(
 _PATH_ALT = re.compile(r"^[a-z]:[/\\]|^/|[/\\](documents and settings|temp|users)[/\\]", re.I)
 
 
+OCR_LOW_CONFIDENCE = 0.8
+_PICTURE_TYPES = (
+    MSO_SHAPE_TYPE.PICTURE,
+    MSO_SHAPE_TYPE.MEDIA,
+    MSO_SHAPE_TYPE.EMBEDDED_OLE_OBJECT,
+    MSO_SHAPE_TYPE.LINKED_PICTURE,
+)
+
+
+@dataclass
+class OcrSettings:
+    engine: OcrEngine
+    min_score: float = 0.6
+    max_pixels: int = 25_000_000
+    min_side: int = 32
+
+
 @dataclass
 class PptxExtraction:
     slide_count: int
     elements: list[Element] = field(default_factory=list)
     dropped_notes: list[DroppedNote] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    ocr_status: dict[str, int] = field(default_factory=dict)
 
 
 def _placeholder_type(shape):
@@ -119,6 +140,54 @@ def _smartart_text(shape, slide) -> str | None:
     return "\n".join(t.text.strip() for t in root.iter(f"{{{_A}}}t") if t.text and t.text.strip())
 
 
+def _image(shape):
+    """The shape's embedded picture, or None (also for empty picture placeholders)."""
+    try:
+        return shape.image
+    except (AttributeError, ValueError, KeyError):
+        return None
+
+
+def _is_picture(shape) -> bool:
+    # Pictures inside picture placeholders report PLACEHOLDER as their shape type.
+    return shape.shape_type in _PICTURE_TYPES or (
+        shape.is_placeholder and _image(shape) is not None
+    )
+
+
+def _figure_item(shape, ocr: OcrSettings | None, cache: dict, status: dict) -> dict:
+    raw_alt = _alt_text(shape)
+    alt = meaningful_alt_text(raw_alt)
+    item = {
+        "type": "figure",
+        "text": alt,
+        "raw_text": raw_alt or None,
+        "method": "pptx_shape",
+        "flags": ["unextracted_visual"],
+    }
+    image = _image(shape) if ocr is not None else None
+    if image is None:
+        return item
+    blob = image.blob
+    key = hashlib.sha256(blob).hexdigest()
+    if key not in cache:
+        cache[key] = ocr_image(
+            blob, image.content_type, ocr.engine, ocr.min_score, ocr.max_pixels, ocr.min_side
+        )
+    result: OcrResult = cache[key]
+    status[result.status] = status.get(result.status, 0) + 1
+    if result.status == "ok":
+        ocr_text = "[Figure text (OCR)]\n" + result.text
+        item["text"] = f"{alt}\n{ocr_text}" if alt else ocr_text
+        item["method"] = "ocr"
+        item["flags"].append("ocr_text")
+        if result.mean_score is not None and result.mean_score < OCR_LOW_CONFIDENCE:
+            item["flags"].append("ocr_low_confidence")
+    elif result.status != "empty":
+        item["flags"].append(f"ocr_{result.status}")
+    return item
+
+
 def _walk(shapes):
     for shape in sorted(shapes, key=_position):
         if shape.shape_type == MSO_SHAPE_TYPE.GROUP:
@@ -127,9 +196,12 @@ def _walk(shapes):
             yield shape
 
 
-def extract_pptx(path: Path, source_id: str, include_notes: bool = True) -> PptxExtraction:
+def extract_pptx(
+    path: Path, source_id: str, include_notes: bool = True, ocr: OcrSettings | None = None
+) -> PptxExtraction:
     prs = Presentation(str(path))
     result = PptxExtraction(slide_count=len(prs.slides))
+    ocr_cache: dict[str, OcrResult] = {}  # identical images are read once per deck
     slide_height = prs.slide_height or 6_858_000
     previous_title: list[str] = []
 
@@ -192,21 +264,8 @@ def extract_pptx(path: Path, source_id: str, include_notes: bool = True) -> Pptx
                     }
                 )
                 continue
-            if shape.shape_type in (
-                MSO_SHAPE_TYPE.PICTURE,
-                MSO_SHAPE_TYPE.MEDIA,
-                MSO_SHAPE_TYPE.EMBEDDED_OLE_OBJECT,
-                MSO_SHAPE_TYPE.LINKED_PICTURE,
-            ):
-                items.append(
-                    {
-                        "type": "figure",
-                        "text": meaningful_alt_text(_alt_text(shape)),
-                        "raw_text": _alt_text(shape) or None,
-                        "method": "pptx_shape",
-                        "flags": ["unextracted_visual"],
-                    }
-                )
+            if _is_picture(shape):
+                items.append(_figure_item(shape, ocr, ocr_cache, result.ocr_status))
                 continue
             if shape.has_text_frame:
                 text = _frame_text(shape)
@@ -255,4 +314,7 @@ def extract_pptx(path: Path, source_id: str, include_notes: bool = True) -> Pptx
                     flags=flags,
                 )
             )
+    failed = sorted({r.detail or "" for r in ocr_cache.values() if r.status == "failed"})
+    if failed:
+        result.warnings.append(f"OCR failed for {len(failed)} image(s): {failed[:3]}")
     return result

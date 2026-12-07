@@ -42,7 +42,9 @@
 - **PDF:** Docling vs PyMuPDF (`fitz`). PyMuPDF gives text blocks with bounding boxes, is fast and has few dependencies. It is the fallback and the comparison baseline.
 - **PPTX:** Docling vs `python-pptx`. With python-pptx, walk shapes recursively, including groups, to read titles, body text, tables and speaker notes. Check whether Docling captures speaker notes and grouped-shape text. If it doesn't, combine the two: Docling for slide structure and python-pptx for notes.
 - Any picture, chart or SmartArt that yields no text is recorded as a `figure` element with an `unextracted_visual` flag. It is never silently dropped.
-- **Image-only pages/slides:** Tesseract OCR (not yet installed) is a candidate, applied only to pages flagged zero-text. OCR output carries `extraction_method = ocr` and a lower confidence.
+- **Images:**
+  - PDF pages are OCR'd by Docling (`do_ocr`).
+  - PPTX raster pictures are OCR'd from pptx-0.4 (§8). Tesseract was not needed; RapidOCR is already installed with Docling.
 - **Diagrams:** for the MVP, keep the slide title, caption and any text inside shapes. Do not generate diagram descriptions with a vision model in the MVP. Measure how often evaluation questions depend on diagram-only content before deciding.
 
 ## 4. Normalisation rules (each needs a unit test)
@@ -59,7 +61,7 @@
 | Decision | Recommendation | Needs |
 |---|---|---|
 | Are OS speaker notes lecture evidence? | **Decided 2026-12-06: yes, if relevant to the topic content.** Index them as separate `speaker_notes` elements, cited as "slide N (notes)". Relevance filter (deterministic, tested): drop empty or whitespace-only notes, and notes that are pure logistics or boilerplate (e.g. only a slide number, date, or "see lab sheet"). Every dropped note is listed in the ingestion report with its reason, so it can be reviewed. In Phase 2, manually spot-check about 20 kept and all dropped notes. | Done |
-| OCR for the ~36 zero-text pages/slides? | Defer until evaluation questions show a need; report them as unextracted | Install Tesseract if adopted |
+| OCR for the ~36 zero-text pages/slides? | **Decided 2026-12-07:** OCR every PPTX raster picture (pptx-0.4, §8) | — |
 | Parser choice | **Decided 2026-12-07:** Docling for PDF, our own python-pptx extractor for PPTX ([ADR-0006](../architecture/architecture-decision-records/ADR-0006-document-parsers.md)) | Done |
 
 ## 6. Chunking strategies to compare (Phase 2/3)
@@ -94,7 +96,37 @@ PPTX specifics:
 
 **Not implemented (known limitations):**
 - No per-file parse timeout, since Docling runs in-process. Size and page limits apply.
-- No OCR of image-only content.
-- **Picture placeholders not flagged (found 2026-12-07; fix pending as pptx-0.4).** Pictures placed in a PPTX picture placeholder (71 across 12 decks, e.g. the 7-state diagram, `os_notes_02` p32) are skipped by the extractor. No text is lost, but those pages are missing their `figure` element and `has_unextracted_visual` flag.
+- (Resolved in pptx-0.4, §8) No OCR of image-only content.
+- **(Resolved in pptx-0.4, §8) Picture placeholders not flagged.** Pictures placed in a PPTX picture placeholder (71 across 12 decks, e.g. the 7-state diagram, `os_notes_02` p32) are skipped by the extractor. No text is lost, but those pages are missing their `figure` element and `has_unextracted_visual` flag.
 - Speaker notes are matched to a slide, but not to positions within it.
 - The corpus version hashes each file's SHA-256 and its own cache key, so a PPTX-only change gives a new corpus version.
+
+## 8. pptx-0.4: picture placeholders and figure OCR (2026-12-07)
+
+**Owner approval:** OCR of text inside lecture images, as the first step for diagrams. Describing figures with a vision model is a later spike and needs its own approval.
+
+**Changes:**
+- Pictures inside picture placeholders are now `figure` elements; before, they were silently skipped.
+- Raster pictures (PNG/JPEG/GIF/BMP/TIFF) are OCR'd with **RapidOCR 3.10 on the PyTorch backend, CPU** (`document_processing/image_ocr.py`). This adds no dependency: RapidOCR and its PP-OCR model files were already installed with Docling.
+- Each identical image is read once per deck.
+- OCR'd figures:
+  - `extraction_method = ocr`;
+  - text = alt text (if meaningful) + `[Figure text (OCR)]` + one detected line per line;
+  - lines kept at score ≥ 0.6.
+- Flags:
+  - `ocr_text`;
+  - `ocr_low_confidence` (mean score < 0.8);
+  - `ocr_<status>` for `unsupported_format` (WMF/EMF), `too_large` (> 25 MP, checked from the header before decoding), `too_small` (< 32 px) and `failed`.
+  - `unextracted_visual` is kept, because OCR reads words, not arrows or layout.
+- A failure never aborts the deck; it is reported as a warning.
+
+**Run** (corpus `a24541bf84af`):
+- The 28 PPTX decks took about 9 minutes on CPU (roughly 1 s per unique image).
+- 558 PPTX figures, 524 with OCR text. 2 have low confidence, 7 are WMF (unsupported) and 1 is too small.
+- Example: `os_notes_02` slide 32 now carries the 7-state labels (New, Ready/Suspend, Blocked/Suspend, Admit, Dispatch, Event Wait, …) and the caption "Figure 3.9 Process State Transition Diagram with Suspend States".
+
+**Effect:** see retrieval-design.md §5b and generation-design.md §3.
+
+**Known limits:**
+- OCR line order follows detection order, not the diagram structure.
+- Repeated decorative images are OCR'd too.

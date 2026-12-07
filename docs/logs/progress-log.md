@@ -251,3 +251,17 @@
   - Owner decisions: figure text for figure-dependent questions; whether the thinking latency is acceptable.
   - Context-recall work: pptx-0.4 picture-placeholder figures, more or adjacent context.
   - Human rubric scoring.
+
+## 2026-12-07 — Diagrams step 1: picture placeholders and figure OCR (pptx-0.4)
+
+- **Owner approved** the "now" items for diagrams: OCR plus picture placeholders, and a figure-text section in the evaluation template. A vision-model spike comes later and needs its own approval.
+- **Code:**
+  - `document_processing/image_ocr.py`: RapidOCR on the torch backend, CPU. No new dependency; the bundled models are already installed.
+  - The PPTX extractor now records picture placeholders and OCR'd figure text.
+  - The pipeline builds the OCR engine from `pptx.ocr`.
+  - 7 tests added; 136 pass in total.
+- **Re-ingested** the 28 PPTX decks (about 9 min); corpus `a24541bf84af`. 524 of 558 figures now have OCR text.
+- **Retrieval (dense):** Recall@20 0.70 → 0.76 and Recall@10 0.51 → 0.55, but MRR 0.57 → 0.53 (mixed).
+- **Generation (`gen-0.1`):** false abstentions 10 → 7; cited-relevant precision 0.58 → 0.84; the correct abstention is kept.
+- **Found:** OS Q1B parts are chained (each continues from the previous state), so the model needs the earlier parts.
+- **Environment:** Ollama was not running after a restart; Claude started `ollama serve`.

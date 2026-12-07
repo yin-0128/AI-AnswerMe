@@ -42,7 +42,7 @@ Implemented as schema `canonical-doc/0.1` in `src/ai_answerme/domain/corpus.py`.
 | `heading_path` | list[str] | E.g. `["Process Scheduling", "Round Robin"]` |
 | `bbox` | [float×4] \| null | PDF coordinates, if available |
 | `extraction_method` | enum | `docling` \| `ocr` \| `pptx_shape` \| `pptx_table` \| `pptx_smartart` \| `pptx_notes` |
-| `flags` | list[str] | `unextracted_visual` (picture/chart/diagram; `text` holds alt text or caption if any), `chart`, `hidden_slide`, `deduplicated` (an exact repeat on the same page was removed), `unmapped_label:<docling label>` |
+| `flags` | list[str] | `unextracted_visual` (picture/chart/diagram; `text` holds alt text or caption if any), `chart`, `hidden_slide`, `deduplicated` (an exact repeat on the same page was removed), `unmapped_label:<docling label>`, `ocr_text` (OCR'd picture text is in `text`), `ocr_low_confidence`, `ocr_unsupported_format`, `ocr_too_large`, `ocr_too_small`, `ocr_failed` (pptx-0.4) |
 
 ### 1.3 `Chunk`
 

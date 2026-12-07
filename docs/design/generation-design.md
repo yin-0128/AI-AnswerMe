@@ -46,7 +46,24 @@
 | `gen-0.3` | `answer-0.3` (answer first, then a coverage rating) | 0 | **0** | 0.50 | 0.54 | 2.8 s |
 | `gen-0.4-think` | `answer-0.1` + Qwen3 thinking, `num_predict` 4,096 | 5 | **0** | 0.73 | 0.35 | **24 s** (max 102 s) |
 
-Context recall is 0.47 in every run, because the same retrieval is used throughout.
+Context recall is 0.47 in every run above, because the same retrieval is used throughout.
+
+**After pptx-0.4 OCR** (corpus `a24541bf84af`), `gen-0.1` re-run:
+
+| Measure | Before OCR | With OCR |
+|---|---|---|
+| False abstentions | 10 / 16 | **7 / 16** |
+| Correct abstention | 1 / 1 | 1 / 1 |
+| Answers citing | 1.00 | 0.89 |
+| Cited-relevant precision | 0.58 | **0.84** |
+| Context recall | 0.47 | 0.51 |
+
+OS Q1B-I, Q1B-II and Q1B-III are now answered:
+- Q1B-I is correct (New → Ready → Running).
+- Q1B-II is wrong: "Ready → Blocked" instead of Running → Blocked, plus a trailing marker.
+- Q1B-III is wrong.
+
+These are **chained subquestions**: each starts from the state reached in the previous part, but the query contains only the parent stem and the current part. Including the preceding sibling parts in the question is a candidate fix. It is a query/data decision.
 
 **Findings from reading the answers** (human inspection by Claude; not a rubric score):
 1. **Retrieval caps answer quality.** Only 47% of required pages reach the model. The 7-state diagram (`os_notes_02` slide 32) is a picture with no text, so OS Q1A and Q1B-III/IV get no relevant evidence at all.

@@ -118,10 +118,13 @@ def _write_json_atomic(path: Path, text: str) -> None:
 
 
 class IngestionPipeline:
-    def __init__(self, config: dict, paths: IngestionPaths):
+    def __init__(self, config: dict, paths: IngestionPaths, ocr_engine=None):
         self.config = config
         self.paths = paths
         self._docling = None  # (converter, device, warnings), built lazily
+        self.ocr_engine = ocr_engine  # injected in tests; RapidOCR built lazily otherwise
+        self._ocr_version = "injected"
+        self._ocr_settings = None
 
     def _docling_converter(self):
         if self._docling is None:
@@ -130,6 +133,29 @@ class IngestionPipeline:
             pdf_cfg = self.config["pdf"]
             self._docling = build_docling_converter(pdf_cfg["device"], pdf_cfg["do_ocr"])
         return self._docling
+
+    def _ocr(self):
+        """OCR settings for PPTX pictures, or None when ``pptx.ocr.enabled`` is false/absent."""
+        cfg = self.config["pptx"].get("ocr") or {}
+        if not cfg.get("enabled"):
+            return None
+        if self._ocr_settings is None:
+            from ai_answerme.document_processing.pptx_extractor import OcrSettings
+
+            if self.ocr_engine is None:
+                from ai_answerme.document_processing.image_ocr import RapidOcrTorch
+
+                if cfg.get("engine") != "rapidocr-torch":
+                    raise ValueError(f"unknown OCR engine: {cfg.get('engine')}")
+                self.ocr_engine = RapidOcrTorch()
+                self._ocr_version = RapidOcrTorch.version()
+            self._ocr_settings = OcrSettings(
+                self.ocr_engine,
+                cfg.get("min_score", 0.6),
+                cfg.get("max_pixels", 25_000_000),
+                cfg.get("min_side", 32),
+            )
+        return self._ocr_settings
 
     def cache_key(self, fmt: str) -> str:
         """Global config version + format-specific version: a PPTX-only change keeps PDF cache."""
@@ -147,11 +173,15 @@ class IngestionPipeline:
         if fmt == "pptx":
             from ai_answerme.document_processing.pptx_extractor import extract_pptx
 
-            ext = extract_pptx(path, source_id, self.config["pptx"]["include_speaker_notes"])
+            ext = extract_pptx(
+                path, source_id, self.config["pptx"]["include_speaker_notes"], self._ocr()
+            )
             if ext.slide_count > limits["max_pages"]:
                 raise UnsafeFileError(f"{ext.slide_count} slides exceed {limits['max_pages']}")
             elements, page_count, dropped = ext.elements, ext.slide_count, ext.dropped_notes
             parser = f"python-pptx {version('python-pptx')}"
+            if self._ocr() is not None:
+                parser += f" + OCR {self._ocr_version}"
             warnings += ext.warnings
         else:
             from ai_answerme.document_processing.pdf_extractor import extract_pdf

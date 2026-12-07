@@ -89,7 +89,25 @@ MRR per subject:
 
 Dense remains the best retriever overall. Most of the gain on OS comes from the new `os_notes_01` labels, which dense ranks highly.
 
-## 5. Results (`eval-all-v0.2`, development split, 17 records, corpus `5c9e1a59c3de`)
+## 5b. pptx-0.4 OCR corpus (`a24541bf84af`, 2,187 chunks) on `eval-all-v0.3` (2026-12-07)
+
+Only the corpus changed: picture-placeholder figures, plus OCR text of PPTX pictures (ingestion-design.md §8).
+
+| Config | Hit@5 | Hit@10 | Recall@10 | Recall@20 | MRR | nDCG@10 |
+|---|---|---|---|---|---|---|
+| Dense `retrieval-0.4-dense-cpuq`, before OCR | 0.706 | 0.706 | 0.515 | 0.703 | **0.573** | **0.460** |
+| Dense, with OCR | 0.706 | 0.706 | **0.545** | **0.762** | 0.531 | 0.434 |
+| BM25, before OCR | 0.471 | 0.588 | 0.358 | 0.513 | 0.297 | 0.287 |
+| BM25, with OCR | 0.471 | 0.588 | 0.345 | 0.525 | 0.289 | 0.262 |
+
+**Mixed result:**
+- With dense retrieval, OCR brings more required pages into the top 10 and 20 (OS Q1B-I Recall@10 0.33 → 1.0).
+- The first relevant hit ranks lower on average:
+  - OOSAD Q1B's slide 13 fell from rank 1 to rank 4, behind same-topic neighbours.
+  - The 7-state diagram (OS Q1A) still ranks only about 16th, behind the 2-state and 5-state diagram slides. Its title, "Two Suspend States", does not say "7-state".
+- Because generation reads the top 8 chunks, recall is what matters for answers. Generation improved (generation-design.md §3), so OCR is kept.
+
+, development split, 17 records, corpus `5c9e1a59c3de`)
 
 These come from 17 pilot records, so they are indicative only. Every record is in the development split, so these numbers can be used to guide changes.
 
