@@ -24,7 +24,11 @@ import statistics
 from datetime import datetime
 from pathlib import Path
 
-from ai_answerme.evaluation.retrieval_eval import HeldOutSplitError, build_query
+from ai_answerme.evaluation.retrieval_eval import (
+    HeldOutSplitError,
+    build_query,
+    previous_parts,
+)
 from ai_answerme.evaluation.retrieval_metrics import (
     chunk_relevance,
     labels_from_record,
@@ -45,7 +49,7 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def _record_row(record: dict, answer, include_parent_context: bool) -> dict:
+def _record_row(record: dict, answer, question: str) -> dict:
     labels = labels_from_record(record)
     required = required_pages(labels)
     supplied = {(e.source_id, p) for e in answer.evidence for p in e.pages}
@@ -58,7 +62,7 @@ def _record_row(record: dict, answer, include_parent_context: bool) -> dict:
         "subject_id": record["subject_id"],
         "question_type": record["question_type"],
         "marks": record["question"]["marks"],
-        "question": build_query(record, include_parent_context),
+        "question": question,
         "status": record["verification"]["status"],
         "expected_abstain": expected_abstain,
         "abstained": answer.insufficient_evidence,
@@ -148,21 +152,26 @@ def run_generation_eval(
     split = split or config["evaluation"]["split"]
     if split == "test" and not allow_test:
         raise HeldOutSplitError("the test split is held out; pass allow_test only for final runs")
-    include_ctx = (
-        (info or {})
-        .get("retrieval_config", {})
-        .get("query", {})
-        .get("include_parent_context", True)
-    )
+    query_cfg = (info or {}).get("retrieval_config", {}).get("query", {})
+    include_ctx = query_cfg.get("include_parent_context", True)
     records = [
         json.loads(line) for line in dataset.read_text(encoding="utf-8").splitlines() if line
     ]
+    earlier = previous_parts(records)
+    search_earlier = query_cfg.get("include_previous_parts", False)  # retrieval config
+    model_earlier = config.get("question", {}).get("include_previous_parts", search_earlier)
     records = [r for r in records if r["dataset_split"] == split]
     rows = []
     for record in records:
-        question = build_query(record, include_ctx)
-        answer = answerer.answer(question, record["subject_id"], record["question"]["marks"])
-        rows.append(_record_row(record, answer, include_ctx))
+        parts = earlier.get(record["record_id"])
+        question = build_query(record, include_ctx, parts if model_earlier else None)
+        search = build_query(record, include_ctx, parts if search_earlier else None)
+        answer = answerer.answer(
+            question, record["subject_id"], record["question"]["marks"], retrieval_query=search
+        )
+        row = _record_row(record, answer, question)
+        row["retrieval_query"] = search
+        rows.append(row)
     return {
         "experiment_id": datetime.now().strftime("%Y%m%d-%H%M%S"),
         "config": config,

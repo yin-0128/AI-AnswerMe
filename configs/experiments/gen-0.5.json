@@ -1,0 +1,26 @@
+{
+  "config_version": "gen-0.5",
+  "notes": "Experiment: gen-0.1 settings with retrieval-0.5 (earlier parts in both search and the model question).",
+  "retrieval_config": "configs/experiments/retrieval-0.5-dense-cpuq-prev.json",
+  "context": {
+    "max_chunks": 8,
+    "max_words": 2400
+  },
+  "prompt_version": "answer-0.1",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": false,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 8192,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 1200
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  }
+}

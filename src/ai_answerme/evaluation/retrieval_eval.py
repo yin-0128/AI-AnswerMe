@@ -45,9 +45,34 @@ def load_documents(processed_root: Path) -> list[SourceDocument]:
     return [SourceDocument.model_validate_json(f.read_text(encoding="utf-8")) for f in files]
 
 
-def build_query(record: dict, include_parent_context: bool) -> str:
+def previous_parts(records: list[dict]) -> dict[str, list[str]]:
+    """Question text of the earlier parts that share a record's stem, in paper order.
+
+    Parts belong together when they have the same paper, parent number and (non-empty)
+    parent context, e.g. Q1(b)(i)-(v) under one scenario. Only question text is used, never
+    answers, so nothing from a reference answer can reach the query.
+    """
+    seen: dict[tuple, list[str]] = {}
+    out: dict[str, list[str]] = {}
+    for record in records:
+        q = record["question"]
+        if not q.get("parent_context"):
+            out[record["record_id"]] = []
+            continue
+        key = (record["exam"]["paper_id"], q["parent_number"], q["parent_context"])
+        earlier = seen.setdefault(key, [])
+        out[record["record_id"]] = list(earlier)
+        earlier.append(f"({q.get('subquestion_number') or ''}) {q['text']}")
+    return out
+
+
+def build_query(
+    record: dict, include_parent_context: bool, earlier_parts: list[str] | None = None
+) -> str:
     q = record["question"]
     parts = [q.get("parent_context")] if include_parent_context else []
+    if earlier_parts:
+        parts.append("Earlier parts of this question:\n" + "\n".join(earlier_parts))
     if q.get("figure_text"):
         parts.append(f"Figure (as described): {q['figure_text']}")
     parts.append(q["text"])
@@ -102,6 +127,7 @@ def run_retrieval_eval(
         for line in paths.dataset.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
+    earlier = previous_parts(records) if config["query"].get("include_previous_parts") else {}
     records = [r for r in records if r["dataset_split"] == split and r["relevant_locations"]]
     ks = config["evaluation"]["ks"]
     ndcg_k = config["evaluation"]["ndcg_k"]
@@ -113,7 +139,9 @@ def run_retrieval_eval(
 
     rows, latencies = [], []
     for record in records:
-        query = build_query(record, config["query"]["include_parent_context"])
+        query = build_query(
+            record, config["query"]["include_parent_context"], earlier.get(record["record_id"])
+        )
         labels = labels_from_record(record)
         t = time.perf_counter()
         hits = index.search(query, depth, subject_id=record["subject_id"])

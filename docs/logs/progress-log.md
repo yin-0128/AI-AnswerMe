@@ -278,3 +278,23 @@
 - **Next:**
   - The owner types the figure text.
   - Rebuild the dataset as `eval-all-v0.4` and re-run retrieval and generation.
+
+## 2026-12-07 — Figure text filled; earlier parts shown to the answer model
+
+- **Figure text:** at the owner's request, Claude transcribed the 3 distinct question figures into the 9 QUESTION FIGURE TEXT sections:
+  - OOSAD formulas 1 and 2;
+  - OS Figure 1.1 CPU/I-O timeline;
+  - TCP/IP Figure 1 topology, noting that all links look solid in the greyscale copy.
+  - Each record's notes say the text was transcribed by Claude and needs an owner check.
+  - Backups were made first. Conversion: 0 errors and 0 warnings. Built `eval-all-v0.4`.
+- **Earlier parts (owner decision: include them):**
+  - `previous_parts()` groups parts by paper, parent and shared parent context, and uses only question text (no answers).
+  - Measured with them in the search query (`retrieval-0.5`, now an experiment): worse and slower.
+  - Default `gen-0.6` shows earlier parts to the model only, through a separate search query in `QuestionAnswerer.answer(retrieval_query=...)`.
+  - Search default is back to `retrieval-0.4-dense-cpuq`. Older generation experiments are pinned to the retrieval-0.4 config for reproducibility.
+- **Tests:** 142 pass.
+- **Results:** generation-design.md §3b. False abstentions 7 → 3 (figure text) → 2 (`gen-0.6`). By Claude's reading, about 4 of 16 answers are correct; the remaining errors are mostly reasoning.
+- **Next (owner):**
+  - check the figure text;
+  - decide on thinking mode (better reasoning, about 25 s per answer);
+  - score the rubric.

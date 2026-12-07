@@ -1,4 +1,4 @@
-from ai_answerme.evaluation.retrieval_eval import build_query
+from ai_answerme.evaluation.retrieval_eval import build_query, previous_parts
 
 from .conftest import PAPER, build_doc, good_question, png_bytes
 
@@ -38,3 +38,36 @@ def test_query_includes_figure_text_between_context_and_question():
     )
     record["question"]["figure_text"] = None
     assert build_query(record, False) == "First subnet?"
+
+
+def _rec(rid, sub, text, ctx="Stem.", paper="P1"):
+    return {
+        "record_id": rid,
+        "exam": {"paper_id": paper},
+        "question": {
+            "parent_number": "Q1",
+            "subquestion_number": sub,
+            "parent_context": ctx,
+            "text": text,
+        },
+    }
+
+
+def test_previous_parts_follow_shared_stem_in_paper_order():
+    records = [
+        _rec("A", "a", "Unrelated a.", ctx=None),
+        _rec("B", "b", "Unrelated b.", ctx=None),
+        _rec("C1", "c(i)", "Process A is created."),
+        _rec("C2", "c(ii)", "Process A then waits."),
+        _rec("C3", "c(iii)", "Process A is suspended."),
+        _rec("X", "c(i)", "Other paper.", paper="P2"),
+    ]
+    prev = previous_parts(records)
+    assert prev["A"] == [] and prev["B"] == []  # no shared stem: independent
+    assert prev["C1"] == []
+    assert prev["C3"] == ["(c(i)) Process A is created.", "(c(ii)) Process A then waits."]
+    assert prev["X"] == []
+    query = build_query(records[3], True, prev["C2"])
+    assert query == "Stem.\nEarlier parts of this question:\n(c(i)) Process A is created.\n" + (
+        "Process A then waits."
+    )

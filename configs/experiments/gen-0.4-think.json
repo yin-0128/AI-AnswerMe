@@ -1,7 +1,7 @@
 {
   "config_version": "gen-0.4-think",
   "notes": "Experiment: gen-0.1 (prompt answer-0.1) with Qwen3 thinking enabled (reasoning is returned separately and not shown); num_predict raised to 4096 to fit the reasoning.",
-  "retrieval_config": "configs/retrieval.json",
+  "retrieval_config": "configs/experiments/retrieval-0.4-dense-cpuq.json",
   "context": {
     "max_chunks": 8,
     "max_words": 2400

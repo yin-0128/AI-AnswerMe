@@ -1,0 +1,34 @@
+{
+  "config_version": "retrieval-0.4-dense-cpuq",
+  "notes": "Former default (2026-12-07): dense, CPU queries, parent context only. Superseded by retrieval-0.5-dense-cpuq-prev (configs/retrieval.json).",
+  "chunking": {
+    "version": "chunk-page-0.1",
+    "strategy": "page",
+    "max_words": 300
+  },
+  "retriever": {
+    "type": "dense",
+    "embedder": {
+      "runtime": "ollama",
+      "model": "qwen3-embedding:0.6b",
+      "base_url": "http://127.0.0.1:11434",
+      "batch_size": 32,
+      "query_instruction": "Given a university exam question, retrieve lecture slides that contain the answer",
+      "query_options": {
+        "num_gpu": 0
+      }
+    }
+  },
+  "query": {
+    "include_parent_context": true
+  },
+  "evaluation": {
+    "ks": [
+      5,
+      10,
+      20
+    ],
+    "ndcg_k": 10,
+    "split": "development"
+  }
+}

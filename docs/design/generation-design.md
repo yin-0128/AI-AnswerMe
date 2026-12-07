@@ -81,6 +81,34 @@ These are **chained subquestions**: each starts from the state reached in the pr
      - It still invented area sizes for TCP/IP Q1A-I, and answered TCP/IP Q1C (should abstain) with an unsupported claim about serial-link masks.
 6. **No configuration is acceptable yet.** Every run misses the one required abstention, or refuses too often. The main causes are upstream of the prompt: context recall of 0.47, and exam figures that are not available as text. `gen-0.1` stays the default as the safest failure mode. It is not a quality claim.
 
+### 3b. Figure text and earlier parts (`eval-all-v0.4`, OCR corpus `a24541bf84af`, qwen3:8b, prompt `answer-0.1`, thinking off)
+
+Each row changes one thing relative to the row above it.
+
+| Config | Change | False abstentions (of 16) | Correct abstention | Cited-relevant precision | Context recall | Search p50 |
+|---|---|---|---|---|---|---|
+| `gen-0.1` on v0.3 | (OCR baseline) | 7 | 1/1 | 0.84 | 0.51 | 0.27 s |
+| `gen-0.1` on v0.4 | + figure text (dataset) | 3 | 1/1 | 0.81 | 0.52 | 0.27 s |
+| `gen-0.5` | + earlier parts in search **and** the model question | 3 | 1/1 | 0.55 | 0.49 | 0.80 s |
+| **`gen-0.6` (default)** | earlier parts for the **model only**; search unchanged | **2** | 1/1 | 0.58 | 0.52 | 0.27 s |
+
+**Claude's reading of the `gen-0.6` answers** against the reference answers (not a rubric score):
+- **Correct:** OOSAD Q1B; OS Q1B-I; OS Q1C-II (C 25 ms, D 35 ms — first time correct, enabled by figure text plus earlier parts).
+- **Roughly right:** OOSAD Q1A.
+- **Not checked:** the OOSAD Q1C-I/II calculations.
+- **Wrong:**
+  - OS Q1B-II…V: the model lists a whole life cycle instead of the single transition asked for.
+  - OS Q1C-I: "uniprogramming".
+  - OS Q1C-III: repeats C-I.
+  - TCP/IP Q1B: wrong subnet plan.
+- **Refused:** OS Q1A (the 7-state diagram ranks about 16th in retrieval) and TCP/IP Q1A-II (ignores the supplied figure text).
+
+**Interpretation:**
+- Figure text was the largest single gain (7 → 3 false abstentions).
+- Earlier parts help the model but hurt search, so they go to the model only.
+- The remaining errors are mostly reasoning: applying a state model to a scenario, and VLSM arithmetic.
+- `gen-0.4-think` fixed exactly these OS cases (on v0.3) at about 10× the latency. That trade-off is the owner's decision.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

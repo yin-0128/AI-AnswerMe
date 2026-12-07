@@ -41,11 +41,19 @@ class QuestionAnswerer:
     retrieval_config_version: str | None = None
 
     def answer(
-        self, question: str, subject_id: str | None = None, marks: int | float | None = None
+        self,
+        question: str,
+        subject_id: str | None = None,
+        marks: int | float | None = None,
+        retrieval_query: str | None = None,
     ) -> GeneratedAnswer:
+        """``retrieval_query`` overrides the text used for search (default: ``question``),
+        e.g. to search without earlier parts that are still shown to the model."""
         ctx = self.config["context"]
         t0 = time.perf_counter()
-        hits = self.retriever.search(question, ctx["max_chunks"], subject_id=subject_id)
+        hits = self.retriever.search(
+            retrieval_query or question, ctx["max_chunks"], subject_id=subject_id
+        )
         retrieval_ms = (time.perf_counter() - t0) * 1000
         evidence = assemble_context(hits, ctx["max_chunks"], ctx["max_words"], self.unit_by_source)
         messages = build_messages(self.config["prompt_version"], question, evidence, marks)

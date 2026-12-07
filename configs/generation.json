@@ -1,6 +1,6 @@
 {
-  "config_version": "gen-0.1",
-  "notes": "Baseline grounded generation (Phase 4): qwen3:8b on GPU via Ollama (ADR-0004), top dense chunks as numbered evidence, prompt answer-0.1. Bump config_version for any change.",
+  "config_version": "gen-0.6",
+  "notes": "DEFAULT: gen-0.1 settings (prompt answer-0.1, qwen3:8b, thinking off); search with the default retrieval query (no earlier parts); the answer model sees the earlier parts that share the stem (owner decision 2026-12-07). Bump config_version for any change.",
   "retrieval_config": "configs/retrieval.json",
   "context": {
     "max_chunks": 8,
@@ -22,5 +22,8 @@
   },
   "evaluation": {
     "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
   }
 }

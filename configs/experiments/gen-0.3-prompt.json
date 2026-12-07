@@ -1,7 +1,7 @@
 {
   "config_version": "gen-0.3",
   "notes": "Experiment: gen-0.1 with prompt answer-0.3 only (answer first, final \"Evidence coverage\" line; abstain = coverage none). Same retrieval, context and model.",
-  "retrieval_config": "configs/retrieval.json",
+  "retrieval_config": "configs/experiments/retrieval-0.4-dense-cpuq.json",
   "context": {
     "max_chunks": 8,
     "max_words": 2400

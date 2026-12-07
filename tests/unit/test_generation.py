@@ -278,3 +278,33 @@ def test_ollama_chat_joins_stream_and_reports_stats(monkeypatch):
     assert result.stats["prompt_tokens"] == 300
     assert sent["think"] is False and sent["stream"] is True
     assert sent["options"] == {"temperature": 0}
+
+
+def test_search_query_can_differ_from_question_shown_to_model():
+    retriever = FakeRetriever([_chunk(1)])
+    generator = FakeGenerator("Answer [S1]")
+    answerer = QuestionAnswerer(retriever, generator, CONFIG, {})
+    answerer.answer("Earlier parts...\nNow part (ii)?", None, None, retrieval_query="part (ii)?")
+    assert retriever.calls[0][0] == "part (ii)?"
+    assert generator.messages[1]["content"].rstrip().endswith("Earlier parts...\nNow part (ii)?")
+
+
+def test_generation_eval_shows_earlier_parts_to_model_only(tmp_path):
+    def rec(rid, sub, text):
+        r = _record(rid)
+        r["exam"] = {"paper_id": "P"}
+        r["question"].update(parent_number="Q1", subquestion_number=sub, parent_context="Stem.")
+        r["question"]["text"] = text
+        return r
+
+    dataset = _dataset(tmp_path, [rec("R1", "b(i)", "Created."), rec("R2", "b(ii)", "Waits.")])
+    retriever = FakeRetriever([_chunk(1)])
+    generator = FakeGenerator("Answer [S1]")
+    answerer = QuestionAnswerer(retriever, generator, CONFIG, {})
+    cfg = {**CONFIG, "question": {"include_previous_parts": True}}
+    info = {"retrieval_config": {"query": {"include_parent_context": True}}}
+    result = run_generation_eval(cfg, answerer, dataset, info=info)
+    r2 = result["per_record"][1]
+    assert r2["retrieval_query"] == "Stem.\nWaits."
+    assert "(b(i)) Created." in r2["question"]
+    assert retriever.calls[1][0] == "Stem.\nWaits."
