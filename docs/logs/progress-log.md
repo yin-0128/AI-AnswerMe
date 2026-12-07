@@ -316,3 +316,34 @@
   - more should-refuse records;
   - whether to adopt thinking mode;
   - latency work, such as Ollama KV-cache and flash-attention settings so 12 chunks fit on the GPU, or thinking only for calculation and scenario questions.
+
+## 2026-12-08 — Accuracy strategy step 1: draft Q2–Q5 of the three development papers
+
+- **Plan:** `docs/design/accuracy-strategy.md` (S1.1, grow the evaluation set).
+- **Tooling:**
+  - `fill_docx_drafts` can now add question blocks that are missing from the authoring file (`docx_template.add_question_block`).
+  - It fills a draft's question part (metadata, parent context, question text, figure text, relevant locations) only where the field is empty.
+  - Still writes to a copy under `drafts/`; the original is unchanged. 2 new tests; 152 pass; Ruff clean.
+- **Drafts** (private, under `data/evaluation/authoring/drafts/`; all `draft`, not reviewed):
+
+  | Paper | Records in copy | Converter check |
+  |---|---|---|
+  | UCCD2103_MAY2024 (OS) | 33 (24 new) | 0 errors, 1 warning (Q3C-I / Q3C-III near-duplicate) |
+  | UCCD2003_MAY2025 (OOSAD) | 27 (23 new) | 0 errors, 0 warnings |
+  | UCCN2243_MAY2025 (TCP/IP) | 26 (22 new) | 0 errors, 1 warning (Q2A-I / Q2A-II near-duplicate, shared parent context) |
+
+- **Method:** Claude transcribed the questions from the paper images and drafted the answers from the cited lecture slides only. Calculations were checked in Python. Each record's notes list what is uncertain: diagrams to draw, ambiguous wording, evidence gaps (for example the IPv4 default-route syntax and SSH encryption are not on any slide found).
+- **Next:** owner review of the three draft copies. Then replace the originals (with backups), rebuild the dataset as `eval-all-v0.5`, and re-baseline.
+
+## 2026-12-08 — Step 1 reviewed: `eval-all-v0.5` (86 records)
+
+- **Review:** the owner (kow) reviewed all Q2–Q5 drafts of the three development papers and accepted them as drafted. The owner had also marked the 24 OS records verified in Word.
+- **Diagrams:** at the owner's request, Claude drew the 10 diagram answers in draw.io from the accepted text answers: OOSAD Q2(c), Q3(a), Q4(a), Q5(c), Q5(d); TCP/IP Q4(a)(i), Q4(a)(ii); OS Q3(a), Q5(a)(i), Q5(a)(ii).
+  - `.drawio` sources in `data/assets/editable_sources/`; PNGs exported with the draw.io desktop CLI. The record notes say the diagrams were drawn after the review.
+  - `fill_docx_drafts` gained `answer_images` (picture + caption into an empty ANSWER ASSETS section). 1 new test; 153 pass; Ruff clean.
+- **Verification:** `data/evaluation/authoring/drafts/review_2026-12-08.py` records the review in the notes and sets the 69 new records to `verified` (reviewer kow, 2026-12-08) on the owner's instruction. Q1 records untouched.
+- **Data:** the three draft copies and the originals were backed up (`authoring/backups/*.20261208-0044*.docx`, `*.20261208-004522.docx`). The reviewed copies replaced the originals.
+  - Conversion: 0 errors; 2 near-duplicate warnings, both within a paper and therefore within one split.
+  - Built `eval-all-v0.5`: 86 records (oosad 27, operating_systems 33, tcpip 26), all development; 85 verified, 1 insufficient_evidence; +69, no changes or removals.
+  - The ZIP backup (`scripts/backup_data.py`) was not run because no `BACKUP_DIR` is set.
+- **Next:** S1.3 numeric checker and judge calibration; re-baseline `gen-0.6` and `gen-0.8-think` on `eval-all-v0.5`.

@@ -85,3 +85,72 @@ def test_reports_questions_without_drafts(tmp_path):
     )
     report = fill_drafts(src, tmp_path / "out.docx", {"QUESTION Q1(a)": DRAFT})
     assert report.questions_without_draft == ["QUESTION Q1(b)"]
+
+
+NEW_QUESTION = {
+    "question": {
+        "marks": "4",
+        "question_type": "explanation",
+        "original_page": "3",
+        "parent_context": "none",
+        "text": "Explain what a thread is.",
+        "figure_text": "",
+    },
+    "relevant_locations": [["os_notes_04", "13", "2"], ["os_notes_04", "12", "1"]],
+    **DRAFT,
+}
+
+
+def test_new_question_block_is_added_to_the_copy(tmp_path, converter):
+    src = build_doc(tmp_path / "paper.docx", PAPER, [_empty_question()])
+    before = src.read_bytes()
+    out = tmp_path / "drafts/paper.draft.docx"
+    report = fill_drafts(src, out, {"QUESTION Q2(a)": NEW_QUESTION})
+    assert src.read_bytes() == before
+    assert report.added == ["QUESTION Q2(a)"]
+    assert "QUESTION TEXT" in report.filled["QUESTION Q2(a)"]
+    assert "RELEVANT LOCATIONS" in report.filled["QUESTION Q2(a)"]
+
+    result = converter.convert(out, write=False)
+    assert not result.errors, result.errors
+    by_id = {r.record_id: r.model_dump(mode="json") for r in result.records}
+    new = next(r for rid, r in by_id.items() if rid.endswith("Q2A"))
+    assert new["question"]["text"] == "Explain what a thread is."
+    assert new["question"]["marks"] == 4 and new["question"]["original_page"] == 3
+    assert new["question_type"] == "explanation"
+    assert new["verification"]["status"] == "draft"
+    assert {
+        (loc["source_id"].split(":")[-1], tuple(loc["pages"]), loc["relevance"])
+        for loc in new["relevant_locations"]
+    } == {
+        ("os_notes_04", (13,), 2),
+        ("os_notes_04", (12,), 1),
+    }
+
+
+def test_question_part_for_existing_question_fills_only_empty_fields(tmp_path):
+    src = build_doc(tmp_path / "paper.docx", PAPER, [_empty_question()])
+    report = fill_drafts(src, tmp_path / "o.docx", {"QUESTION Q1(a)": NEW_QUESTION})
+    assert report.added == []
+    assert "QUESTION TEXT" in report.skipped["QUESTION Q1(a)"]  # owner's text kept
+
+
+def test_answer_images_go_into_empty_answer_assets_with_caption(tmp_path, converter):
+    from .conftest import png_bytes
+
+    image = tmp_path / "diagram.png"
+    image.write_bytes(png_bytes())
+    src = build_doc(tmp_path / "paper.docx", PAPER, [_empty_question()])
+    out = tmp_path / "drafts/paper.draft.docx"
+    draft = dict(DRAFT, answer_images=[{"path": str(image), "caption": "Use case diagram"}])
+    report = fill_drafts(src, out, {"QUESTION Q1(a)": draft})
+    assert "ANSWER ASSETS" in report.filled["QUESTION Q1(a)"]
+
+    result = converter.convert(out, write=False)
+    assert not result.errors, result.errors
+    assets = [a.asset for a in result.assets if a.asset.role == "answer_image"]
+    assert len(assets) == 1 and assets[0].caption == "Use case diagram"
+
+    # a second pass over the filled copy keeps the existing image and reports a skip
+    again = fill_drafts(out, tmp_path / "drafts/again.docx", {"QUESTION Q1(a)": draft})
+    assert "ANSWER ASSETS" in again.skipped["QUESTION Q1(a)"]

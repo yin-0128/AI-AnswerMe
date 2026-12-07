@@ -35,6 +35,8 @@ def main() -> int:
         out = authoring / "drafts" / f"{paper_id}.draft.docx"
         report = fill_drafts(authoring / f"{paper_id}.docx", out, drafts, args.overwrite)
         print(f"{paper_id} -> {out.relative_to(PROJECT_ROOT)}")
+        if report.added:
+            print(f"  new question blocks: {', '.join(report.added)}")
         for q in drafts:
             kept = report.skipped[q]
             skipped = f"  (kept owner's content: {', '.join(kept)})" if kept else ""
