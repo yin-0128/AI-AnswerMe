@@ -147,6 +147,35 @@ Verdicts are Claude's reading against the reference answers, not a rubric score.
 
 **Reranker:** Qwen3-Reranker-0.6B was tested for retrieval (retrieval-design.md §5c). It was not adopted, so no generation run used it.
 
+### 3d. Routing by question type (`route-0.1`, `eval-all-v0.5`, development, 86 records)
+
+**Design** (`generation/routing.py`, `configs/experiments/route-0.1.json`):
+- A router sends each question either to `gen-0.6` (fast, the default route) or to `gen-0.8-think` (the "worked" route).
+- It uses five ordered regular-expression rules: calculate, value, draw, configure, apply. They match the question without its earlier parts (the search text), so wording from an earlier part does not route the current one.
+- The rules are deterministic, need no extra model call, and are versioned with the config. Each answer records its route and the matching rule.
+- `RoutedAnswerer` shares one retriever between the routes.
+- The rules were fitted on this development split. They catch all 37 calculation, diagram and other records, plus one short-answer record (OS Q3(c)(ii), a worked problem). They must be checked on new papers before relying on them.
+
+**Results.** Scores are Claude's reading against the key points (C correct, P partial, W wrong, X wrongly abstained, T cut off); score = (C + P/2) / n.
+
+| Run | Score | C / P / W / X / T | p50 | Mean | Cut off |
+|---|---|---|---|---|---|
+| `gen-0.6` (fast) | 51% | 37 / 14 / 24 / 11 / 0 | 3.1 s | 5.4 s | 1 |
+| `gen-0.8-think` | 62% | 47 / 12 / 11 / 2 / 14 | 32.9 s | 58.9 s | 14 |
+| `route-0.1`, predicted (earlier answers recombined) | 63% | 47 / 15 / 12 / 2 / 10 | 6.1 s | 38.7 s | 10 |
+| **`route-0.1`, actual run** | **57%** | 40 / 18 / 16 / 3 / 9 | **5.8 s** | — | 9 |
+
+- **Routing:** 48 questions went to fast mode (p50 2.3 s) and 38 to thinking mode (p50 71 s).
+- **The latency goal is met:** p50 5.8 s against 32.9 s for thinking mode.
+- **The accuracy goal (at least `gen-0.8-think`'s) is not met in this run.**
+- **Run-to-run variation is the main finding.** 44 of the 86 answers differ from the earlier runs, despite the same prompts, the same model, temperature 0 and seed 1.
+  - Thinking answers vary most. Which of them hit the 6000-token limit changes from run to run (OOSAD Q1C-II and Q3B were cut off this time, OS Q5A-I and Q5D-II were not). Some answers flip between correct and wrong (OS Q4C-I).
+  - A likely cause, not verified: Ollama reuses the cached prompt prefix from the previous request, so the order of requests changes the GPU arithmetic slightly and long outputs diverge.
+  - As a result, single runs on 86 records cannot separate configurations that differ by about 5 points. That applies to the fast/thinking gap as well.
+- **Decision:** routing is kept as an experiment; `configs/generation.json` stays the default.
+  - Before comparing configurations again: repeat runs (for example 3 per config) and report the mean and range, or make outputs repeatable.
+  - Prepared but not run: `route-0.2` (worked route on `gen-0.15-think-long`, `num_predict` 11000 and `num_ctx` 16384). In `gen-0.8-think`, prompt plus output reached 9312 tokens against `num_ctx` 8192.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

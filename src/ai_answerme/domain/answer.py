@@ -39,6 +39,8 @@ class GeneratedAnswer(_Strict):
     prompt_version: str
     config_version: str
     timing: dict
+    route: str | None = None  # route chosen by the question router (generation/routing.py)
+    route_rule: str | None = None  # rule that matched; None = default route
 
     @property
     def cited_evidence(self) -> list[EvidenceItem]:

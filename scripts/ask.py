@@ -15,7 +15,11 @@ from pathlib import Path
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 
-from ai_answerme.application.answering import build_answerer, load_config  # noqa: E402
+from ai_answerme.application.answering import (  # noqa: E402
+    build_answerer,
+    build_routed_answerer,
+    load_config,
+)
 from ai_answerme.evaluation.retrieval_eval import load_documents  # noqa: E402
 
 
@@ -29,7 +33,10 @@ def main() -> int:
 
     config = load_config(args.config)
     docs = load_documents(PROJECT_ROOT / "data/processed")
-    answerer, _ = build_answerer(config, PROJECT_ROOT, docs)
+    if "routing" in config:
+        answerer, _ = build_routed_answerer(config, PROJECT_ROOT, docs)
+    else:
+        answerer, _ = build_answerer(config, PROJECT_ROOT, docs)
     answer = answerer.answer(args.question, args.subject, args.marks)
 
     print(answer.text)
@@ -42,6 +49,8 @@ def main() -> int:
         print("  WARNING: the answer cites no evidence")
     print(f"\nEvidence supplied: {', '.join(e.label + '=' + e.location for e in answer.evidence)}")
     print(f"Timing: {answer.timing}")
+    if answer.route:
+        print(f"Route: {answer.route} (rule: {answer.route_rule or 'default'})")
     return 0
 
 

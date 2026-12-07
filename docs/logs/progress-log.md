@@ -380,3 +380,22 @@
     - TCP/IP: EUI-64 (Q3A-I), the /106 IPv6 subnet (Q3A-II) and NAT on the wrong router (Q2A-I).
   - Expected abstention: TCP/IP Q1C was abstained on by fast mode (correct); thinking mode answered a different question.
 - **Next (accuracy-strategy.md):** route by question type (S4). Recall-type questions go to fast mode; worked problems go to thinking with a larger output budget, or to a calculation aid (S2). Then S1.3 judge calibration against these readings.
+
+## 2026-12-08 — Accuracy strategy S4: routing by question type (`route-0.1`)
+
+- **Built:**
+  - `generation/routing.py` (`QuestionRouter`) with five deterministic regex rules (calculate, value, draw, configure, apply). They are matched against the question without its earlier parts.
+  - `application/answering.py`: `RoutedAnswerer` and `build_routed_answerer`, which share one retriever between the routes.
+  - `GeneratedAnswer.route` and `route_rule`.
+  - The generation eval reports the route for each record, plus count, latency and cut-offs per route. `ask.py` and `eval_generation.py` accept a routing config.
+  - `configs/experiments/route-0.1.json`: fast route `gen-0.6`, worked route `gen-0.8-think`.
+- **Tests:** 23 new (`tests/unit/test_routing.py`); 176 pass; Ruff clean.
+- **Results on `eval-all-v0.5`** (Claude's reading; details in generation-design.md §3d):
+  - 48 questions fast, 38 worked. p50 5.8 s (fast 2.3 s, worked 71 s); 9 cut off.
+  - Score 57% (C 40 / P 18 / W 16 / X 3 / T 9). The prediction from recombining the earlier runs was 63%; `gen-0.8-think` scored 62% and `gen-0.6` 51%.
+- **Finding:** 44 of 86 answers changed between runs with identical settings (temperature 0, seed 1), mostly on the thinking route. Single runs cannot separate configurations about 5 points apart.
+- **Decision:** routing stays an experiment; the default config is unchanged. The owner asked to stop after `route-0.1`. `route-0.2` (larger output budget, `gen-0.15-think-long`) is prepared locally and not run.
+- **Next:**
+  1. Make runs repeatable, or repeat each config about 3 times and report the mean and range.
+  2. Then `route-0.2`.
+  3. S2 calculation aid.

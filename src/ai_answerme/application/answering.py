@@ -1,7 +1,8 @@
 """Question answering workflow: retrieve -> assemble evidence -> generate -> check citations.
 
 Retrieval and generation stay independent modules. This layer wires them together from
-``configs/generation.json`` (which names the retrieval config it uses).
+``configs/generation.json`` (which names the retrieval config it uses). A routing config
+(``"routing"`` key, generation/routing.py) instead picks one generation config per question.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from ai_answerme.generation.context import assemble_context
 from ai_answerme.generation.llm import Generator, OllamaChat
 from ai_answerme.generation.prompts import build_messages
 from ai_answerme.generation.query_expansion import expand_query
+from ai_answerme.generation.routing import QuestionRouter, RoutingConfigError
 from ai_answerme.retrieval.chunking import chunk_corpus
 from ai_answerme.retrieval.retrievers import build_retriever
 
@@ -97,18 +99,22 @@ def build_answerer(
     generator: Generator | None = None,
     embedder=None,
     expander: Generator | None = None,
+    retriever=None,
 ) -> tuple[QuestionAnswerer, dict]:
     """Returns (answerer, info). ``generator``/``embedder``/``expander`` overrides are for
-    tests."""
+    tests; ``retriever`` reuses an already built retriever (routed answering)."""
     retrieval_cfg = load_config(project_root / config["retrieval_config"])
-    chunks = chunk_corpus(docs, retrieval_cfg["chunking"])
-    retriever, retriever_info = build_retriever(
-        retrieval_cfg["retriever"],
-        chunks,
-        project_root / "data/indexes/embeddings",
-        retrieval_cfg["chunking"]["version"],
-        embedder,
-    )
+    if retriever is None:
+        chunks = chunk_corpus(docs, retrieval_cfg["chunking"])
+        retriever, retriever_info = build_retriever(
+            retrieval_cfg["retriever"],
+            chunks,
+            project_root / "data/indexes/embeddings",
+            retrieval_cfg["chunking"]["version"],
+            embedder,
+        )
+    else:
+        retriever_info = {"shared": True}
     info: dict = {"retrieval_config": retrieval_cfg, "retriever_info": retriever_info}
     if generator is None:
         llm = config["llm"]
@@ -146,3 +152,68 @@ def build_answerer(
         expander if qe else None,
     )
     return answerer, info
+
+
+@dataclass
+class RoutedAnswerer:
+    """Routes each question to one of several answerers (generation/routing.py)."""
+
+    router: QuestionRouter
+    answerers: dict[str, QuestionAnswerer]
+
+    def answer(
+        self,
+        question: str,
+        subject_id: str | None = None,
+        marks: int | float | None = None,
+        retrieval_query: str | None = None,
+    ) -> GeneratedAnswer:
+        # Route on the search text: the question without earlier parts (routing.py).
+        decision = self.router.route(retrieval_query or question)
+        answer = self.answerers[decision.route].answer(
+            question, subject_id, marks, retrieval_query=retrieval_query
+        )
+        return answer.model_copy(update={"route": decision.route, "route_rule": decision.rule})
+
+
+def build_routed_answerer(
+    config: dict,
+    project_root: Path,
+    docs: list[SourceDocument],
+    generators: dict[str, Generator] | None = None,
+    embedder=None,
+) -> tuple[RoutedAnswerer, dict]:
+    """Build one answerer per route from a routing config; they share one retriever, so all
+    routes must name the same retrieval config. ``generators`` (per route) is for tests."""
+    routing = config["routing"]
+    router = QuestionRouter.from_config(routing)
+    route_configs = {
+        name: load_config(project_root / path) for name, path in routing["routes"].items()
+    }
+    retrieval = {c["retrieval_config"] for c in route_configs.values()}
+    if len(retrieval) != 1:
+        raise RoutingConfigError(f"routes must share one retrieval config, got {sorted(retrieval)}")
+    answerers: dict[str, QuestionAnswerer] = {}
+    info: dict = {"routes": {}}
+    retriever = None
+    for name, route_config in route_configs.items():
+        answerer, route_info = build_answerer(
+            route_config,
+            project_root,
+            docs,
+            generator=(generators or {}).get(name),
+            embedder=embedder,
+            retriever=retriever,
+        )
+        retriever = answerer.retriever
+        answerers[name] = answerer
+        if "retriever_info" in route_info and not route_info["retriever_info"].get("shared"):
+            info["retrieval_config"] = route_info["retrieval_config"]
+            info["retriever_info"] = route_info["retriever_info"]
+        info["routes"][name] = {
+            "config_version": route_config["config_version"],
+            "prompt_version": route_config["prompt_version"],
+            "context": route_config["context"],
+            "model_info": route_info["model_info"],
+        }
+    return RoutedAnswerer(router, answerers), info

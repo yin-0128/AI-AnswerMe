@@ -89,6 +89,8 @@ def _record_row(record: dict, answer, question: str) -> dict:
             "context_recall": (len(required & supplied) / len(required)) if required else None,
         },
         "timing": answer.timing,
+        "route": answer.route,
+        "route_rule": answer.route_rule,
         "reference_answer": (record.get("reference_answer") or {}).get("text"),
         "key_points": [k["point"] for k in record["key_points"]],
     }
@@ -139,7 +141,24 @@ def summarise(rows: list[dict]) -> dict:
             for v in ("complete", "partial", "none", None)
         },
         "truncated_answers": sum(r["timing"].get("done_reason") == "length" for r in rows),
+        **({"routes": _route_summary(rows)} if any(r.get("route") for r in rows) else {}),
     }
+
+
+def _route_label(row: dict) -> str:
+    return f", route {row['route']} ({row['route_rule']})" if row.get("route") else ""
+
+
+def _route_summary(rows: list[dict]) -> dict:
+    out = {}
+    for route in sorted({r["route"] for r in rows}):
+        sub = [r for r in rows if r["route"] == route]
+        out[route] = {
+            "records": len(sub),
+            "total_seconds_p50": _p50([r["timing"].get("total_seconds") for r in sub]),
+            "truncated_answers": sum(r["timing"].get("done_reason") == "length" for r in sub),
+        }
+    return out
 
 
 def run_generation_eval(
@@ -211,8 +230,15 @@ def write_report(result: dict, reports_dir: Path) -> Path:
         "",
         f"- Experiment: `{result['experiment_id']}`; split `{result['split']}`; "
         f"dataset `{result['dataset']['path']}` (sha256 {result['dataset']['sha256'][:12]})",
-        f"- Model: `{result['info'].get('model_info', {})}`",
-        f"- Prompt: `{result['config']['prompt_version']}`; context {result['config']['context']}",
+        f"- Model: `{result['info'].get('model_info') or result['info'].get('routes', {})}`",
+        *(
+            [f"- Routing: `{result['config']['routing']}`"]
+            if "routing" in result["config"]
+            else [
+                f"- Prompt: `{result['config']['prompt_version']}`; "
+                f"context {result['config']['context']}"
+            ]
+        ),
         *(
             [
                 "- **Oracle context (diagnostic):** the model was given the labelled relevant "
@@ -239,6 +265,7 @@ def write_report(result: dict, reports_dir: Path) -> Path:
         f"| Evidence coverage (model's own rating) | {s['coverage']} |",
         f"| Truncated answers | {s['truncated_answers']} |",
         f"| Latency | {s['latency']} |",
+        *([f"| Routes | {s['routes']} |"] if "routes" in s else []),
         "",
         "## Answers",
     ]
@@ -257,7 +284,9 @@ def write_report(result: dict, reports_dir: Path) -> Path:
         lines += [
             "",
             f"### {row['record_id']} ({row['question_type']}, marks {row['marks']}, "
-            f"status {row['status']}){' — ' + ', '.join(flags) if flags else ''}",
+            f"status {row['status']}"
+            f"{_route_label(row)})"
+            f"{' — ' + ', '.join(flags) if flags else ''}",
             "",
             "**Question:** " + row["question"].replace("\n", " "),
             *(
