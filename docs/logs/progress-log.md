@@ -347,3 +347,36 @@
   - Built `eval-all-v0.5`: 86 records (oosad 27, operating_systems 33, tcpip 26), all development; 85 verified, 1 insufficient_evidence; +69, no changes or removals.
   - The ZIP backup (`scripts/backup_data.py`) was not run because no `BACKUP_DIR` is set.
 - **Next:** S1.3 numeric checker and judge calibration; re-baseline `gen-0.6` and `gen-0.8-think` on `eval-all-v0.5`.
+
+## 2026-12-08 — Baselines on `eval-all-v0.5` (86 records, development split)
+
+- **Retrieval (`retrieval-0.4` dense, CPU queries):** hit@5 0.80, recall@5 0.61, recall@10 0.72, recall@20 0.83, MRR 0.643, nDCG@10 0.606.
+- **Generation runs:**
+  - `gen-0.6` (fast, the default): p50 3.1 s. 98.7% of answers cite; cited-relevant precision 0.688; context recall 0.694; 1 answer cut off.
+  - `gen-0.8-think`: p50 32.9 s, max 151 s. 83% of answers cite; precision 0.634. 14 answers were cut off at `num_predict` 6000, mostly with no text at all.
+- **Answer accuracy:** Claude's reading of each answer against the key points and reference answer. This is not a calibrated rubric (S1.3 is still to do).
+  - Key: C correct, P partial, W wrong, X wrongly abstained, T cut off.
+  - The Score column is (C + P/2) / n.
+
+  | Group | n | fast C/P/W/X/T | fast score | think C/P/W/X/T | think score |
+  |---|---|---|---|---|---|
+  | **All** | 86 | 37/14/24/11/0 | 51% | 47/12/11/2/14 | 62% |
+  | OOSAD | 27 | 19/6/2/0/0 | 81% | 22/4/0/0/1 | 89% |
+  | Operating Systems | 33 | 9/4/13/7/0 | 33% | 13/4/6/2/8 | 45% |
+  | TCP/IP | 26 | 9/4/9/4/0 | 42% | 12/4/5/0/5 | 54% |
+  | calculation | 18 | 1/3/11/3/0 | 14% | 8/2/2/0/6 | 50% |
+  | diagram | 12 | 1/4/3/4/0 | 25% | 3/5/0/1/3 | 46% |
+  | other (configs, pseudocode) | 7 | 1/1/2/3/0 | 21% | 2/2/2/0/1 | 43% |
+  | explanation | 19 | 12/4/3/0/0 | 74% | 12/3/2/0/2 | 71% |
+  | short answer | 19 | 13/1/4/1/0 | 71% | 13/0/4/1/1 | 68% |
+  | comparison | 11 | 9/1/1/0/0 | 86% | 9/0/1/0/1 | 82% |
+
+- **Findings:**
+  - Recall-type questions (explanation, short answer, comparison) are about 70–85% with either mode. Thinking adds nothing there and costs about 10 times the time.
+  - Worked problems are where answers fail. With fast mode, calculation is 1/18 correct; with thinking it is 8/18. Fast mode's typical errors are wrong arithmetic, wrong constants (nice-to-weight values, segment bases) and abstaining on figure-based questions.
+  - Of the 14 cut-off thinking answers, 11 are calculation, diagram or other questions. These are exactly where thinking helps, so the token budget hurts the questions that need it most.
+  - Thinking still gets these wrong:
+    - OS: the 7-state chained transitions (Q1B-III to Q1B-V), the semaphore deadlock question (Q5C, whose correct answer is no deadlock), the index-block portions (Q3C-I) and the two-level page table (Q4B).
+    - TCP/IP: EUI-64 (Q3A-I), the /106 IPv6 subnet (Q3A-II) and NAT on the wrong router (Q2A-I).
+  - Expected abstention: TCP/IP Q1C was abstained on by fast mode (correct); thinking mode answered a different question.
+- **Next (accuracy-strategy.md):** route by question type (S4). Recall-type questions go to fast mode; worked problems go to thinking with a larger output budget, or to a calculation aid (S2). Then S1.3 judge calibration against these readings.
