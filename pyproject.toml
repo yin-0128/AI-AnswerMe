@@ -20,6 +20,12 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.4",
 ]
+# Second-stage reranker (retrieval/reranker.py, retriever type "rerank"). Both already come
+# with docling; listed so the direct use is explicit.
+rerank = [
+    "torch>=2.4",
+    "transformers>=4.51",
+]
 # Only for scripts/benchmarks (parser comparison and page rendering).
 bench = [
     "pymupdf>=1.28,<2",

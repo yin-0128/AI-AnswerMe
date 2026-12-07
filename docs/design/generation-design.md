@@ -145,6 +145,8 @@ Verdicts are Claude's reading against the reference answers, not a rubric score.
 - **`answer-0.5` doesn't make thinking mode abstain.** With a single expected-abstention record, abstention can't be tuned reliably anyway. That needs more unanswerable records (owner decision).
 - **Best so far is `gen-0.8-think`** (8 chunks, `answer-0.1`, thinking on). It is not the default: it is slow, it misses the abstention, and it has no human rubric score yet.
 
+**Reranker:** Qwen3-Reranker-0.6B was tested for retrieval (retrieval-design.md §5c). It was not adopted, so no generation run used it.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

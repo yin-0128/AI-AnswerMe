@@ -298,3 +298,21 @@
   - check the figure text;
   - decide on thinking mode (better reasoning, about 25 s per answer);
   - score the rubric.
+
+## 2026-12-07 — Accuracy experiments: thinking, oracle context, expansion, reranker
+
+- **Committed:** `65f204c`, generation experiments `gen-0.7` to `gen-0.13`.
+- **Findings** (generation-design.md §3c; verdicts are Claude's reading, not a rubric score):
+  - `gen-0.8-think` is the most accurate configuration so far: about 6 of 16 correct plus 3 almost right, against 3 for `gen-0.6`. Its p50 is 35 s.
+  - The oracle-context diagnostic (`--oracle-context`) shows that reasoning is the first bottleneck and retrieval the second.
+  - More context, query expansion (`expand-0.1`) and prompts `answer-0.4`/`answer-0.5` gave no gain.
+  - Thinking mode never abstains on TCP/IP Q1C.
+- **Reranker:**
+  - Added `retrieval/reranker.py`: Qwen3-Reranker-0.6B, transformers + torch, pinned revision, optional RRF fusion. Also a `rerank` extra in `pyproject.toml`.
+  - Retrieval-only results (retrieval-design.md §5c): MRR 0.531 → 0.489 (rerank) and 0.417 (rerank + RRF). OS and TCP/IP regress, so it is **not adopted**.
+- **Tests:** 150 pass.
+- **Owner question on textbooks:** not added. Textbooks stay excluded under CLAUDE.md §2.3. The oracle runs show the notes contain the answers, and the failures are reasoning and ranking. Any later supplementary tier needs an ADR first.
+- **Next (owner decisions):**
+  - more should-refuse records;
+  - whether to adopt thinking mode;
+  - latency work, such as Ollama KV-cache and flash-attention settings so 12 chunks fit on the GPU, or thinking only for calculation and scenario questions.

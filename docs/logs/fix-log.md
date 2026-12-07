@@ -72,6 +72,22 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
   - The converter output (records, errors, warnings) was byte-identical before and after.
   - A second run reported every file as unchanged.
 
+## 2026-12-07 — Reranker report crash and memory spike
+
+- **Symptom:**
+  - `scripts/eval_retrieval.py` with a `"rerank"` config raised `KeyError: 'k1'` after the evaluation had finished. The JSON report was written; the Markdown report was not.
+  - The run also logged a CUDA out-of-memory warning for a 3.1 GB allocation.
+- **Root Cause:**
+  - `retrieval_eval._retriever_summary` knew only bm25, dense and hybrid, and fell through to the BM25 branch.
+  - `Qwen3Reranker.score` asked the model for logits at every position (batch × sequence × 151k vocabulary), although only the last position is used.
+- **Fix:**
+  - Added a `rerank` case to the summary, naming the reranker model, the candidate count, the base retriever and any fusion.
+  - The scorer now calls the model with `logits_to_keep=1`.
+- **Tests Added:** `tests/unit/test_reranker.py::test_report_summary_names_reranker_and_base`, written first and failing with the `KeyError`.
+- **Verification:**
+  - The 8-slide check gives identical scores before and after the change (largest difference 0.0).
+  - The re-run of `retrieval-0.6` reproduced the same metrics, with no OOM, and query p50 fell from 3.9 s to 1.8 s.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**

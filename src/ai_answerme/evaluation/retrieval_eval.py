@@ -202,6 +202,12 @@ def _retriever_summary(cfg: dict) -> str:
     if cfg["type"] == "hybrid":
         parts = " + ".join(_retriever_summary(c) for c in cfg["components"])
         return f"RRF(k={cfg.get('rrf_k', 60)}, candidates={cfg['candidates']}) of [{parts}]"
+    if cfg["type"] == "rerank":
+        fuse = f", fused with the base ranking ({cfg['fuse']})" if cfg.get("fuse") else ""
+        return (
+            f"rerank {cfg['reranker']['model']} over top {cfg['candidates']} of "
+            f"[{_retriever_summary(cfg['base'])}]{fuse}"
+        )
     if cfg["type"] == "dense":
         return f"dense {cfg['embedder']['model']}"
     return f"bm25 k1={cfg['k1']} b={cfg['b']}"

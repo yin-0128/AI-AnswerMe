@@ -1,4 +1,4 @@
-"""Dense and hybrid retrievers, and a factory from configuration (retrieval-design.md).
+"""Dense, hybrid and reranking retrievers, and a factory from configuration (retrieval-design.md).
 
 All retrievers share ``search(query, k, subject_id) -> list[ScoredChunk]`` so the evaluation
 runner can compare them on identical inputs.
@@ -18,6 +18,12 @@ from ai_answerme.retrieval.embeddings import (
     cache_path,
     embed_with_cache,
     format_query,
+)
+from ai_answerme.retrieval.reranker import (
+    DEFAULT_INSTRUCTION,
+    PairScorer,
+    Qwen3Reranker,
+    RerankingRetriever,
 )
 
 
@@ -89,8 +95,10 @@ def build_retriever(
     cache_root: Path,
     chunking_version: str,
     embedder: Embedder | None = None,
+    reranker: PairScorer | None = None,
 ):
-    """Returns (retriever, info) where info records model versions and embedding work."""
+    """Returns (retriever, info) where info records model versions and embedding work.
+    ``embedder``/``reranker`` overrides are for tests."""
     kind = cfg["type"]
     if kind == "bm25":
         return BM25Index(chunks, k1=cfg["k1"], b=cfg["b"]), {}
@@ -128,4 +136,24 @@ def build_retriever(
             if part_info:
                 info[f"component_{i}_{component['type']}"] = part_info
         return HybridRetriever(parts, cfg["candidates"], cfg.get("rrf_k", 60)), info
+    if kind == "rerank":
+        base, base_info = build_retriever(
+            cfg["base"], chunks, cache_root, chunking_version, embedder
+        )
+        r = cfg["reranker"]
+        if r.get("runtime", "transformers") != "transformers":
+            raise ValueError(f"unknown reranker runtime: {r['runtime']}")
+        scorer = reranker or Qwen3Reranker(
+            r["model"],
+            r.get("device", "cpu"),
+            r.get("instruction", DEFAULT_INSTRUCTION),
+            r.get("max_length", 2048),
+            r.get("batch_size", 8),
+            r.get("revision"),
+        )
+        info = {"base": base_info, "reranker": scorer.model_info()}
+        retriever = RerankingRetriever(
+            base, scorer, cfg["candidates"], cfg.get("fuse"), cfg.get("rrf_k", 60)
+        )
+        return retriever, info
     raise ValueError(f"unknown retriever: {kind}")

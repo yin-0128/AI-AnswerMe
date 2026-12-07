@@ -161,10 +161,43 @@ Leaving out the parent context helps TCP/IP but hurts the other two subjects, so
 3. **Pages with little text.** For example, the 7-state model slide (`os_notes_02` p32) is mostly a diagram with 15 words of labels. Exercise slides in the same deck share the query's words and rank above it.
 4. **Arrow symbols lost.** Symbol-font arrows (`U+F0AE`) in the OS slides are not normalised, so transitions read "Blocked  Blocked/Suspend". This is an ingestion follow-up (§6).
 
+## 5c. Reranker experiment: Qwen3-Reranker-0.6B (`eval-all-v0.4`, development split, 17 records, 2026-12-07)
+
+**Setup:**
+- `retrieval/reranker.py`, retriever type `"rerank"`.
+- The default dense retriever (`retrieval-0.4`) proposes 30 candidates. `Qwen/Qwen3-Reranker-0.6B` rescores them with the yes/no last-token method from the model card. It runs on transformers + torch, pinned to revision `e61197ed45024b0ed8a2d74b80b4d909f1255473`.
+- The input is the heading path plus the chunk text.
+- `"fuse": "rrf"` optionally fuses the dense and reranker rankings (RRF, k=60).
+- For this retrieval-only test the reranker ran on the GPU (fp16) with qwen3:8b unloaded. In the answer pipeline it would have to run on the CPU, at about 1 s per candidate.
+
+| Config | MRR | Recall@5 | Recall@10 | Recall@20 | nDCG@10 | Query p50 |
+|---|---|---|---|---|---|---|
+| `retrieval-0.4-dense-cpuq` (default) | **0.531** | 0.386 | 0.545 | 0.762 | **0.432** | 0.3 s |
+| `retrieval-0.6-rerank30-gpu` | 0.489 | 0.268 | 0.549 | 0.832 | 0.405 | 1.8 s |
+| `retrieval-0.7-rerank30-rrf-gpu` | 0.417 | **0.410** | **0.563** | **0.840** | 0.423 | 1.8 s |
+
+MRR by subject (dense / rerank / rrf):
+
+| Subject | dense | rerank | rrf |
+|---|---|---|---|
+| OOSAD | 0.69 | 1.00 | 0.88 |
+| OS | 0.48 | 0.24 | 0.32 |
+| TCP/IP | 0.50 | 0.54 | 0.18 |
+
+**Reading:**
+- **Where the reranker helps:**
+  - OOSAD.
+  - The chained OS parts: the 7-state material moves from rank 19 to 9 for Q1B-III, and from unranked to 16 for Q1B-IV.
+- **Where it hurts:**
+  - Questions that dense already ranked first: OS Q1C-II drops from 1 to 11, OS Q1C-III from 1 to 8.
+  - The TCP/IP VLSM pages.
+- **The 7-state slide (`os_notes_02` slide 32) still scores only 0.19** for OS Q1A, behind the 2-state model slide. The 0.6B model, like the 0.6B embedder, does not link "7-State process model" to a slide titled "Two Suspend States".
+- **Decision:** not adopted. The rule was MRR and recall@10 at least as good as dense, and no subject losing more than 0.05 MRR; neither config meets it. The code stays, so a larger reranker can be tested later if the hardware allows. The 4B model cannot share the 8 GB GPU with qwen3:8b.
+
 ## 6. Next experiments (one variable each, development split)
 
 1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.
 2. **Label more questions (Step A).** This is the biggest lever for trustworthy comparisons. The validation split is still empty.
 3. **Query handling for long parent contexts.** For example, weight the subquestion text above the context.
 4. **Ingestion: map Symbol-font private-use arrows to `→`.** This needs a `pptx` format version bump.
-5. **Optional reranking** (Qwen3-Reranker candidate). Adopt only if the gain justifies the latency.
+5. **Optional reranking:** Qwen3-Reranker-0.6B tested in §5c and not adopted. Revisit only with a larger reranker and hardware that can hold it next to the answer model.

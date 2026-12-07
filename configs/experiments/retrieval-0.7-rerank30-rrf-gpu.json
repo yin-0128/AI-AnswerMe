@@ -1,0 +1,47 @@
+{
+  "config_version": "retrieval-0.7-rerank30-rrf-gpu",
+  "notes": "Experiment: retrieval-0.6 (dense top 30 + Qwen3-Reranker-0.6B) with the dense and reranker rankings fused by RRF (k=60) instead of reranker order alone.",
+  "chunking": {
+    "version": "chunk-page-0.1",
+    "strategy": "page",
+    "max_words": 300
+  },
+  "retriever": {
+    "type": "rerank",
+    "candidates": 30,
+    "base": {
+      "type": "dense",
+      "embedder": {
+        "runtime": "ollama",
+        "model": "qwen3-embedding:0.6b",
+        "base_url": "http://127.0.0.1:11434",
+        "batch_size": 32,
+        "query_instruction": "Given a university exam question, retrieve lecture slides that contain the answer",
+        "query_options": {
+          "num_gpu": 0
+        }
+      }
+    },
+    "reranker": {
+      "runtime": "transformers",
+      "model": "Qwen/Qwen3-Reranker-0.6B",
+      "revision": "e61197ed45024b0ed8a2d74b80b4d909f1255473",
+      "device": "cuda",
+      "max_length": 2048,
+      "batch_size": 8
+    },
+    "fuse": "rrf"
+  },
+  "query": {
+    "include_parent_context": true
+  },
+  "evaluation": {
+    "ks": [
+      5,
+      10,
+      20
+    ],
+    "ndcg_k": 10,
+    "split": "development"
+  }
+}
