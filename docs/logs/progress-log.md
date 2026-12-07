@@ -265,3 +265,16 @@
 - **Generation (`gen-0.1`):** false abstentions 10 → 7; cited-relevant precision 0.58 → 0.84; the correct abstention is kept.
 - **Found:** OS Q1B parts are chained (each continues from the previous state), so the model needs the earlier parts.
 - **Environment:** Ollama was not running after a restart; Claude started `ollama serve`.
+
+## 2026-12-07 — Figure text for figure-dependent questions
+
+- **New optional section** QUESTION FIGURE TEXT in the template:
+  - the converter reads it into `question.figure_text`;
+  - it warns when question images exist without it;
+  - `build_query` adds `Figure (as described): …`.
+- **Tests:** 3 added; 139 pass in total. The template round-trip test caught an instruction line starting with "QUESTION " that was read as a heading; reworded.
+- **Owner's three authoring DOCX files:** empty QUESTION FIGURE TEXT sections inserted (17), after a backup to `authoring/backups/`. Converted records are identical.
+- **Records that need it:** 9 have question images: OOSAD Q1C-I/II, OS Q1C-I/II/III, TCP/IP Q1A-I/II, Q1B and Q1C.
+- **Next:**
+  - The owner types the figure text.
+  - Rebuild the dataset as `eval-all-v0.4` and re-run retrieval and generation.

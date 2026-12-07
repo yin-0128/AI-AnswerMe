@@ -32,6 +32,7 @@ SECTION_LABELS = (
     "PARENT CONTEXT",
     "QUESTION TEXT",
     "QUESTION ASSETS",
+    "QUESTION FIGURE TEXT",
     "RELEVANT LOCATIONS",
     "REFERENCE ANSWER",
     "KEY POINTS",
@@ -39,6 +40,8 @@ SECTION_LABELS = (
     "ANSWER ASSETS",
     "VERIFICATION",
 )
+# Optional sections: no "missing" warning (documents authored before they existed stay clean).
+OPTIONAL_LABELS = frozenset({"QUESTION FIGURE TEXT"})
 QUESTION_HEADING_RE = re.compile(r"^QUESTION\s+Q(\d+)((?:\([A-Za-z0-9]+\))*)$")
 _SUBPART_RE = re.compile(r"\(([A-Za-z0-9]+)\)")
 _MARKS_RE = re.compile(r"^(\d+)(?:\s*marks?)?$", re.IGNORECASE)
@@ -355,7 +358,7 @@ class DocxConverter:
         sections = q.sections
 
         for label in SECTION_LABELS:
-            if label not in sections:
+            if label not in sections and label not in OPTIONAL_LABELS:
                 warn(f"Section '{label}' is missing")
         if q.stray:
             warn(f"{len(q.stray)} block(s) before the first section label were ignored")
@@ -393,6 +396,12 @@ class DocxConverter:
             err("QUESTION TEXT is empty")
         parent_context_raw = _section_text(sections.get("PARENT CONTEXT", []))
         parent_context = None if parent_context_raw.lower() in ("", "none") else parent_context_raw
+        figure_text = _section_text(sections.get("QUESTION FIGURE TEXT", [])) or None
+        if figure_text is None and any(b.images for b in sections.get("QUESTION ASSETS", [])):
+            warn(
+                "QUESTION ASSETS has image(s) but QUESTION FIGURE TEXT is empty; the answer model "
+                "is text-only, so type what the figure shows if the question depends on it"
+            )
         if sub is not None and not parent_context_raw:
             warn("PARENT CONTEXT is empty; write 'none' if the subquestion needs no parent context")
 
@@ -505,6 +514,7 @@ class DocxConverter:
                 "parent_number": parent,
                 "subquestion_number": sub,
                 "parent_context": parent_context,
+                "figure_text": figure_text,
                 # Placeholder only so the record can appear in the report; the
                 # "QUESTION TEXT is empty" error above blocks any output.
                 "text": question_text or "(missing)",

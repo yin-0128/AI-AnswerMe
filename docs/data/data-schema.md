@@ -116,3 +116,8 @@ Rules:
 ### 2.3 Dataset versioning
 
 Built by `scripts/build_eval_dataset.py` into `data/evaluation/datasets/eval-all-v<MAJOR>.<MINOR>.jsonl`, plus `.assets.jsonl` and `.manifest.json` (counts, SHA-256 hashes, source files, config version). Versions are immutable and must increase. Each build prepends an entry to `data/evaluation/CHANGELOG.md` listing added, changed and removed record IDs and a required note. Per-subject views are filtered from `eval-all` at evaluation time, not stored separately.
+
+**`question.figure_text`** (added 2026-12-07; optional and additive within `eval-record/0.1`):
+- Holds the reviewer's typed description of the figures the question depends on, from the QUESTION FIGURE TEXT section. It is `null` when absent.
+- Retrieval and generation queries put it between the parent context and the question text, as `Figure (as described): …`.
+- It is a transcription, not an answer.

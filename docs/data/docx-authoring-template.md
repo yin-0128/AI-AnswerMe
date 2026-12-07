@@ -28,6 +28,7 @@ A blank reference copy is kept at [templates/eval-paper-template.docx](templates
   [Heading 2] PARENT CONTEXT          shared stem of Q1, or the word "none"
   [Heading 2] QUESTION TEXT           exact transcription (required)
   [Heading 2] QUESTION ASSETS         inline images, caption paragraph under each
+  [Heading 2] QUESTION FIGURE TEXT    optional: typed description of what the figure shows
   [Heading 2] RELEVANT LOCATIONS      source_id | pages | relevance
   [Heading 2] REFERENCE ANSWER        paragraphs, lists, simple tables (may be empty in Step A)
   [Heading 2] KEY POINTS              numbered list; optional "(n marks)" at the end
@@ -52,6 +53,7 @@ A blank reference copy is kept at [templates/eval-paper-template.docx](templates
 | `relevance` | `2` = this location answers the question; `1` = partial or supporting |
 | `supports_points` | KEY POINTS numbers **within this question**, e.g. `1, 3`. Numbering restarts at 1 in each question. If Word shows otherwise, run `python scripts/fix_key_point_numbering.py <file>`. |
 | Images | PNG/JPG, **In line with text**, only in the ASSETS sections, with one caption paragraph directly under each. Keep editable diagram sources in `data/assets/editable_sources/`. |
+| Figure text | Optional section (added 2026-12-07). If the question depends on a figure or table, type what it shows: values, labels, connections, e.g. `Area 1: 50 hosts; Area 2: 27 hosts …` or `D: CPU 0-5 ms, I/O 5-10 ms, …`. Transcribe only; don't interpret or answer. The answer model is text-only, and a student would type the same. The converter warns when QUESTION ASSETS has images but this section is empty. |
 | Status | `draft` → `needs_review` → `verified` (needs answer, reviewer and date `YYYY-MM-DD`). Use `insufficient_evidence` when the notes don't cover the question. |
 
 Floating images, equations, text boxes, SmartArt, charts, embedded objects and nested tables are **reported** by the converter as not extracted. Replace them with an inline PNG, or with plain text.

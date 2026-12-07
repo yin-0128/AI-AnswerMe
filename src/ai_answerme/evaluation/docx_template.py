@@ -29,6 +29,9 @@ INSTRUCTIONS = [
     f"question_type: {', '.join(QUESTION_TYPES)}.",
     f"status: {', '.join(VERIFICATION_STATUSES)}. Only a human reviewer sets 'verified' "
     "(requires answer, reviewer and date YYYY-MM-DD).",
+    "Figures: the optional section QUESTION FIGURE TEXT is for typing what a figure or "
+    "table in the question shows (values, labels, connections) when the question depends "
+    "on it. The answer model cannot see images.",
     "Step A (retrieval labels) needs only QUESTION TEXT + RELEVANT LOCATIONS; "
     "the answer can be added later (Step B).",
 ]
@@ -89,7 +92,7 @@ def build_template(path: Path, config: dict, paper_id: str | None, questions: li
         document.add_heading(f"QUESTION {q}", level=1)
         document.add_heading("QUESTION METADATA", level=2)
         _field_table(document, [("marks", ""), ("question_type", ""), ("original_page", "")])
-        for label in ("PARENT CONTEXT", "QUESTION TEXT", "QUESTION ASSETS"):
+        for label in ("PARENT CONTEXT", "QUESTION TEXT", "QUESTION ASSETS", "QUESTION FIGURE TEXT"):
             document.add_heading(label, level=2)
             document.add_paragraph("")
         document.add_heading("RELEVANT LOCATIONS", level=2)

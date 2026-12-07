@@ -50,6 +50,9 @@ class QuestionInfo(_Strict):
     parent_number: str = Field(min_length=1)
     subquestion_number: str | None = None
     parent_context: str | None = None
+    # Typed description of figures the question depends on (the answer model is text-only).
+    # Optional and additive within eval-record/0.1; absent in records authored before it.
+    figure_text: str | None = None
     text: str = Field(min_length=1)
     marks: int | None = Field(default=None, ge=0)
     original_page: int | None = Field(default=None, ge=1)

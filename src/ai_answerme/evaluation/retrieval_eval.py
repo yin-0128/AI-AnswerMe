@@ -48,6 +48,8 @@ def load_documents(processed_root: Path) -> list[SourceDocument]:
 def build_query(record: dict, include_parent_context: bool) -> str:
     q = record["question"]
     parts = [q.get("parent_context")] if include_parent_context else []
+    if q.get("figure_text"):
+        parts.append(f"Figure (as described): {q['figure_text']}")
     parts.append(q["text"])
     return "\n".join(p for p in parts if p)
 
