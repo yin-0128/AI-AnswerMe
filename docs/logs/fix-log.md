@@ -88,6 +88,14 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
   - The 8-slide check gives identical scores before and after the change (largest difference 0.0).
   - The re-run of `retrieval-0.6` reproduced the same metrics, with no OOM, and query p50 fell from 3.9 s to 1.8 s.
 
+## 2026-12-09 — Answers changed between identical evaluation runs
+
+- **Symptom:** 44 of 86 answers differed between two `route-0.1` runs with the same config, model, temperature 0 and seed 1. Thinking answers varied most, including which ones hit the output limit.
+- **Root Cause:** Ollama reuses the KV cache of the shared prompt prefix from the previous request. Reused values differ slightly from freshly computed ones, so each answer depended on the question asked before it. Stopping the model with `ollama stop` between requests was not reliable: the unload sometimes finished after the next request had started.
+- **Fix:** `--cold` mode in `scripts/eval_generation.py`. Every request is sent with `keep_alive: 0`, and `OllamaChat.unload()` unloads the generators before the run, so each question runs on a freshly loaded model. The report records cold mode and the `OLLAMA_*` server settings.
+- **Tests Added:** `tests/unit/test_cold_model.py` (overrides merge without changing the config, keep_alive 0 is sent with each request, the unload request, the report marks cold runs).
+- **Verification:** Repeated cold runs of the same questions gave byte-identical answers in fast and thinking mode. Cost: about 3.6 s of model load per question.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**

@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ai_answerme.domain.answer import GeneratedAnswer
 from ai_answerme.domain.corpus import SourceDocument
+from ai_answerme.generation.calculator import TOOL_SCHEMA, calculate
 from ai_answerme.generation.citations import (
     evidence_coverage,
     is_insufficient,
@@ -21,7 +22,7 @@ from ai_answerme.generation.citations import (
     strip_reasoning,
 )
 from ai_answerme.generation.context import assemble_context
-from ai_answerme.generation.llm import Generator, OllamaChat
+from ai_answerme.generation.llm import Generator, OllamaChat, Tool
 from ai_answerme.generation.prompts import build_messages
 from ai_answerme.generation.query_expansion import expand_query
 from ai_answerme.generation.routing import QuestionRouter, RoutingConfigError
@@ -30,9 +31,20 @@ from ai_answerme.retrieval.retrievers import build_retriever
 
 _UNIT = {"pptx": "slide", "pdf": "page"}
 
+# Tools a config may offer the answer model ("llm": {"tools": ["calculate"]}).
+TOOLS = {"calculate": Tool(TOOL_SCHEMA, lambda args: calculate(args["expression"]))}
+
 
 def load_config(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def llm_config(config: dict, overrides: dict | None) -> dict:
+    """The config's ``llm`` block with ``overrides`` applied (the config is not changed).
+
+    Used for run-time settings that must not change the answer model, such as
+    ``{"keep_alive": 0}`` for cold-model evaluation (scripts/eval_generation.py --cold)."""
+    return {**config["llm"], **(overrides or {})}
 
 
 @dataclass
@@ -81,6 +93,7 @@ class QuestionAnswerer:
             cited_labels=cited,
             invalid_labels=invalid,
             evidence=evidence,
+            tool_calls=result.tool_calls,
             model={"name": self.config["llm"]["model"]},
             prompt_version=self.config["prompt_version"],
             config_version=self.config["config_version"],
@@ -100,6 +113,7 @@ def build_answerer(
     embedder=None,
     expander: Generator | None = None,
     retriever=None,
+    llm_overrides: dict | None = None,
 ) -> tuple[QuestionAnswerer, dict]:
     """Returns (answerer, info). ``generator``/``embedder``/``expander`` overrides are for
     tests; ``retriever`` reuses an already built retriever (routed answering)."""
@@ -117,15 +131,20 @@ def build_answerer(
         retriever_info = {"shared": True}
     info: dict = {"retrieval_config": retrieval_cfg, "retriever_info": retriever_info}
     if generator is None:
-        llm = config["llm"]
+        llm = llm_config(config, llm_overrides)
         if llm["runtime"] != "ollama":
             raise ValueError(f"unknown generation runtime: {llm['runtime']}")
+        unknown = sorted(set(llm.get("tools", [])) - set(TOOLS))
+        if unknown:
+            raise ValueError(f"unknown tools in config: {unknown}")
         generator = OllamaChat(
             llm["model"],
             llm.get("base_url", "http://127.0.0.1:11434"),
             llm.get("options"),
             llm.get("think", False),
             llm.get("keep_alive"),
+            tools={name: TOOLS[name] for name in llm.get("tools", [])},
+            max_tool_calls=llm.get("max_tool_calls", 8),
         )
     info["model_info"] = generator.model_info()
     qe = config.get("query_expansion")
@@ -182,6 +201,7 @@ def build_routed_answerer(
     docs: list[SourceDocument],
     generators: dict[str, Generator] | None = None,
     embedder=None,
+    llm_overrides: dict | None = None,
 ) -> tuple[RoutedAnswerer, dict]:
     """Build one answerer per route from a routing config; they share one retriever, so all
     routes must name the same retrieval config. ``generators`` (per route) is for tests."""
@@ -204,6 +224,7 @@ def build_routed_answerer(
             generator=(generators or {}).get(name),
             embedder=embedder,
             retriever=retriever,
+            llm_overrides=llm_overrides,
         )
         retriever = answerer.retriever
         answerers[name] = answerer

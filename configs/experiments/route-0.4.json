@@ -1,0 +1,44 @@
+{
+  "config_version": "route-0.4",
+  "notes": "Experiment: route-0.1 with the worked route on gen-0.16-calc (fast + calculate tool, no thinking). Tests whether the tool can replace thinking mode's latency on worked problems.",
+  "routing": {
+    "default": "fast",
+    "routes": {
+      "fast": "configs/generation.json",
+      "worked": "configs/experiments/gen-0.16-calc.json"
+    },
+    "rules": [
+      {
+        "route": "worked",
+        "name": "calculate",
+        "pattern": "\\bcalculat\\w*|\\bcompute\\b|\\bdetermine\\b|\\bworkings?\\b|\\bshow (the|all|your) (steps|calculations?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "value",
+        "pattern": "\\bwhat (is|are) the\\b[^.?]{0,40}\\b(times?|runtimes?|size|values?|address(es)?|offsets?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "draw",
+        "pattern": "\\b(re)?draw\\b|\\bsketch\\b|\\b(create|construct|design|illustrate)\\b[^.?]{0,60}\\bdiagram\\b|\\bdiagram\\b[^.?]{0,40}\\billustrate\\b"
+      },
+      {
+        "route": "worked",
+        "name": "configure",
+        "pattern": "\\bconfigur\\w*|\\bcommands?\\b|\\bwrite\\b[^.?]{0,30}\\bpseudo-?code\\b"
+      },
+      {
+        "route": "worked",
+        "name": "apply",
+        "pattern": "\\bapply\\b|\\btranslate\\b"
+      }
+    ]
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  }
+}

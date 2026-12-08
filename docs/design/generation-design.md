@@ -176,6 +176,50 @@ Verdicts are Claude's reading against the reference answers, not a rubric score.
   - Before comparing configurations again: repeat runs (for example 3 per config) and report the mean and range, or make outputs repeatable.
   - Prepared but not run: `route-0.2` (worked route on `gen-0.15-think-long`, `num_predict` 11000 and `num_ctx` 16384). In `gen-0.8-think`, prompt plus output reached 9312 tokens against `num_ctx` 8192.
 
+### 3e. Repeatable runs, a smaller KV cache, a calculator tool and a scoring tool (2026-12-09)
+
+**Cause of the run-to-run variation (verified).** Ollama reuses the KV cache of the previous request's shared prompt prefix. The reused values differ very slightly from freshly computed ones, so at temperature 0 an answer depends on which question ran before it. Long thinking outputs diverge most.
+
+**Cold mode** (`scripts/eval_generation.py --cold`):
+- Every request is sent with `keep_alive: 0`, and the generators are unloaded before the run, so each question starts on a freshly loaded model with an empty cache.
+- Repeated cold runs gave identical answers in both fast and thinking mode.
+- Cost: about 3.6 s model load per question, reported separately as `latency.load_seconds_p50`. Cold mode is for evaluation only; the interactive app keeps the model loaded.
+- The report records `cold_model` and the `OLLAMA_*` settings of the shell that ran it.
+
+**Smaller KV cache (owner-approved runtime setting):** `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`, set for the `ollama serve` process only (not as permanent Windows variables).
+
+| `num_ctx` 16384, qwen3:8b | Layers on GPU | VRAM | Output speed |
+|---|---|---|---|
+| f16 cache (default) | 31 / 37 | — | 13.6 tok/s |
+| q8_0 cache + flash attention | **37 / 37** | 6.3 GB | **44.8 tok/s** |
+
+The 8-bit cache can change answers slightly, so `route-0.1` is re-run with it to measure its effect separately from the longer budget of `route-0.2`.
+
+**Calculator tool** (calculation-aid-design.md, option A, approved by the owner):
+- `generation/calculator.py`: an `ast` whitelist evaluator. It allows numbers, arithmetic, bit operations and a few functions (`ceil`, `floor`, `log2`, `sqrt`, `round`, `abs`, `min`, `max`, `bin`, `hex`, `int(text, base)`), with limits on length, nesting, exponent, shift and result size. There is no `eval`; names, attributes and other calls are refused.
+- `OllamaChat` offers the tools in the config through Ollama's tool-calling API. It runs each call, returns the result as a `tool` message, and stops offering tools after `max_tool_calls` (8). Refused expressions return `error: ...` to the model instead of failing the answer.
+- Every call is recorded in the answer (`tool_calls`) and shown in the report, with a tool-use summary.
+- Prompt `answer-0.6` = `answer-0.1` plus an instruction to use `calculate` for every arithmetic step, base conversion and bit operation.
+- Configs: `gen-0.16-calc` (fast + calculator), `gen-0.17-think-calc` (thinking + calculator); `route-0.3` and `route-0.4` put them on the worked route.
+
+**Scoring tool** (`scripts/score_generation_run.py`, `evaluation/answer_scores.py`):
+- Keeps Claude's readings in a private `<report>.scores.json` next to the report.
+- An answer whose text is identical (whitespace ignored) to an answer already scored in an earlier run keeps that score, when all earlier scores of that text agree. Cut-off answers are scored T automatically.
+- Writes `<report>.to-score.md` with the remaining answers, their key points and reference answer, and prints tables by subject, type and route.
+- `evaluation/numeric_check.py` adds a hint: which numbers from the key points appear in the answer. It agreed with the manual readings on 24 of 30 answers, so it is a hint, not a score.
+
+**Cold `route-0.1` baseline** (normal f16 cache, `num_ctx` 8192; Claude's reading):
+
+| Run | Score | C / P / W / X / T | p50 (incl. load) | Fast p50 | Worked p50 |
+|---|---|---|---|---|---|
+| `route-0.1`, warm (§3d) | 57% | 40 / 18 / 16 / 3 / 9 | 5.8 s | 2.3 s | 71 s |
+| **`route-0.1`, cold** | **59%** | 42 / 17 / 15 / 5 / 7 | 8.3 s | 6.0 s | 79 s |
+
+- By route: fast 76% (48 questions), worked 37% (38 questions).
+- By type: comparison 86%, explanation 76%, short answer 71%, calculation 39%, other 36%, diagram 29%.
+- By subject: OOSAD 85%, TCP/IP 54%, OS 41%.
+- This cold run is the reference for the next comparisons: `route-0.1` with the q8 cache, `route-0.2` (longer budget), `route-0.3` (thinking + calculator) and `route-0.4` (fast + calculator).
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

@@ -3,6 +3,7 @@
     python scripts/eval_generation.py                      # configs/generation.json, dev split
     python scripts/eval_generation.py --config configs/experiments/<x>.json
     python scripts/eval_generation.py --config configs/experiments/route-0.1.json  # routed
+    python scripts/eval_generation.py --cold   # fresh model per question: repeatable answers
 
 Writes reports/generation/<timestamp>-<config_version>.{md,json,rubric.csv}. The test split
 is refused without --allow-test.
@@ -11,6 +12,7 @@ is refused without --allow-test.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -40,15 +42,30 @@ def main() -> int:
         action="store_true",
         help="diagnostic: give the model the labelled relevant pages instead of retrieved ones",
     )
+    parser.add_argument(
+        "--cold",
+        action="store_true",
+        help="load the answer model fresh for each question (repeatable answers; slower)",
+    )
     args = parser.parse_args()
 
     config = load_config(args.config)
     dataset = args.dataset or latest_dataset(PROJECT_ROOT / "data/evaluation/datasets")
     docs = load_documents(PROJECT_ROOT / "data/processed")
+    overrides = {"keep_alive": 0} if args.cold else None
     if "routing" in config:
-        answerer, info = build_routed_answerer(config, PROJECT_ROOT, docs)
+        answerer, info = build_routed_answerer(config, PROJECT_ROOT, docs, llm_overrides=overrides)
+        generators = [a.generator for a in answerer.answerers.values()]
     else:
-        answerer, info = build_answerer(config, PROJECT_ROOT, docs)
+        answerer, info = build_answerer(config, PROJECT_ROOT, docs, llm_overrides=overrides)
+        generators = [answerer.generator]
+    # Ollama server settings change the arithmetic (e.g. OLLAMA_KV_CACHE_TYPE). They are read
+    # from this shell, so start the server and this script with the same OLLAMA_* values.
+    info["ollama_env"] = {k: v for k, v in sorted(os.environ.items()) if k.startswith("OLLAMA_")}
+    if args.cold:
+        info["cold_model"] = True
+        for generator in generators:  # start from an unloaded model and an empty cache
+            generator.unload()
     if args.oracle_context and "routing" in config:
         parser.error("--oracle-context is not supported with a routing config")
     if args.oracle_context:

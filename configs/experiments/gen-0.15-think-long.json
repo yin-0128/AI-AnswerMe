@@ -1,0 +1,29 @@
+{
+  "config_version": "gen-0.15-think-long",
+  "notes": "Experiment: gen-0.8-think with a larger output budget (owner approved 2026-12-08). num_predict 11000 and num_ctx 16384: gen-0.8 had 14 answers cut off at 6000, and its longest prompt + output (9312 tokens) already exceeded num_ctx 8192. Longest prompt 4805 + 11000 < 16384.",
+  "retrieval_config": "configs/retrieval.json",
+  "context": {
+    "max_chunks": 8,
+    "max_words": 2400
+  },
+  "prompt_version": "answer-0.1",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": true,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 16384,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 11000
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  }
+}

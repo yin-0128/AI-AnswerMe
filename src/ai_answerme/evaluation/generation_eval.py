@@ -90,6 +90,7 @@ def _record_row(record: dict, answer, question: str) -> dict:
         },
         "timing": answer.timing,
         "route": answer.route,
+        "tool_calls": answer.tool_calls,
         "route_rule": answer.route_rule,
         "reference_answer": (record.get("reference_answer") or {}).get("text"),
         "key_points": [k["point"] for k in record["key_points"]],
@@ -128,6 +129,7 @@ def summarise(rows: list[dict]) -> dict:
         "latency": {
             "retrieval_ms_p50": _p50([r["timing"].get("retrieval_ms") for r in rows]),
             "ttft_seconds_p50": _p50([r["timing"].get("ttft_seconds") for r in rows]),
+            "load_seconds_p50": _p50([r["timing"].get("load_seconds") for r in rows]),
             "total_seconds_p50": _p50([r["timing"].get("total_seconds") for r in rows]),
             "total_seconds_max": max(
                 (r["timing"].get("total_seconds") or 0 for r in rows), default=None
@@ -142,7 +144,29 @@ def summarise(rows: list[dict]) -> dict:
         },
         "truncated_answers": sum(r["timing"].get("done_reason") == "length" for r in rows),
         **({"routes": _route_summary(rows)} if any(r.get("route") for r in rows) else {}),
+        **({"tool_use": _tool_summary(rows)} if any(r.get("tool_calls") for r in rows) else {}),
     }
+
+
+def _tool_summary(rows: list[dict]) -> dict:
+    calls = [c for r in rows for c in r.get("tool_calls") or []]
+    return {
+        "answers_using_tools": sum(bool(r.get("tool_calls")) for r in rows),
+        "calls": len(calls),
+        "refused_calls": sum(c.get("error") is not None for c in calls),
+    }
+
+
+def _tool_lines(row: dict) -> list[str]:
+    calls = row.get("tool_calls") or []
+    if not calls:
+        return []
+    shown = "; ".join(
+        f"`{(c.get('arguments') or {}).get('expression', c.get('arguments'))}` = "
+        f"{c['result'] if c.get('error') is None else 'refused: ' + str(c['error'])}"
+        for c in calls
+    )
+    return ["", f"**Tool calls ({len(calls)}):** {shown}"]
 
 
 def _route_label(row: dict) -> str:
@@ -231,6 +255,8 @@ def write_report(result: dict, reports_dir: Path) -> Path:
         f"- Experiment: `{result['experiment_id']}`; split `{result['split']}`; "
         f"dataset `{result['dataset']['path']}` (sha256 {result['dataset']['sha256'][:12]})",
         f"- Model: `{result['info'].get('model_info') or result['info'].get('routes', {})}`",
+        f"- Ollama settings (from the shell that ran the evaluation): "
+        f"`{result['info'].get('ollama_env') or 'defaults'}`",
         *(
             [f"- Routing: `{result['config']['routing']}`"]
             if "routing" in result["config"]
@@ -238,6 +264,15 @@ def write_report(result: dict, reports_dir: Path) -> Path:
                 f"- Prompt: `{result['config']['prompt_version']}`; "
                 f"context {result['config']['context']}"
             ]
+        ),
+        *(
+            [
+                "- **Cold model:** the answer model was loaded fresh for each question, so "
+                "answers are repeatable (no prompt-cache reuse). Latency includes about "
+                "`load_seconds` per question."
+            ]
+            if result["info"].get("cold_model")
+            else []
         ),
         *(
             [
@@ -266,6 +301,7 @@ def write_report(result: dict, reports_dir: Path) -> Path:
         f"| Truncated answers | {s['truncated_answers']} |",
         f"| Latency | {s['latency']} |",
         *([f"| Routes | {s['routes']} |"] if "routes" in s else []),
+        *([f"| Tool use | {s['tool_use']} |"] if "tool_use" in s else []),
         "",
         "## Answers",
     ]
@@ -298,6 +334,8 @@ def write_report(result: dict, reports_dir: Path) -> Path:
             "**Generated answer:**",
             "",
             row["answer"],
+            "",
+            *_tool_lines(row),
             "",
             f"**Evidence supplied** (* = cited): {evidence}",
             "",

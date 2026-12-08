@@ -41,6 +41,7 @@ class GeneratedAnswer(_Strict):
     timing: dict
     route: str | None = None  # route chosen by the question router (generation/routing.py)
     route_rule: str | None = None  # rule that matched; None = default route
+    tool_calls: list[dict] = Field(default_factory=list)  # {name, arguments, result, error}
 
     @property
     def cited_evidence(self) -> list[EvidenceItem]:

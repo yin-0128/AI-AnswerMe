@@ -399,3 +399,16 @@
   1. Make runs repeatable, or repeat each config about 3 times and report the mean and range.
   2. Then `route-0.2`.
   3. S2 calculation aid.
+
+## 2026-12-09 — Repeatable runs, q8 KV cache, calculator tool, scoring tool
+
+- **Owner review:** the owner checked the 10 draw.io answer images.
+- **Built** (details in generation-design.md §3e):
+  - Found the cause of the run-to-run variation (Ollama prompt-cache reuse) and added `--cold` mode to `scripts/eval_generation.py`. Repeated cold runs give identical answers. Fix-log entry added.
+  - Owner-approved server settings `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q8_0`, set for the server process only: `num_ctx` 16384 now fits fully on the GPU (37/37 layers, 6.3 GB, 44.8 tok/s against 13.6 tok/s).
+  - `configs/experiments/gen-0.15-think-long.json` and `route-0.2.json` (larger output budget).
+  - Calculator tool (calculation-aid-design.md option A, owner-approved, including the bounded tool loop): `generation/calculator.py`, the tool loop in `OllamaChat`, prompt `answer-0.6`, configs `gen-0.16-calc`, `gen-0.17-think-calc`, `route-0.3`, `route-0.4`.
+  - Scoring tool `scripts/score_generation_run.py` with `evaluation/answer_scores.py` (carries scores of identical answers over) and `evaluation/numeric_check.py` (hint only; 24/30 agreement with manual readings).
+- **Tests:** 55 new (cold model 4, answer scores 7, numeric check 6, calculator 31, tool loop 7); 231 pass; Ruff clean.
+- **Result:** cold `route-0.1` (normal cache), Claude's reading: 59% (C 42 / P 17 / W 15 / X 5 / T 7); fast route 76%, worked route 37%; p50 8.3 s including 3.7 s model load.
+- **Running:** cold `route-0.1` (q8 cache), `route-0.2`, `route-0.3`, `route-0.4`.
