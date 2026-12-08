@@ -220,6 +220,31 @@ The 8-bit cache can change answers slightly, so `route-0.1` is re-run with it to
 - By subject: OOSAD 85%, TCP/IP 54%, OS 41%.
 - This cold run is the reference for the next comparisons: `route-0.1` with the q8 cache, `route-0.2` (longer budget), `route-0.3` (thinking + calculator) and `route-0.4` (fast + calculator).
 
+**`route-0.4`: fast mode + calculator on the worked route** (cold, q8 cache; Claude's reading):
+
+| Run | All | Fast route (48) | Worked route (38) | Calculation (18) | p50 |
+|---|---|---|---|---|---|
+| `route-0.1` cold, f16 cache | 59% | 76% | 37% | 39% | 8.3 s |
+| `route-0.4` cold, q8 cache | 51% | 75% | **21%** | 17% | 7.5 s |
+
+- **q8 cache, first check:** the fast route has identical settings in both runs apart from the cache type. 33 of its 48 answers were reworded, but its score moved only from 76% to 75%. The repeat of `route-0.1` with the q8 cache is still needed to confirm this on the thinking route.
+- **The model rarely uses the tool.** Only 4 of 38 worked answers called `calculate` (8 calls, 2 refused), and the calls were trivial (`2**10` four times, `0 + 1`). Answers with arithmetic errors, such as segment offset 753 instead of 745 and fragment sizes without the multiple-of-8 rule, made no call.
+- **One gap in the tool:** the model wrote `^` for powers in the NPV question. The calculator refused it, because `^` is XOR, but its error message did not suggest `**`. The model repeated the same expression and ran out of output tokens. A clearer error message is a small fix to make before any re-run.
+- **Decision:** not adopted. Fast mode plus the calculator does not replace thinking mode on worked problems.
+
+**`route-0.3`: thinking mode + calculator on the worked route** (cold, q8 cache; Claude's reading):
+
+| Run | All | Worked route (38) | Calculation (18) | Worked p50 | Cut off |
+|---|---|---|---|---|---|
+| `route-0.1` cold, f16 cache | 59% | 37% | 39% | 79 s | 7 |
+| `route-0.3` cold, q8 cache | 55% | **30%** | 36% | 100 s | **12** |
+
+- The fast-route answers were identical, word for word, to `route-0.4`'s: cold runs with the q8 cache repeat exactly too.
+- **The tool was hardly used:** 2 calls in 38 worked answers (`2 + 2` and `0`). Thinking mode does the arithmetic in its reasoning instead.
+- **More answers were cut off** (12 against 7), and the worked route was slower. Prompt `answer-0.6` and the q8 cache both differ from the baseline, so the cause cannot be separated yet. The `route-0.1` repeat with the q8 cache is needed for that.
+- Against the baseline, 4 worked answers got better: TCP/IP Q1A-II and Q5B-II (the multiple-of-8 rule), OS Q2B-I, and TCP/IP Q4A-II. 7 got worse: 4 newly cut off (OOSAD Q3B and Q4A, OS Q5D-II, TCP/IP Q1B), plus TCP/IP Q1A-I (VLSM order), Q4A-I, and Q5B-III (fragment sizes without the multiple-of-8 rule). None of these changes involved a tool call.
+- **Decision:** not adopted. With qwen3:8b, offering a calculator through tool calling does not change how the model calculates. Any further work on S2 should first make the model call the tool, for example with a required tool-call step or a clearer error for `^`. Otherwise effort is better spent on the larger output budget (`route-0.2`) and on retrieval (S3).
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

@@ -411,4 +411,8 @@
   - Scoring tool `scripts/score_generation_run.py` with `evaluation/answer_scores.py` (carries scores of identical answers over) and `evaluation/numeric_check.py` (hint only; 24/30 agreement with manual readings).
 - **Tests:** 55 new (cold model 4, answer scores 7, numeric check 6, calculator 31, tool loop 7); 231 pass; Ruff clean.
 - **Result:** cold `route-0.1` (normal cache), Claude's reading: 59% (C 42 / P 17 / W 15 / X 5 / T 7); fast route 76%, worked route 37%; p50 8.3 s including 3.7 s model load.
-- **Running:** cold `route-0.1` (q8 cache), `route-0.2`, `route-0.3`, `route-0.4`.
+- **Result `route-0.4`** (fast + calculator on the worked route, q8 cache): 51%; fast route 75% (q8 cache barely changes the score), worked route 21% against 37% with thinking. The tool was used in only 4 of 38 worked answers. Not adopted.
+- **Result `route-0.3`** (thinking + calculator, q8 cache): 55%; worked route 30% against 37%, with 12 cut off against 7; the tool was called twice. Not adopted.
+- **Conclusion:** the calculator tool is kept in the code but not used in any config. The model does not choose to call it.
+- **Next session:** (1) the `route-0.1` repeat with the q8 cache, a clean baseline for these settings; (2) `route-0.2` (larger output budget); (3) S3 retrieval enrichment.
+- **Schedule:** the owner stops at 04:00, so the runs were reordered to `route-0.4`, then `route-0.3`, with a 03:50 cutoff. `route-0.2` and the `route-0.1` repeat with the q8 cache move to the next session.

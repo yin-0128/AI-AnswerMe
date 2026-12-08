@@ -1,6 +1,6 @@
 # Calculation aid design (accuracy strategy S2): proposal for owner review
 
-> **Status:** option A approved by the owner and implemented, 2026-12-09 (generation-design.md §3e); results pending. The owner also accepted the bounded tool loop under "no agent frameworks" (§6). It refines S2 in `accuracy-strategy.md` using the error analysis of the `eval-all-v0.5` baselines (generation-design.md §3d).
+> **Status:** option A approved by the owner and implemented, 2026-12-09 (generation-design.md §3e). Result: not adopted. qwen3:8b called the tool in only 4 of 38 (fast) and 2 of 38 (thinking) worked answers, and the worked-route scores fell (21% and 30%, against 37%). The owner also accepted the bounded tool loop under "no agent frameworks" (§6). It refines S2 in `accuracy-strategy.md` using the error analysis of the `eval-all-v0.5` baselines (generation-design.md §3d).
 
 ## 1. Problem
 
