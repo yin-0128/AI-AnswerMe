@@ -416,3 +416,12 @@
 - **Conclusion:** the calculator tool is kept in the code but not used in any config. The model does not choose to call it.
 - **Next session:** (1) the `route-0.1` repeat with the q8 cache, a clean baseline for these settings; (2) `route-0.2` (larger output budget); (3) S3 retrieval enrichment.
 - **Schedule:** the owner stops at 04:00, so the runs were reordered to `route-0.4`, then `route-0.3`, with a 03:50 cutoff. `route-0.2` and the `route-0.1` repeat with the q8 cache move to the next session.
+
+## 2026-12-09 (evening) — New baseline after the Ollama update
+
+- Ollama had updated itself from 0.30.11 to 0.40.21 (same qwen3:8b digest). Restarted it with the owner-approved q8 cache and flash attention, and ran the pending `route-0.1` repeat cold.
+- **Result** (Claude's reading): 56%, fast route 76%, worked route 32%, 9 cut off, worked p50 82 s. This is the baseline for 0.40.21 + q8.
+- **Findings:** the update rewords answers (18/48 fast answers identical) but leaves the fast-route score unchanged. Runtime changes move the worked route by about ±4 points, so `route-0.3`'s lower score was mostly the settings; the calculator decision (not adopted) stands. Design doc §3e updated.
+- **Result `route-0.2`** (worked route with `num_ctx` 16384 and `num_predict` 11000): 59% against 56%; worked route 38% against 32%; calculation 44% against 33%; cut off 5 against 9. Only the 4 previously cut-off answers changed (2 C, 1 P, 1 W); everything else was identical. Worked p50 unchanged at 82 s; max 294 s.
+- **Decision (owner):** `route-0.2` is the working config and the baseline for further experiments (Ollama 0.40.21, q8 cache, cold). The default `configs/generation.json` is unchanged.
+- **Next:** S3 retrieval enrichment; the validation split (S1.2) before adopting any routing config as the default.

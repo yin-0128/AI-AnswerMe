@@ -243,6 +243,29 @@ The 8-bit cache can change answers slightly, so `route-0.1` is re-run with it to
 - **The tool was hardly used:** 2 calls in 38 worked answers (`2 + 2` and `0`). Thinking mode does the arithmetic in its reasoning instead.
 - **More answers were cut off** (12 against 7), and the worked route was slower. Prompt `answer-0.6` and the q8 cache both differ from the baseline, so the cause cannot be separated yet. The `route-0.1` repeat with the q8 cache is needed for that.
 - Against the baseline, 4 worked answers got better: TCP/IP Q1A-II and Q5B-II (the multiple-of-8 rule), OS Q2B-I, and TCP/IP Q4A-II. 7 got worse: 4 newly cut off (OOSAD Q3B and Q4A, OS Q5D-II, TCP/IP Q1B), plus TCP/IP Q1A-I (VLSM order), Q4A-I, and Q5B-III (fragment sizes without the multiple-of-8 rule). None of these changes involved a tool call.
+**`route-0.1` repeat on the same settings** (2026-12-09 evening; Ollama had updated itself to **0.40.21**, same model digest `500a1f067a9f`; q8 cache; cold):
+
+| Run (all cold) | Ollama, cache | All | Fast route | Worked route | Calculation | Cut off | Worked p50 |
+|---|---|---|---|---|---|---|---|
+| `route-0.1` | 0.30.11, f16 | 59% | 76% | 37% | 39% | 7 | 79 s |
+| `route-0.1` repeat | **0.40.21, q8** | **56%** | 76% | **32%** | 33% | 9 | 82 s |
+| `route-0.3` (+ calculator) | 0.30.11, q8 | 55% | 75% | 30% | 36% | 12 | 100 s |
+| `route-0.4` (fast + calculator) | 0.30.11, q8 | 51% | 75% | 21% | 17% | 3 | — |
+
+- **The Ollama update changes answers:** only 18 of the 48 fast-route answers match the q8 runs on 0.30.11 word for word. Fast-route scores stay at 75–76% across all four runs.
+- **The worked route moves by about ±4 points with any runtime change** (32–37%), so most of `route-0.3`'s drop came from the settings, not from the calculator. The calculator still shows no measurable benefit. Every report records the Ollama version (`model_info.runtime`). From now on, compare only runs with the same runtime and cache settings.
+**`route-0.2`: larger output budget on the worked route** (`gen-0.15-think-long`: `num_ctx` 16384, `num_predict` 11000; Ollama 0.40.21, q8, cold; Claude's reading):
+
+| Run | All | Fast route | Worked route | Calculation | Cut off | Worked p50 / max |
+|---|---|---|---|---|---|---|
+| `route-0.1` repeat | 56% | 76% | 32% | 33% | 9 | 82 s / 180 s |
+| **`route-0.2`** | **59%** | 76% | **38%** | **44%** | **5** | 82 s / 294 s |
+
+- **A clean comparison:** both runs used the same runtime, cache and prompts. All 48 fast answers and every worked answer that finished within the old budget are identical. Only 4 previously cut-off answers changed: 2 are now correct (OOSAD Q1C-II break-even 3.05 years; OS Q2A-II CFS virtual runtimes), 1 partial (OS Q5A-I buddy allocation) and 1 wrong (TCP/IP Q1A-II VLSM).
+- With 16k context and the q8 cache, the model fits fully on the GPU, so the larger budget costs time only on the longest answers.
+- **5 answers are still cut off**, mostly diagram and table walk-throughs (OOSAD Q1C-I and Q3B, OS Q3A, Q4C-II and Q5A-II).
+- **Decision (owner, 2026-12-09):** `route-0.2` is the working config. Further experiments compare against it, on Ollama 0.40.21 with the q8 cache, cold. `configs/generation.json` stays the default until the routing rules are checked on the validation split.
+
 - **Decision:** not adopted. With qwen3:8b, offering a calculator through tool calling does not change how the model calculates. Any further work on S2 should first make the model call the tool, for example with a required tool-call step or a clearer error for `^`. Otherwise effort is better spent on the larger output budget (`route-0.2`) and on retrieval (S3).
 
 ## 4. Next steps
