@@ -19,6 +19,12 @@ from ai_answerme.retrieval.embeddings import (
     embed_with_cache,
     format_query,
 )
+from ai_answerme.retrieval.enrichment import (
+    ContextStore,
+    EnrichmentError,
+    enriched_texts,
+    store_path,
+)
 from ai_answerme.retrieval.reranker import (
     DEFAULT_INSTRUCTION,
     PairScorer,
@@ -96,9 +102,11 @@ def build_retriever(
     chunking_version: str,
     embedder: Embedder | None = None,
     reranker: PairScorer | None = None,
+    enrichment_root: Path | None = None,
 ):
     """Returns (retriever, info) where info records model versions and embedding work.
-    ``embedder``/``reranker`` overrides are for tests."""
+    ``embedder``/``reranker`` overrides are for tests. ``enrichment_root`` holds the context
+    sentences of a dense config with an ``enrichment`` block (enrichment.py)."""
     kind = cfg["type"]
     if kind == "bm25":
         return BM25Index(chunks, k1=cfg["k1"], b=cfg["b"]), {}
@@ -121,8 +129,17 @@ def build_retriever(
                     emb_cfg["model"], base, batch, options=emb_cfg["query_options"]
                 )
                 info["query_options"] = emb_cfg["query_options"]
+        texts = [c.text for c in chunks]
+        if cfg.get("enrichment"):
+            # Search on "context + text"; the chunks themselves (evidence) stay unchanged.
+            if enrichment_root is None:
+                raise EnrichmentError("this config needs enrichment_root (context sentences)")
+            version = cfg["enrichment"]["version"]
+            store = ContextStore(store_path(enrichment_root, chunking_version, version))
+            texts = enriched_texts(chunks, store)
+            info["enrichment"] = {"version": version, "file": str(store.path)}
         path = cache_path(cache_root, emb_cfg["model"], chunking_version)
-        vectors, fresh = embed_with_cache([c.text for c in chunks], embedder, path)
+        vectors, fresh = embed_with_cache(texts, embedder, path)
         info["embedded_now"] = fresh
         index = DenseIndex(chunks, vectors, query_embedder, emb_cfg.get("query_instruction"))
         return index, info
@@ -130,7 +147,7 @@ def build_retriever(
         parts, info = [], {}
         for i, component in enumerate(cfg["components"]):
             retriever, part_info = build_retriever(
-                component, chunks, cache_root, chunking_version, embedder
+                component, chunks, cache_root, chunking_version, embedder, None, enrichment_root
             )
             parts.append(retriever)
             if part_info:
@@ -138,7 +155,7 @@ def build_retriever(
         return HybridRetriever(parts, cfg["candidates"], cfg.get("rrf_k", 60)), info
     if kind == "rerank":
         base, base_info = build_retriever(
-            cfg["base"], chunks, cache_root, chunking_version, embedder
+            cfg["base"], chunks, cache_root, chunking_version, embedder, None, enrichment_root
         )
         r = cfg["reranker"]
         if r.get("runtime", "transformers") != "transformers":

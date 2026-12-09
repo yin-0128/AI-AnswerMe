@@ -194,6 +194,58 @@ MRR by subject (dense / rerank / rrf):
 - **The 7-state slide (`os_notes_02` slide 32) still scores only 0.19** for OS Q1A, behind the 2-state model slide. The 0.6B model, like the 0.6B embedder, does not link "7-State process model" to a slide titled "Two Suspend States".
 - **Decision:** not adopted. The rule was MRR and recall@10 at least as good as dense, and no subject losing more than 0.05 MRR; neither config meets it. The code stays, so a larger reranker can be tested later if the hardware allows. The 4B model cannot share the 8 GB GPU with qwen3:8b.
 
+## 5d. Contextual enrichment: `retrieval-0.8-dense-ctx` (accuracy-strategy.md S3, 2026-12-09)
+
+**Design** (`retrieval/enrichment.py`, `scripts/enrich_chunks.py`):
+- Offline, qwen3:8b writes one or two sentences (at most 50 words) per chunk. They say what the slide covers and where it fits in the deck.
+- **Inputs:** the deck title (first slide), the titles of up to 2 slides on each side in the same deck, and the slide text (at most 400 words). The prompt contains only lecture-note material: no exam questions or reference answers, so the step cannot leak answers.
+- **Search only:** the dense index embeds `context + "
+" + chunk text`. The chunk given to the answer model, shown as evidence and cited is unchanged. The embedding cache is keyed by text hash, so enriched and plain texts are cached side by side.
+- **Storage:** sentences go to `data/processed/enrichment/<chunking_version>/<enrichment_version>.jsonl` (private, not committed), one row per chunk with chunk id, source, page, text hash, sentence and versions, plus a `.meta.json` with the writer model and digest. Reviewers can read and correct the file. Generation is resumable; a changed chunk gets a new sentence.
+- **Safety:** a config with `enrichment` refuses to build an index if any chunk lacks a sentence, so enriched and plain chunks are never mixed silently.
+- **Deviation from S3 as written:** fast mode (no thinking) instead of thinking mode. Writing a situating sentence needs no multi-step reasoning, and fast mode takes about 1 s per chunk (about 45 min for 2,187 chunks) instead of an estimated 6–12 h. If the spot check or the metrics show weak sentences, a thinking-mode version (`ctx-0.2`) is the next variant.
+- **Spot check** (Claude's reading, 25 sentences across the three subjects, including OS deck 2 slides 30–33): all were faithful to the slide, with no invented facts. Slide 32 (the two-suspend-state diagram) now reads "Process State Transition Diagram with Two Suspend States … in a virtual memory system". It does not say "seven-state", which is not written on the slide. Many sentences repeat the deck topic ("fits within the lecture on…"); this is harmless for search but adds no information.
+
+**Results** (`eval-all-v0.5`, development split, 86 records; Ollama 0.40.21; all three runs embedded in one fresh cache, `data/indexes/ollama-0.40.21`, because 0.40.21 vectors differ slightly from the 0.30.11 cache, cosine about 0.9994):
+
+| Config | MRR | Recall@5 | Recall@10 | Recall@20 | nDCG@10 |
+|---|---|---|---|---|---|
+| `retrieval-0.4` (default, plain dense) | 0.640 | 0.589 | 0.724 | 0.852 | 0.608 |
+| `retrieval-0.8` (enriched dense) | 0.637 | 0.629 | **0.755** | 0.861 | 0.632 |
+| `retrieval-0.9` (RRF of plain + enriched) | **0.674** | **0.645** | 0.745 | **0.871** | **0.639** |
+
+| Subject (records) | MRR 0.4 / 0.8 / 0.9 | Recall@10 0.4 / 0.8 / 0.9 |
+|---|---|---|
+| OOSAD (27) | 0.589 / **0.749** / 0.699 | 0.792 / **0.845** / 0.825 |
+| Operating Systems (33) | **0.728** / 0.584 / 0.679 | **0.762** / 0.716 / 0.716 |
+| TCP/IP (26) | 0.581 / 0.587 / **0.643** | 0.606 / **0.710** / 0.698 |
+
+- **Enrichment helps OOSAD and TCP/IP and hurts Operating Systems.** Most OS losses are a relevant slide moving from rank 1 to 2, which matters little at the answer model's 8-chunk context. Recall@10 falls by 0.046, though (2–3 records). A likely cause is that sentences on neighbouring OS slides repeat the same lecture topic and make them look alike.
+- **Fusion (0.9)** gives the best MRR, recall@5 and recall@20 overall and halves the OS MRR loss, but still misses the S3 rule "at least as good in every subject" for OS.
+- The 7-state diagram question (OS Q1A) improves from rank 3 to 2; Q1B-IV stays out of the top 10 (18 → 20).
+- Query time: about 0.75 s p50 for 0.9, which embeds the question twice on the CPU.
+- **Not adopted as the default yet.** The deciding test is generation: `route-0.5` (= `route-0.2` with `retrieval-0.9`) against `route-0.2`. A thinking-mode or less repetitive prompt (`ctx-0.2`) is the variant to try if OS stays worse.
+
+**Generation test** (`route-0.5` against `route-0.2`; same runtime, Ollama 0.40.21 with the q8 cache, cold; 86 records; Claude's reading):
+
+| | `route-0.2` (plain) | `route-0.5` (enriched RRF) |
+|---|---|---|
+| All | **59%** | 56% |
+| OOSAD | 83% | **87%** |
+| Operating Systems | **42%** | 35% |
+| TCP/IP | **56%** | 52% |
+| Fast route | 76% | 75% |
+| Worked route | **38%** | 33% |
+| Calculation | **44%** | 36% |
+| Cut off (T) | **5** | 9 |
+| Worked p50 | **77 s** | 92 s |
+| Retrieval p50 | 1.6 s | 1.7 s |
+
+- 6 answers got better and 10 got worse. 4 of the worse ones are new cut-offs on the worked route, which is the noisiest part of the run. Leaving cut-offs aside, it is still 5 better against 6 worse.
+- The per-subject changes follow the retrieval results: OOSAD gains, and Operating Systems loses most (Q3D C→W, Q4C-I P→W, Q5A-I and Q5B P→X).
+- The enriched slides also make prompts slightly longer (median 1,548 against 1,515 tokens), and worked answers run longer.
+- **Decision: not adopted.** `route-0.2` stays the working config. The code, configs and sentence file are kept. The pilot set is small (86 records, single run), so a 3-point gap is within noise, but nothing here shows a gain. Revisit only with a changed prompt (`ctx-0.2`, less repetition of the deck topic) and confirm on the validation split once it has records.
+
 ## 6. Next experiments (one variable each, development split)
 
 1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.

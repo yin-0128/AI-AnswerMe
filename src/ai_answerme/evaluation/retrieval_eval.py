@@ -119,6 +119,7 @@ def run_retrieval_eval(
         indexes_root / "embeddings",
         config["chunking"]["version"],
         embedder,
+        enrichment_root=paths.processed_root / "enrichment",
     )
     index_seconds = time.perf_counter() - t0
 
@@ -209,7 +210,10 @@ def _retriever_summary(cfg: dict) -> str:
             f"[{_retriever_summary(cfg['base'])}]{fuse}"
         )
     if cfg["type"] == "dense":
-        return f"dense {cfg['embedder']['model']}"
+        ctx = (
+            f" + context sentences {cfg['enrichment']['version']}" if cfg.get("enrichment") else ""
+        )
+        return f"dense {cfg['embedder']['model']}{ctx}"
     return f"bm25 k1={cfg['k1']} b={cfg['b']}"
 
 

@@ -174,3 +174,15 @@ def test_query_options_apply_to_queries_not_documents(monkeypatch, tmp_path):
     retriever.search("a question", k=1)
     assert calls == [([calls[0][0][0]], {"num_gpu": 0})]
     assert info["query_options"] == {"num_gpu": 0}
+
+
+def test_cache_keeps_vectors_of_other_text_sets(tmp_path):
+    """Plain and enriched chunk texts share one cache file; saving one set must not drop the
+    other (found when an RRF of both re-embedded everything on every build)."""
+    path = tmp_path / "cache.npz"
+    emb = FakeEmbedder()
+    embed_with_cache(["alpha text", "beta text"], emb, path)
+    embed_with_cache(["context\nalpha text"], emb, path)
+    emb.embedded.clear()
+    _, fresh = embed_with_cache(["alpha text", "beta text"], emb, path)
+    assert fresh == 0 and emb.embedded == []

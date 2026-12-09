@@ -126,6 +126,7 @@ def build_answerer(
             project_root / "data/indexes/embeddings",
             retrieval_cfg["chunking"]["version"],
             embedder,
+            enrichment_root=project_root / "data/processed/enrichment",
         )
     else:
         retriever_info = {"shared": True}

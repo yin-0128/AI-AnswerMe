@@ -96,6 +96,14 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
 - **Tests Added:** `tests/unit/test_cold_model.py` (overrides merge without changing the config, keep_alive 0 is sent with each request, the unload request, the report marks cold runs).
 - **Verification:** Repeated cold runs of the same questions gave byte-identical answers in fast and thinking mode. Cost: about 3.6 s of model load per question.
 
+## 2026-12-10 — Embedding cache dropped vectors of other texts
+
+- **Symptom:** an RRF of the plain and the enriched dense index (`retrieval-0.9`) took 40 minutes to index on every run, although both indexes had been built already.
+- **Root Cause:** `embed_with_cache` rewrote the cache file with only the current call's texts. Plain and enriched chunk texts share one file (same model and chunking version), so building one index deleted the other's vectors.
+- **Fix:** the file now keeps every known vector (`unique = sorted(known)`). Results were never affected, only time.
+- **Tests Added:** `tests/unit/test_dense_retrieval.py::test_cache_keeps_vectors_of_other_text_sets`, which failed before the fix.
+- **Verification:** 240 tests pass. The retrieval runs on 2026-12-09/10 used a separate cache folder (`data/indexes/ollama-0.40.21`); the default cache was not touched.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**

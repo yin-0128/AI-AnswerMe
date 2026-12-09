@@ -1,0 +1,29 @@
+{
+  "config_version": "gen-0.18-ctx",
+  "notes": "Experiment: gen-0.6 (default fast) with retrieval-0.9-dense-ctx-rrf (contextual enrichment fused with plain dense). Only the retrieval config differs. Bump config_version for any change.",
+  "retrieval_config": "configs/experiments/retrieval-0.9-dense-ctx-rrf.json",
+  "context": {
+    "max_chunks": 8,
+    "max_words": 2400
+  },
+  "prompt_version": "answer-0.1",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": false,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 8192,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 1200
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  }
+}

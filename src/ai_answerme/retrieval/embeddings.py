@@ -138,7 +138,9 @@ def embed_with_cache(
     vectors = np.stack([known[h] for h in hashes]) if hashes else np.zeros((0, 0), np.float32)
     if missing or not path.is_file():
         path.parent.mkdir(parents=True, exist_ok=True)
-        unique = sorted(set(hashes))
+        # Keep every known vector, not only this call's texts: plain and enriched chunk texts
+        # share the file, and dropping one set forced a full re-embed on the next build.
+        unique = sorted(known)
         tmp = path.with_name(path.stem + ".tmp.npz")
         np.savez(
             tmp,

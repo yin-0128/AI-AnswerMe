@@ -1,0 +1,50 @@
+{
+  "config_version": "retrieval-0.8-dense-ctx",
+  "notes": "Experiment (accuracy-strategy.md S3): retrieval-0.4 (current default) plus contextual enrichment. Each chunk is embedded as 'context sentence + text'; the sentence is written offline by qwen3:8b (fast mode) from the deck title, neighbouring slide titles and the slide (scripts/enrich_chunks.py). Evidence and citations use the unchanged chunk. Bump config_version for any change.",
+  "chunking": {
+    "version": "chunk-page-0.1",
+    "strategy": "page",
+    "max_words": 300
+  },
+  "retriever": {
+    "type": "dense",
+    "embedder": {
+      "runtime": "ollama",
+      "model": "qwen3-embedding:0.6b",
+      "base_url": "http://127.0.0.1:11434",
+      "batch_size": 32,
+      "query_instruction": "Given a university exam question, retrieve lecture slides that contain the answer",
+      "query_options": {
+        "num_gpu": 0
+      }
+    },
+    "enrichment": {
+      "version": "ctx-0.1",
+      "neighbours": 2,
+      "max_words": 50,
+      "writer": {
+        "runtime": "ollama",
+        "model": "qwen3:8b",
+        "think": false,
+        "options": {
+          "num_ctx": 4096,
+          "temperature": 0,
+          "seed": 1,
+          "num_predict": 200
+        }
+      }
+    }
+  },
+  "query": {
+    "include_parent_context": true
+  },
+  "evaluation": {
+    "ks": [
+      5,
+      10,
+      20
+    ],
+    "ndcg_k": 10,
+    "split": "development"
+  }
+}

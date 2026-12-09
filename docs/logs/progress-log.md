@@ -425,3 +425,15 @@
 - **Result `route-0.2`** (worked route with `num_ctx` 16384 and `num_predict` 11000): 59% against 56%; worked route 38% against 32%; calculation 44% against 33%; cut off 5 against 9. Only the 4 previously cut-off answers changed (2 C, 1 P, 1 W); everything else was identical. Worked p50 unchanged at 82 s; max 294 s.
 - **Decision (owner):** `route-0.2` is the working config and the baseline for further experiments (Ollama 0.40.21, q8 cache, cold). The default `configs/generation.json` is unchanged.
 - **Next:** S3 retrieval enrichment; the validation split (S1.2) before adopting any routing config as the default.
+
+## 2026-12-10 — S3 contextual enrichment: built and measured on retrieval
+
+- **Built:** `retrieval/enrichment.py` (context sentences from deck title, neighbouring slide titles and slide text; reviewable JSONL store keyed by chunk text hash; resumable), the `enrichment` block for dense retrievers (search-only text; refuses partial enrichment), `scripts/enrich_chunks.py`, and configs `retrieval-0.8-dense-ctx`, `retrieval-0.9-dense-ctx-rrf`, `gen-0.18-ctx`, `gen-0.19-think-long-ctx`, `route-0.5`.
+- **Run:** qwen3:8b fast mode wrote sentences for all 2,187 chunks in 44 min (median 40 words, none cut off). Spot check of 25 by Claude: faithful, no invented facts.
+- **Retrieval** (86 records): enriched MRR 0.637, recall@10 0.755; fused MRR 0.674, recall@10 0.745; plain 0.640 / 0.724. OOSAD and TCP/IP gain, Operating Systems loses (MRR 0.728 → 0.679 fused). Not adopted yet; details in retrieval-design.md §5d.
+- **Fixed:** the embedding cache dropped vectors of other text sets (fix log).
+- **Tests:** 8 new (7 enrichment, 1 cache regression); 240 pass; Ruff clean.
+- **Next:** generation test `route-0.5` against `route-0.2` (about 1.5 h).
+- **Result `route-0.5`** (`route-0.2` with the enriched RRF retrieval `retrieval-0.9`; Claude's reading): 56% against 59%. OOSAD 87% against 83%, Operating Systems 35% against 42%, TCP/IP 52% against 56%. Fast route 75% against 76%, worked route 33% against 38%, 9 cut off against 5, worked p50 92 s against 77 s. 6 answers better, 10 worse.
+- **Decision:** enrichment not adopted; `route-0.2` stays the working config. Code, configs and the sentence file are kept. Details in retrieval-design.md §5d.
+- **Next:** label validation-split records (S1.2) so that further small gains can be confirmed; a less repetitive enrichment prompt (`ctx-0.2`) only after that.
