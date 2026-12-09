@@ -437,3 +437,23 @@
 - **Result `route-0.5`** (`route-0.2` with the enriched RRF retrieval `retrieval-0.9`; Claude's reading): 56% against 59%. OOSAD 87% against 83%, Operating Systems 35% against 42%, TCP/IP 52% against 56%. Fast route 75% against 76%, worked route 33% against 38%, 9 cut off against 5, worked p50 92 s against 77 s. 6 answers better, 10 worse.
 - **Decision:** enrichment not adopted; `route-0.2` stays the working config. Code, configs and the sentence file are kept. Details in retrieval-design.md §5d.
 - **Next:** label validation-split records (S1.2) so that further small gains can be confirmed; a less repetitive enrichment prompt (`ctx-0.2`) only after that.
+
+## 2026-12-10 — Validation drafts (S1.2) and Phase 5 student app
+
+- **Plan (owner-approved):** first label the validation split and confirm `route-0.2` against `gen-0.6` once, with a decision rule fixed in advance; build the Streamlit app while the owner reviews.
+- **Validation drafts** (private, `data/evaluation/authoring/drafts/`): UCCD2003_DECEMBER2025 (22 records), UCCD2103_MAY2025 (38), UCCN2243_OCTOBER2025 (25).
+  - Questions transcribed from the scans; relevant locations, reference answers and key points drafted by Claude from the cited slides. All are `draft`.
+  - Each passes `convert_docx_to_jsonl.py --check` with 0 errors.
+  - 14 cross-split near-duplicate warnings against development records need an owner decision before v0.6 is built.
+  - **Waiting for owner review.**
+- **Student app (Phase 5):**
+  - `ui/presenter.py` (pure display rules: cited and uncited sources, insufficient evidence, warnings for missing, invalid and cut-off citations, plain error text) and `ui/streamlit_app.py` (subject, question, marks; one expander per source; answerer cached with `st.cache_resource`).
+  - Optional `ui` extra: `streamlit==1.65.0`. Run instructions in setup-and-deployment.md §4.
+- **Tests:** 12 new (9 presenter, 3 AppTest smoke tests with a fake answerer, skipped without streamlit); 252 pass; Ruff clean.
+- **Manual end-to-end** (real app file through AppTest, real corpus, Ollama 0.40.21):
+  - PCB question, `gen-0.6`: answered in 18 s, cited os_notes_02 slides 6–7.
+  - Off-syllabus question: "INSUFFICIENT EVIDENCE" notice shown.
+  - SSTF question, `route-0.2`, worded "give": went to the fast route and answered wrong. It copied the slide's 55.3 instead of computing.
+  - The same question worded "calculate": took the worked route, gave the correct 248 / 27.56, but took 371 s. The running Ollama probably lacks the q8 cache and flash attention settings.
+  - The "Ollama down" path is covered by the smoke test only; the running server was not stopped.
+- **Next:** owner review of the validation drafts and the near-duplicate decision, then eval-all-v0.6 and the confirmation run.

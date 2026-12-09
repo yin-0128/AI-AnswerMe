@@ -44,10 +44,11 @@ AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) w
 | `generation/` | Context assembly, prompt templates (versioned), LLM client, citation parsing and validation, insufficient-evidence logic | Retrieve directly; it receives chunks |
 | `application/` | Use cases that coordinate modules (`ingest_corpus`, `answer_question`, `run_evaluation`) | Contain parsing or model details |
 | `evaluation/` | Dataset loading and validation, retrieval metrics, generation rubric capture, experiment reports | Write to the production corpus |
-| `api/` | FastAPI routes: request validation, then a call to `application` | Contain business logic |
+| `api/` | FastAPI routes: request validation, then a call to `application` (not built yet; added when a client other than the Streamlit app needs it) | Contain business logic |
+| `ui/` | Streamlit student app (`streamlit_app.py`) and its pure display rules (`presenter.py`). Calls `application` directly in the same process | Contain retrieval, prompt or citation logic |
 | `observability/` | Structured logging, correlation IDs, timing, resource metrics | Log secrets or full documents |
 
-**Dependency direction:** `api` → `application` → (`retrieval`, `generation`, `ingestion`, `document_processing`, `evaluation`) → (`storage`, `config`) → `domain`. Nothing depends on `api`. `observability` may be used by any module.
+**Dependency direction:** `api` / `ui` → `application` → (`retrieval`, `generation`, `ingestion`, `document_processing`, `evaluation`) → (`storage`, `config`) → `domain`. Nothing depends on `api` or `ui`. `observability` may be used by any module.
 
 ## 3. Key data flows
 

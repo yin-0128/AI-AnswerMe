@@ -26,6 +26,10 @@ rerank = [
     "torch>=2.4",
     "transformers>=4.51",
 ]
+# Student app (src/ai_answerme/ui/streamlit_app.py). Pinned: AppTest smoke tests depend on it.
+ui = [
+    "streamlit==1.65.0",
+]
 # Only for scripts/benchmarks (parser comparison and page rendering).
 bench = [
     "pymupdf>=1.28,<2",

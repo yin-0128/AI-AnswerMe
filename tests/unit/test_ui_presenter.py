@@ -1,0 +1,103 @@
+"""Presenter for the student app: GeneratedAnswer -> display parts (no Streamlit needed)."""
+
+from __future__ import annotations
+
+from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
+from ai_answerme.generation.llm import GenerationError
+from ai_answerme.ui.presenter import describe_error, present
+
+
+def evidence(label: str, location: str, text: str = "Slide text.") -> EvidenceItem:
+    return EvidenceItem(
+        label=label,
+        chunk_id=f"c-{label}",
+        subject_id="operating_systems",
+        source_id="os_notes_02",
+        pages=[3],
+        location=location,
+        heading_path=["Processes", "PCB"],
+        text=text,
+        retrieval_rank=int(label[1:]),
+        retrieval_score=0.5,
+    )
+
+
+def answer(**overrides) -> GeneratedAnswer:
+    fields = dict(
+        question="What is a PCB?",
+        subject_id="operating_systems",
+        text="A PCB stores process state [S2].",
+        insufficient_evidence=False,
+        cited_labels=["S2"],
+        invalid_labels=[],
+        evidence=[evidence("S1", "os_notes_02 slide 3"), evidence("S2", "os_notes_02 slide 9")],
+        model={"name": "qwen3:8b"},
+        prompt_version="answer-0.3",
+        config_version="gen-0.6",
+        timing={"retrieval_ms": 120.0, "total_seconds": 12.345, "done_reason": "stop"},
+    )
+    fields.update(overrides)
+    return GeneratedAnswer(**fields)
+
+
+def test_cited_and_uncited_sources_are_split_in_citation_order():
+    view = present(answer(cited_labels=["S2", "S1"], text="x [S2] y [S1]"))
+    assert [s.label for s in view.cited] == ["S2", "S1"]
+    assert view.uncited == []
+    view = present(answer())
+    assert [s.label for s in view.cited] == ["S2"]
+    assert [s.label for s in view.uncited] == ["S1"]
+    assert view.cited[0].location == "os_notes_02 slide 9"
+    assert view.cited[0].heading == "Processes > PCB"
+
+
+def test_answer_text_keeps_citation_labels():
+    assert present(answer()).text == "A PCB stores process state [S2]."
+
+
+def test_long_source_text_gets_a_short_excerpt_but_keeps_full_text():
+    long_text = " ".join(f"w{i}" for i in range(200))
+    source = present(answer(evidence=[evidence("S2", "loc", long_text)])).cited[0]
+    assert source.text == long_text
+    assert len(source.excerpt) < len(long_text)
+    assert source.excerpt.endswith("…")
+    short = present(answer()).cited[0]
+    assert short.excerpt == "Slide text."
+
+
+def test_insufficient_evidence_is_flagged_without_a_no_citation_warning():
+    view = present(
+        answer(
+            text="INSUFFICIENT EVIDENCE: not in notes.", insufficient_evidence=True, cited_labels=[]
+        )
+    )
+    assert view.insufficient
+    assert view.warnings == []
+
+
+def test_answer_without_citations_is_warned():
+    view = present(answer(cited_labels=[], text="A PCB stores state."))
+    assert any("does not cite" in w for w in view.warnings)
+
+
+def test_invalid_labels_are_warned():
+    view = present(answer(invalid_labels=["S9"], text="x [S2] [S9]"))
+    assert any("S9" in w for w in view.warnings)
+
+
+def test_cut_off_answer_is_warned():
+    view = present(answer(timing={"total_seconds": 3.0, "done_reason": "length"}))
+    assert any("cut off" in w for w in view.warnings)
+
+
+def test_route_and_seconds():
+    view = present(answer(route="worked"))
+    assert view.route == "worked"
+    assert view.seconds == 12.3
+    assert present(answer(timing={})).seconds is None
+
+
+def test_describe_error_hides_details_for_ollama_failures():
+    message = describe_error(GenerationError("Ollama request to http://x failed: refused"))
+    assert "Ollama" in message and "http://x" not in message
+    assert "went wrong" in describe_error(ValueError("boom"))
