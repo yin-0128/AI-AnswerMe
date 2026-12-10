@@ -45,18 +45,21 @@ Needs Ollama running (`http://127.0.0.1:11434`) with the answer model pulled, an
 ```bash
 pip install -e .[ui]
 streamlit run src/ai_answerme/ui/streamlit_app.py --server.address 127.0.0.1
-# another generation config, e.g. the routed working config:
-streamlit run src/ai_answerme/ui/streamlit_app.py --server.address 127.0.0.1 -- --config configs/experiments/route-0.2.json
-# or: set AI_ANSWERME_GENERATION_CONFIG=configs/experiments/route-0.2.json
+# another generation config, e.g. the fast route only:
+streamlit run src/ai_answerme/ui/streamlit_app.py --server.address 127.0.0.1 -- --config configs/generation-fast.json
+# or: set AI_ANSWERME_GENERATION_CONFIG=configs/generation-fast.json
 ```
 
 - **Config:** `--config`, else `AI_ANSWERME_GENERATION_CONFIG`, else `configs/generation.json`. The page shows the config version in use.
+  - The default is the routing config `route-1.0`: the same settings as `route-0.2`, adopted 2026-12-10 after the validation run ([generation-design.md](../design/generation-design.md) §3f).
+  - Its fast route is `configs/generation-fast.json` (`gen-0.6`).
 - **First load:** reads the documents and the embedding index once. Streamlit caches them for all sessions.
 - **Errors:** if Ollama is unreachable, the page shows a plain message. The full trace goes to the console log.
-- **Speed:** fast-route answers take about 5–20 s. Worked-route answers (routing configs) use a 16k context:
-  - Ollama started with `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`: a median of about 80 s.
-  - Without them, the model spills to the CPU: one test took 371 s (2026-12-10).
-  - Setting them permanently is an owner decision, pending the validation run.
+- **Speed:** fast-route answers take about 5–20 s; worked-route answers a median of about 75 s, up to about 5 min.
+  - The worked route uses a 16k context, which fits on the 8 GB GPU only with `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`. Without them the model spills to the CPU: one test took 371 s.
+  - These two are set as **Windows user environment variables** (owner decision 2026-12-10), so the Ollama desktop app and `ollama serve` both use them.
+  - Ollama reads them only at start, so quit and restart Ollama after changing them.
+  - To undo: delete both variables (System Properties → Environment Variables), then restart Ollama.
 
 ## 5. Deployment (MVP)
 

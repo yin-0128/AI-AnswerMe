@@ -480,4 +480,16 @@
   - 167 verified, 1 insufficient_evidence; 3 excluded, listed in the manifest and CHANGELOG.
   - Conversion: 0 errors; the 14 near-duplicate warnings are the documented exceptions or exclusions.
 - **Next:** the confirmation run on `--split validation` with the decision rule fixed in advance: `gen-0.6` against `route-0.2`, cold, Ollama 0.40.21 with the q8 cache and flash attention. Also `retrieval-0.4`.
+- **Confirmation run** (validation, 82 records, cold; Ollama 0.40.21 own server with flash attention and q8 cache; Claude's reading):
+  - `gen-0.6` 40%; `route-0.2` **56%**.
+  - Fast-route answers identical to `gen-0.6`. Worked route: 18 answers better, 0 worse.
+  - Worked p50 73 s, max 286 s; 5 cut off.
+  - `retrieval-0.4` on validation: MRR 0.630, recall@10 0.660.
+  - The fixed decision rule is met. Details in generation-design.md §3f.
+  - **Waiting for the owner's approval** to make `route-0.2` the default and to set the Ollama settings permanently.
+- **Adopted (owner, 2026-12-10):** the routing config is now the default.
+  - `configs/generation.json` is `route-1.0` (same settings as `route-0.2`).
+  - The fast route moved unchanged to `configs/generation-fast.json` (`gen-0.6`).
+  - `route-0.1` to `route-0.4` now point their fast route at that file, so they still reproduce.
+  - The Ollama settings `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` are set as Windows user environment variables; see setup-and-deployment.md §4.
 

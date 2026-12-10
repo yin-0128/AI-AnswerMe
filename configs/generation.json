@@ -1,24 +1,39 @@
 {
-  "config_version": "gen-0.6",
-  "notes": "DEFAULT: gen-0.1 settings (prompt answer-0.1, qwen3:8b, thinking off); search with the default retrieval query (no earlier parts); the answer model sees the earlier parts that share the stem (owner decision 2026-12-07). Bump config_version for any change.",
-  "retrieval_config": "configs/retrieval.json",
-  "context": {
-    "max_chunks": 8,
-    "max_words": 2400
-  },
-  "prompt_version": "answer-0.1",
-  "llm": {
-    "runtime": "ollama",
-    "model": "qwen3:8b",
-    "base_url": "http://127.0.0.1:11434",
-    "think": false,
-    "keep_alive": "30m",
-    "options": {
-      "num_ctx": 8192,
-      "temperature": 0,
-      "seed": 1,
-      "num_predict": 1200
-    }
+  "config_version": "route-1.0",
+  "notes": "DEFAULT (owner decision 2026-12-10, after the validation confirmation run: 56% against 40% for gen-0.6; generation-design.md §3f). Same settings as route-0.2: worked problems to gen-0.15-think-long (thinking, num_ctx 16384, num_predict 11000), the rest to the fast route gen-0.6. Needs Ollama with OLLAMA_FLASH_ATTENTION=1 and OLLAMA_KV_CACHE_TYPE=q8_0. Bump config_version for any change.",
+  "routing": {
+    "default": "fast",
+    "routes": {
+      "fast": "configs/generation-fast.json",
+      "worked": "configs/experiments/gen-0.15-think-long.json"
+    },
+    "rules": [
+      {
+        "route": "worked",
+        "name": "calculate",
+        "pattern": "\\bcalculat\\w*|\\bcompute\\b|\\bdetermine\\b|\\bworkings?\\b|\\bshow (the|all|your) (steps|calculations?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "value",
+        "pattern": "\\bwhat (is|are) the\\b[^.?]{0,40}\\b(times?|runtimes?|size|values?|address(es)?|offsets?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "draw",
+        "pattern": "\\b(re)?draw\\b|\\bsketch\\b|\\b(create|construct|design|illustrate)\\b[^.?]{0,60}\\bdiagram\\b|\\bdiagram\\b[^.?]{0,40}\\billustrate\\b"
+      },
+      {
+        "route": "worked",
+        "name": "configure",
+        "pattern": "\\bconfigur\\w*|\\bcommands?\\b|\\bwrite\\b[^.?]{0,30}\\bpseudo-?code\\b"
+      },
+      {
+        "route": "worked",
+        "name": "apply",
+        "pattern": "\\bapply\\b|\\btranslate\\b"
+      }
+    ]
   },
   "evaluation": {
     "split": "development"

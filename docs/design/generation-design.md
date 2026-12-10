@@ -268,6 +268,34 @@ The 8-bit cache can change answers slightly, so `route-0.1` is re-run with it to
 
 - **Decision:** not adopted. With qwen3:8b, offering a calculator through tool calling does not change how the model calculates. Any further work on S2 should first make the model call the tool, for example with a required tool-call step or a clearer error for `^`. Otherwise effort is better spent on the larger output budget (`route-0.2`) and on retrieval (S3).
 
+### 3f. Validation confirmation: `route-0.2` against `gen-0.6` (`eval-all-v0.6`, validation, 82 records; 2026-12-10)
+
+**Decision rule, fixed before the run:** `route-0.2` becomes the default if it scores at least as high as `gen-0.6` overall on validation. Settings are not changed on validation results: the only choices are adopt or don't adopt. Worked-route latency must stay within the owner's tolerance.
+
+**Setup:**
+- Ollama 0.40.21, own `ollama serve` with flash attention and the q8 KV cache, cold.
+- Validation papers UCCD2003_DECEMBER2025, UCCD2103_MAY2025, UCCN2243_OCTOBER2025, drafted by Claude and verified by the owner. 3 exact repeats of development questions excluded.
+- Scores are Claude's reading.
+
+| Config | Score | C / P / W / X / T | OOSAD | OS | TCP/IP | Calculation | Diagram | p50 / max |
+|---|---|---|---|---|---|---|---|---|
+| `gen-0.6` (default) | 40% | 29 / 8 / 23 / 22 / 0 | 66% | 31% | 31% | 5% | 33% | 7 s / 24 s |
+| **`route-0.2`** | **56%** | 36 / 19 / 15 / 7 / 5 | 73% | 46% | 54% | 45% | 50% | 21 s / 286 s |
+
+**Findings:**
+- **Fast route (36 records):** answers word for word the same as `gen-0.6` (62%), so the whole gain comes from the worked route. On the worked route, 27 of the 46 answers changed: 18 are better, 0 are worse, and 9 changed code without changing the score.
+- **Abstentions:** fewer wrong abstentions (X 22 → 7). The worked route attempts calculations that the fast route refused ("the excerpts do not contain these numbers").
+- **Latency:** worked-route p50 73 s (development: 77 s), max 286 s. 5 answers were cut off at the output limit.
+- **Retrieval** (`retrieval-0.4`, validation): MRR 0.630, recall@10 0.660, hit@10 0.84 (development: MRR 0.640, recall@10 0.724).
+- **Remaining weak spots:** OS state transitions, page replacement, buddy allocation and the CFS weights; TCP/IP NAT interface roles, IPv6 subnet IDs and fragmentation (the multiple-of-8 rule).
+- **Router miss:** "give the order of service and the average seek length" goes to the fast route because it contains no worked-route keyword. Seen in the app test, not in this dataset.
+
+**Result:** the rule is met (56% ≥ 40%).
+
+**Decision (owner, 2026-12-10):** adopted.
+- `configs/generation.json` is now the routing config `route-1.0`, with the same settings as `route-0.2`. Its fast route is `configs/generation-fast.json` (`gen-0.6`, unchanged).
+- The Ollama settings `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` are now permanent Windows user environment variables.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

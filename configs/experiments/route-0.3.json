@@ -4,7 +4,7 @@
   "routing": {
     "default": "fast",
     "routes": {
-      "fast": "configs/generation.json",
+      "fast": "configs/generation-fast.json",
       "worked": "configs/experiments/gen-0.17-think-calc.json"
     },
     "rules": [
