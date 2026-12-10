@@ -115,6 +115,29 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
   - Both failed before the fix.
 - **Verification:** 256 tests pass. The real app file, run with Ollama stopped, shows only the plain message and no question box.
 
+## 2026-12-10 — A refusal written without the marker counted as an answer
+
+- **Symptom:** in the held-out test run, probe ABST-TCPIP-11 (HTTP/2) was counted as missed. The model had declined: "The question cannot be answered based on the provided excerpts. The excerpts do not mention HTTP/2…". The student app would show such a reply as an ordinary answer, with no "not enough evidence" notice.
+- **Root Cause:** `citations.is_insufficient` recognised only the INSUFFICIENT EVIDENCE marker line, or a coverage of "none". The prompt asks for the marker, but the model sometimes refuses in plain words. The same miss was already in the stored development and validation probe runs (ABST-OOSAD-15, ABST-OOSAD-17, ABST-TCPIP-02) and went unnoticed.
+- **Fix:** a reply also counts as a refusal when it cites no excerpt at all and its first paragraph contains refusal wording:
+  - "cannot be answered";
+  - "insufficient to answer";
+  - "the excerpts / notes / material do not contain / mention / include / cover / discuss / explain / describe / provide".
+
+  Answers that cite anything, or that note a gap and then answer ("not explicitly stated in the excerpts. However, …"), stay answers.
+- **Tests Added:** `tests/unit/test_abstention_check.py`:
+  - `test_unmarked_refusal_without_citations_counts_as_abstaining` (4 cases), which failed before the fix;
+  - `test_answers_with_gap_notes_are_not_abstentions` (5 cases).
+- **Verification:**
+  - 309 tests pass; Ruff clean.
+  - Old and new detector compared over all 1,286 stored development and validation answers (exam and probes). Exactly 5 change, all real refusals:
+    - the 3 probes above, in the `route-1.0` probe runs;
+    - one exam answer in two old, unscored `gen-0.1` runs.
+  - No scored exam answer changes, so no reported exam score moves.
+  - Adopted probe results (`route-1.1`) are unchanged.
+  - `route-1.0` baseline probe counts would read 25/29 (was 24) on development and 12/15 (was 10) on validation.
+  - **Test (diagnostic only, not a revised result):** of 84 stored test answers, only ABST-TCPIP-11 changes; no exam answer does. The reported test result stays 5 of 6 probes, as run under the frozen protocol.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**

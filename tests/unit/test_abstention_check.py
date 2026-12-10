@@ -1,5 +1,7 @@
 """Pre-answer abstention check (generation/abstention_check.py, accuracy-strategy.md S5)."""
 
+import pytest
+
 from ai_answerme.application.answering import QuestionAnswerer
 from ai_answerme.domain.answer import EvidenceItem
 from ai_answerme.generation.abstention_check import (
@@ -172,6 +174,44 @@ def test_marker_on_a_later_line_counts_as_abstaining():
     text = "The excerpts do not cover the Spanning Tree Protocol.\nINSUFFICIENT EVIDENCE\nMissing."
     assert is_insufficient(text) is True
     assert is_insufficient("Part (a) is answered [S1].\nPart (b) is not covered.") is False
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Unmarked refusals seen on development and validation runs (2026-12-10).
+        "The question cannot be answered based on the provided excerpts. "
+        "The excerpts do not mention hash tables, collisions, or chaining.",
+        "The provided excerpts do not contain information about the BGP best-path selection "
+        "process.\nMissing information: Details on BGP best-path selection criteria.",
+        "The state transitions are not explicitly listed in the provided excerpts. The excerpts "
+        "describe a 5-state model only. Therefore, the information is insufficient to answer "
+        "the question about the 7-state model.",
+        "The lecture notes do not cover the Windows scheduler.",
+    ],
+)
+def test_unmarked_refusal_without_citations_counts_as_abstaining(text):
+    assert is_insufficient(text) is True
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        # Cited content: a partial answer that names a gap is still an answer.
+        "The excerpts do not mention HTTP/2, but TCP is full duplex [S4].",
+        "Part (a): a PCB holds process state [S1].\nThe excerpts do not cover part (b).",
+        # Uncited answer that notes a gap, then answers anyway (validation run, 2026-12-09).
+        "The default routes are not explicitly stated in the provided excerpts. However, "
+        "R1 needs a default route to the Internet: ip route 0.0.0.0 0.0.0.0 S0/0.",
+        # Uncited answer with no refusal wording.
+        "New -> Ready -> Running -> Exit\nEvidence coverage: complete",
+        # Refusal wording only after the first paragraph: the answer came first.
+        "Use the PERT formula ET = (o + 4m + p) / 6.\n\n"
+        "The excerpts do not contain the network diagram.",
+    ],
+)
+def test_answers_with_gap_notes_are_not_abstentions(text):
+    assert is_insufficient(text) is False
 
 
 def test_routing_level_check_applies_to_every_route(tmp_path):

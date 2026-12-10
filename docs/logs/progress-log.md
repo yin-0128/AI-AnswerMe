@@ -602,3 +602,13 @@
   - false abstentions on question-supplied data;
   - the detector missing an unmarked refusal;
   - TCP/IP retrieval.
+
+## 2026-12-10 — Fix 2: unmarked refusals (owner's choice)
+
+- `citations.is_insufficient` now also counts a reply with no citation whose first paragraph says the question cannot be answered, or that the excerpts lack the topic.
+- The student app now shows its "not enough evidence" notice for such replies too.
+- **Tests:** 9 new cases; 309 pass; Ruff clean.
+- **Checked against stored answers:**
+  - Development and validation: of 1,286 answers, 5 change, all real refusals. No scored exam answer changes.
+  - Test: only the HTTP/2 probe changes (diagnostic; the test result is not revised).
+- Details in fix-log.md.

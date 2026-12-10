@@ -345,6 +345,10 @@ On NONE the system refuses with a fixed message and the answer model is not call
   - TCPIP-15, the five-state process model asked under TCP/IP: it named "TCP state transitions", and the answer wrongly presents TCP states as the process model.
 - **Cost:** about 1.5 s per question (one short call). Refusals skip the answer model, so they are faster than before.
 - **Detector fix (`citations.is_insufficient`):** a marker line now counts when nothing above it cites an excerpt. Partial answers with cited content still count as answers. No stored scored answer changes.
+- **Second detector fix (after the test run, 2026-12-10):** an unmarked refusal also counts: no citation anywhere, plus "cannot be answered", "insufficient to answer" or "the excerpts do not contain/mention…" in the first paragraph.
+  - Over 1,286 stored development and validation answers, it changes only 5 real refusals. No scored exam answer changes.
+  - The `route-1.0` baseline above would read 25/29 and 12/15. The `route-1.1-check` figures are unchanged.
+  - Details are in the fix log. The test result in §3h is not revised.
 
 **Result:** the exit rule is met on development and validation. Validation missed abstentions fell from 5 to 2 of 15, with no new false abstentions (pilot-sized; indicative only).
 

@@ -41,16 +41,38 @@ def evidence_coverage(text: str) -> str | None:
     return None
 
 
+# Refusal wording without the marker, e.g. "The question cannot be answered based on the
+# provided excerpts" or "The excerpts do not contain information about BGP". Deliberately
+# narrow: "not explicitly stated in the excerpts. However, ..." is an answer, not a refusal.
+_REFUSAL = re.compile(
+    r"cannot be answered"
+    r"|insufficient to answer"
+    r"|\b(?:excerpts?|lecture notes|notes|material)\b(?:\s+provided)?\s+(?:do|does)\s+not\s+"
+    r"(?:contain|mention|include|cover|discuss|explain|describe|provide)\b",
+    re.IGNORECASE,
+)
+
+
 def is_insufficient(text: str) -> bool:
-    """Abstained: a marker line with no citation above it, or a final coverage of "none".
+    """Abstained: a marker line with no citation above it, an unmarked refusal, or a final
+    coverage of "none".
 
     Usually the marker is the first line. The model sometimes first says, without citing
     anything, that the excerpts lack the topic and writes the marker on a later line
     (abstention probes, 2026-12-10). A marker after cited content is a partial answer that
-    names the missing part, so it still counts as an answer."""
+    names the missing part, so it still counts as an answer.
+
+    The model also sometimes refuses in prose without the marker ("The question cannot be
+    answered based on the provided excerpts..."). That counts only when the answer cites no
+    excerpt at all and the refusal wording is in its first paragraph, so answers that note a
+    gap and then answer anyway stay answers (held-out test run, 2026-12-10)."""
     for line in text.splitlines():
         if line.strip().strip("*#_ :").upper().startswith(INSUFFICIENT_MARKER):
             return True
         if _GROUP.search(line):
             break
+    if not _GROUP.search(text):
+        first_paragraph = re.split(r"\n\s*\n", text.strip(), maxsplit=1)[0]
+        if _REFUSAL.search(first_paragraph):
+            return True
     return evidence_coverage(text) == "none"
