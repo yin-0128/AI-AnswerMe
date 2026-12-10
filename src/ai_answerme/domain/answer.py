@@ -44,6 +44,9 @@ class GeneratedAnswer(_Strict):
     tool_calls: list[dict] = Field(default_factory=list)  # {name, arguments, result, error}
     # Pre-answer abstention check verdict (generation/abstention_check.py), if configured
     abstention_check: dict | None = None
+    # Retry after a refusal the check contradicted (config abstention_check.retry_refusal):
+    # {note_version, first_answer, first_timing}; None when no retry was made.
+    refusal_retry: dict | None = None
 
     @property
     def cited_evidence(self) -> list[EvidenceItem]:

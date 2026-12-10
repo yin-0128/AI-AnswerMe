@@ -1,0 +1,48 @@
+{
+  "config_version": "route-1.2-retry",
+  "notes": "Experiment (fix 1 after the held-out test run, 2026-12-10): route-1.1 plus abstention_check.retry_refusal retry-0.1. When check-0.2 found the topic but the answer model still refused, retry once with a note that data given in the question is to be worked on (abstention_check.py, generation-design.md §3i). Answers given first time are unchanged.",
+  "routing": {
+    "default": "fast",
+    "routes": {
+      "fast": "configs/generation-fast.json",
+      "worked": "configs/experiments/gen-0.15-think-long.json"
+    },
+    "rules": [
+      {
+        "route": "worked",
+        "name": "calculate",
+        "pattern": "\\bcalculat\\w*|\\bcompute\\b|\\bdetermine\\b|\\bworkings?\\b|\\bshow (the|all|your) (steps|calculations?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "value",
+        "pattern": "\\bwhat (is|are) the\\b[^.?]{0,40}\\b(times?|runtimes?|size|values?|address(es)?|offsets?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "draw",
+        "pattern": "\\b(re)?draw\\b|\\bsketch\\b|\\b(create|construct|design|illustrate)\\b[^.?]{0,60}\\bdiagram\\b|\\bdiagram\\b[^.?]{0,40}\\billustrate\\b"
+      },
+      {
+        "route": "worked",
+        "name": "configure",
+        "pattern": "\\bconfigur\\w*|\\bcommands?\\b|\\bwrite\\b[^.?]{0,30}\\bpseudo-?code\\b"
+      },
+      {
+        "route": "worked",
+        "name": "apply",
+        "pattern": "\\bapply\\b|\\btranslate\\b"
+      }
+    ]
+  },
+  "abstention_check": {
+    "prompt_version": "check-0.2",
+    "retry_refusal": "retry-0.1"
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  }
+}

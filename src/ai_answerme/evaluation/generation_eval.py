@@ -92,6 +92,8 @@ def _record_row(record: dict, answer, question: str) -> dict:
         "route": answer.route,
         "tool_calls": answer.tool_calls,
         "route_rule": answer.route_rule,
+        "abstention_check": answer.abstention_check,
+        "refusal_retry": answer.refusal_retry,
         "reference_answer": (record.get("reference_answer") or {}).get("text"),
         "key_points": [k["point"] for k in record["key_points"]],
     }

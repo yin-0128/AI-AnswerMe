@@ -612,3 +612,16 @@
   - Development and validation: of 1,286 answers, 5 change, all real refusals. No scored exam answer changes.
   - Test: only the HTTP/2 probe changes (diagnostic; the test result is not revised).
 - Details in fix-log.md.
+
+## 2026-12-10 — Fix 1: retry on refusal (owner's choice; not adopted)
+
+- **What it does:** when the pre-answer check found the topic but the model still declines, the system asks once more, with a note (`retry-0.1`) saying that data given in the question is what to work on.
+  - Code: `abstention_check.retry_messages`, `answering.py`.
+  - Config: `configs/experiments/route-1.2-retry.json`.
+- **Tests:** 7 new; 316 pass; Ruff clean.
+- **Evaluation:** development and validation, cold; test was not used.
+  - Exam score: development 59% → 61%, validation 56% → 57%.
+  - False abstentions: 10 → 4.
+  - Probes refused: 39 → 36 of 44. Three near-miss probes were answered with citations that don't support the answer.
+- **Decision:** not adopted under the rule fixed before the runs (at least 38 of 44 probes). The default stays route-1.1; the retry is available but off.
+- Details in generation-design.md §3i.

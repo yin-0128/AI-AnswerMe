@@ -14,7 +14,12 @@ from pathlib import Path
 
 from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
 from ai_answerme.domain.corpus import SourceDocument
-from ai_answerme.generation.abstention_check import AbstentionChecker, refusal_text
+from ai_answerme.generation.abstention_check import (
+    RETRY_NOTES,
+    AbstentionChecker,
+    refusal_text,
+    retry_messages,
+)
 from ai_answerme.generation.calculator import TOOL_SCHEMA, calculate
 from ai_answerme.generation.citations import (
     evidence_coverage,
@@ -106,6 +111,28 @@ class QuestionAnswerer:
         messages = build_messages(self.config["prompt_version"], question, evidence, marks)
         result = self.generator.generate(messages)
         text = strip_reasoning(result.text)
+        stats, tool_calls, retry = dict(result.stats), list(result.tool_calls), None
+        retry_version = (self.config.get("abstention_check") or {}).get("retry_refusal")
+        if (
+            retry_version
+            and verdict is not None
+            and verdict.topic
+            and verdict.quote
+            and is_insufficient(text)
+        ):
+            # The check found the topic, yet the model refused: retry once (abstention_check.py).
+            retried = self.generator.generate(
+                retry_messages(
+                    retry_version, messages, verdict.topic, verdict.quote, verdict.quote_label
+                )
+            )
+            retry = {"note_version": retry_version, "first_answer": text, "first_timing": stats}
+            first_total = stats.get("total_seconds") or 0.0
+            stats = dict(retried.stats)
+            stats["retry_seconds"] = stats.get("total_seconds")
+            stats["total_seconds"] = round(first_total + (stats.get("total_seconds") or 0.0), 3)
+            tool_calls += list(retried.tool_calls)
+            text = strip_reasoning(retried.text)
         cited, invalid = parse_citations(text, {e.label for e in evidence})
         return GeneratedAnswer(
             question=question,
@@ -118,7 +145,7 @@ class QuestionAnswerer:
             cited_labels=cited,
             invalid_labels=invalid,
             evidence=evidence,
-            tool_calls=result.tool_calls,
+            tool_calls=tool_calls,
             model={"name": self.config["llm"]["model"]},
             prompt_version=self.config["prompt_version"],
             config_version=self.config["config_version"],
@@ -126,9 +153,10 @@ class QuestionAnswerer:
                 "retrieval_ms": round(retrieval_ms, 1),
                 **({"expansion_seconds": expansion_seconds} if expansion is not None else {}),
                 **check_timing,
-                **result.stats,
+                **stats,
             },
             abstention_check=verdict.as_dict() if verdict else None,
+            refusal_retry=retry,
         )
 
 
@@ -206,6 +234,9 @@ def build_answerer(
                 llm.get("keep_alive"),
             )
         checker = AbstentionChecker(checker_generator, check["prompt_version"])
+        retry_version = check.get("retry_refusal")
+        if retry_version is not None and retry_version not in RETRY_NOTES:
+            raise ValueError(f"unknown refusal retry version: {retry_version}")
         info["abstention_check"] = check
     units = {d.source_id: _UNIT.get(str(d.file_format), "page") for d in docs}
     answerer = QuestionAnswerer(

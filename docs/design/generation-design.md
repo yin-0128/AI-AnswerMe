@@ -427,6 +427,57 @@ Protocol: evaluation-framework.md §4b, fixed before any test answer was generat
 
 **No configuration change follows from this run.** The findings above (the false abstentions on question-supplied data, the unmarked refusal, TCP/IP retrieval) are recorded as candidate work. Testing any fix needs new held-out questions, not this test set.
 
+### 3i. Fix 1, a retry when the model declines covered questions (`route-1.2-retry`; not adopted; 2026-12-10)
+
+**Problem:** on test, every false abstention (X) came from the answer model, and the check refused none of them. The same pattern shows on development and validation: the model declines when the question itself supplies the data, such as values, pseudocode, a scenario or a figure described in text, and the excerpts don't repeat that data. A main-prompt rule had already failed: `answer-0.2` led to 16/16 refusals.
+
+**Change tried:**
+- When the pre-answer check found a quote for the topic, but the answer is a refusal (`is_insufficient`), the system asks once more.
+- The retry appends note `retry-0.1` to the question. The note gives the check's topic and quote, says data given in the question is the material to work on, and says to decline only if the excerpts don't explain the concept or method.
+- A second refusal stands.
+- The first answer and its timing are kept in the report (`refusal_retry`).
+- Config: `configs/experiments/route-1.2-retry.json`, which is route-1.1 plus `abstention_check.retry_refusal`.
+
+**Decision rule, fixed before the runs** (development and validation only; test not used): adopt only if, over both splits,
+1. the exam score does not fall;
+2. false abstentions (X) fall;
+3. probes refused end to end are at least 38 of 44 (route-1.1: 39, which is 26/29 on development and 13/15 on validation).
+
+**Runs:**
+- Cold, same runtime as §3h.
+- Reports:
+  - `reports/generation/20261210-221120-route-1.2-retry` (development);
+  - `reports/generation/20261210-233856-route-1.2-retry` (validation);
+  - `reports/abstention/20261210-234357-route-1.2-retry-probes` (development);
+  - `reports/abstention/20261210-234554-route-1.2-retry-probes` (validation).
+- Every non-retried answer was identical to the earlier route-0.2 run: development 83/83, validation 75/75. So only the retried answers needed new scores (Claude's reading).
+
+| Split | Score before → after | X before → after | Retried | Probes refused, route-1.1 → retry |
+|---|---|---|---|---|
+| development (86) | 59% → 61% | 3 → 1 | 3 | 26/29 → 23/29 |
+| validation (82) | 56% → 57% | 7 → 3 | 7 | 13/15 → 13/15 |
+
+**Retried exam answers:**
+- UCCD2103_MAY2024-Q5D-I: X → C.
+- UCCD2103_MAY2024-Q1A: X → P. The 7-state diagram is now drawn, but Blocked/Suspend is missing.
+- UCCD2003_DECEMBER2025-Q1B-II: X → P. The break-even method is right; the year is wrong.
+- UCCD2003_DECEMBER2025-Q5C: X → P. The generalisation is right; the Airline association is missing.
+- UCCD2103_MAY2025-Q1A-V and Q1A-VIII: X → W. Generic transition lists, not the scenario's.
+- Still declined:
+  - UCCD2103_MAY2025-Q1A-VI, Q5B-I and Q5B-III. The pseudocode is in the question, but the model still says it is missing.
+  - UCCN2243_MAY2025-Q1C, an insufficient_evidence record, so the decline is correct.
+
+**Probes lost:** the retry turned 3 correct refusals into answers, all near misses:
+- ABST-OOSAD-02 (Singleton): answered from general knowledge, citing a slide that only defines design patterns.
+- ABST-OOSAD-09 (earned value analysis): answered, then admitted the excerpts don't explain it.
+- ABST-OS-04 (copy-on-write on fork): answered, citing a memory-sharing slide that doesn't support it.
+
+In each case the check's quote named a neighbouring topic. The retry note then talked the model out of a correct refusal.
+
+**Decision: not adopted.** Rule 3 fails (36 of 44, below 38), while rules 1 and 2 pass. The retry turns 4 X into P/C but also creates 3 confidently cited answers to out-of-syllabus questions. That breaks the evidence policy, which is worse than an honest decline. The default stays route-1.1. The code stays in place, off unless `retry_refusal` is set.
+
+**Possible next step (not started):** retry only when the question carries its own data (a "Figure (as described)" block, code, numeric values or earlier parts). It is cheap to try, but needs the same decision rule. Validation has now been seen twice, so any claim needs care.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

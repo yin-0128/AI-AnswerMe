@@ -70,6 +70,7 @@ def probe_row(probe: AbstentionProbe, answer) -> dict:
         "route": answer.route,
         "route_rule": answer.route_rule,
         "abstention_check": getattr(answer, "abstention_check", None),
+        "refusal_retry": getattr(answer, "refusal_retry", None),
         "timing": answer.timing,
     }
 
