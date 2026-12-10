@@ -507,3 +507,13 @@
   - **Adopted (owner):** two scoring rules for future scoring: P, not W, when the method or a key point is right; C, not P, for thin elaboration or a minor omission.
   - Past scores are unchanged. Re-check after the next scored runs. Details in evaluation-framework.md §4a.
 
+## 2026-12-10 — Phase 6 hardening (first pass)
+
+- **Clean clone:** the full suite (261 tests) passes in a fresh clone with no `data/` content, so CI needs no private material.
+- **Threat-model gaps closed (test first):**
+  - T3: ZIP containers with absolute, drive-qualified or `..` entry names are now rejected. All 41 real lecture-note files still pass validation.
+  - New regression tests in `tests/unit/test_hardening.py` for T2 (high-ratio member), T5 (injected document text stays inside the excerpts, for every prompt version) and T11 (every generation config bounds output and context; default routes resolve; finite client timeouts).
+- **Dependency audit:** `pip-audit` (added to the `dev` extra) reports 89 known vulnerabilities in pillow, filelock and soupsieve (indirect). All fixes need Python ≥ 3.11. This is recorded as an open owner decision (threat-model.md §5); the interim risk is low.
+- **CI:** `.github/workflows/ci.yml` runs Ruff lint and format, pytest, and pip-audit (report-only), on Python 3.10 and 3.12, with CPU PyTorch.
+- **Docs:** threat model (status, tests per threat, §5 known gaps), development workflow (CI), setup table.
+

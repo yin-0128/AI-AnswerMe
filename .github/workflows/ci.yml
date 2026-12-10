@@ -1,0 +1,52 @@
+# Lint, format, tests and a dependency audit on every push and pull request.
+# Uses only synthetic test fixtures: no course materials, evaluation data or models are needed
+# (CLAUDE.md §20). Full RAG evaluations run locally, not here.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # 3.10 = the local environment; 3.12 = readiness check for a Python upgrade
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install CPU PyTorch (avoids the large CUDA wheels docling would pull)
+        run: pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+
+      - name: Install the project with dev and ui extras
+        run: pip install -e ".[dev,ui]"
+
+      - name: Ruff lint
+        run: ruff check .
+
+      - name: Ruff format check
+        run: ruff format --check .
+
+      - name: Tests
+        run: pytest -q
+
+      # Report-only until the open Python-upgrade decision is made: all current findings
+      # (pillow, soupsieve, filelock) are fixed only in releases that need Python >= 3.11
+      # (docs/security/threat-model.md T10).
+      - name: Dependency audit (pip-audit, report only)
+        continue-on-error: true
+        run: pip-audit --skip-editable

@@ -1,6 +1,6 @@
 # Threat Model
 
-**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-06
+**Status:** Reviewed in Phase 6 hardening · **Last updated:** 2026-12-10
 
 ## 1. Deployment assumption (MVP)
 
@@ -19,18 +19,32 @@ Single user, one local Windows machine. The UI and API bind to `127.0.0.1` only,
 
 | # | Threat | Mitigation | Test |
 |---|---|---|---|
-| T1 | Malformed or malicious PDF/PPTX crashes the parser or exhausts memory | Signature check; size limit (e.g. 100 MB); page/slide limit; per-file parse timeout; catch and report per file without aborting the run | Fixture: truncated PDF, fake-extension file |
-| T2 | ZIP bomb in PPTX/DOCX (both are ZIP containers) | Check total uncompressed size, ratio and entry count before parsing | Fixture: high-ratio zip |
-| T3 | Path traversal via ZIP entries or filenames | Never extract archives to disk by entry name; generate asset filenames from IDs; resolve paths and assert they stay under `data/` | Fixture: `../` entry name |
-| T4 | Active content (macros, OLE, embedded objects) | Never execute; `.pptm`/`.docm` rejected; embedded objects reported, not opened | Fixture: `.pptm` rejected |
-| T5 | **Prompt injection via document text** (e.g. "ignore previous instructions" inside a slide) | System prompt treats context as data; context in delimited blocks; post-check that citations resolve; no tools or actions available to the LLM | Regression case with injected text |
+| T1 | Malformed or malicious PDF/PPTX crashes the parser or exhausts memory | Signature check; size limit (e.g. 100 MB); page/slide limit; catch and report per file without aborting the run. **No per-file parse timeout yet** (see §5) | `test_ingestion.py`: fake-extension, empty and oversize files; pipeline records parser failures per file |
+| T2 | ZIP bomb in PPTX/DOCX (both are ZIP containers) | Check total uncompressed size and entry count before parsing (the absolute size cap also bounds high-ratio members) | `test_hardening.py`: 200 KB member compressed to under 5 KB is rejected; `test_ingestion.py`: entry count |
+| T3 | Path traversal via ZIP entries or filenames | Never extract archives to disk by entry name; generate asset filenames from IDs; **reject containers with absolute, drive-qualified or `..` entry names** (2026-12-10) | `test_hardening.py`: 5 unsafe entry-name forms rejected, nested names accepted |
+| T4 | Active content (macros, OLE, embedded objects) | Never execute; `.pptm`/`.docm` rejected; embedded objects reported, not opened | `test_ingestion.py`: `.pptm` and `vbaProject.bin` rejected |
+| T5 | **Prompt injection via document text** (e.g. "ignore previous instructions" inside a slide) | System prompt treats context as data; context in delimited blocks; post-check that citations resolve; no actions available to the LLM (the only tool, a calculator, is in no adopted config) | `test_hardening.py`: for every prompt version, injected text stays in the excerpt block and the system prompt is unchanged |
 | T6 | Answer leakage (reference answers in the index) | Ingestion allow-list of corpus folders; automated test | See dataset-governance §5 |
 | T7 | Private materials pushed to a remote | `.gitignore` for `data/raw`, `data/evaluation`, etc.; check `git status` before the first push | `git check-ignore` check |
 | T8 | Secrets leaked in logs or Git | `.env` ignored; settings never log secret values; `.env.example` placeholders only | Review |
 | T9 | Sensitive content in logs | Log IDs, counts and timings, not full document text or full prompts (debug-level only, local) | Review |
-| T10 | Dependency compromise | Minimal, pinned dependencies; `pip-audit` in CI (Phase 6) | CI |
-| T11 | Unbounded OCR or LLM resource use | Page caps for OCR; request timeout and max tokens for LLM calls | Config tests |
+| T10 | Dependency compromise or known vulnerabilities | Minimal dependencies; `pip-audit` locally and in CI (report-only, see §5) | CI |
+| T11 | Unbounded OCR or LLM resource use | Page caps for OCR; request timeouts (answer model 600 s, embeddings 120 s); `num_predict` and `num_ctx` in every generation config | `test_hardening.py`: every generation config bounded, default routes resolve, finite client timeouts |
 
 ## 4. Out of scope (MVP)
 
 Authentication, multi-tenant isolation, network attackers, at-rest encryption. These are revisited before any shared deployment.
+
+## 5. Known gaps and open decisions (2026-12-10)
+
+- **T10, known vulnerabilities:** `pip-audit` reports 89 findings in three indirect dependencies:
+  - `pillow` 12.3.0 (42), used by python-pptx, docling and streamlit for images;
+  - `filelock` 4.1.0 (44), cache locks;
+  - `soupsieve` 2.10 (3), HTML selectors.
+
+  Every fixed release needs **Python 3.11 or newer**; the project runs on 3.10.
+  - **Open owner decision:** upgrade the environment to Python 3.11 or 3.12. This means rebuilding the venv with CUDA PyTorch, then re-checking ingestion output and the baselines. The CI 3.12 job shows whether the test suite is ready.
+  - **Interim risk:** low. The pillow issues need a malicious image inside a document, and the corpus is the owner's approved lecture notes. soupsieve and filelock do not handle untrusted input here.
+  - Until the decision, the CI audit is report-only.
+- **T1, parse timeout:** a hung parser (Docling or python-pptx on a crafted file) would block an ingestion run. Enforcing a timeout needs each parse in a separate process. It is deferred because ingestion is an offline, owner-run step on approved files. Revisit before accepting uploads from anyone else.
+

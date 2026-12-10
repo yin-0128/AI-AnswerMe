@@ -22,7 +22,7 @@ Install things **when the phase needs them**, not all at once. Each Python packa
 | 3 Retrieval | No new Python package (BM25 in-house, numpy exact search, no vector database per ADR-0005). Ollama with `ollama pull qwen3-embedding:0.6b`; use `http://127.0.0.1:11434` | Done 2026-12-07 |
 | 4 Generation | Ollama (installed, 0.30.11) plus an answer model, e.g. a Qwen3 8B 4-bit tag via `ollama pull …` | Check the exact model tags at install time; record them in the experiment config |
 | 5 UI/API | `pip install -e .[ui]` (streamlit 1.65.0, pinned); later `fastapi`, `uvicorn` | Installed 2026-12-10; see §4 |
-| 6 Hardening | `pip-audit`; optional Docker Desktop | CI via GitHub Actions |
+| 6 Hardening | `pip-audit` (in the `dev` extra); optional Docker Desktop | CI via GitHub Actions (`.github/workflows/ci.yml`), added 2026-12-10; see development-workflow.md |
 
 ## 3. Backup
 

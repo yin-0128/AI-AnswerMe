@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "pip-audit>=2.7",
     "pytest>=8.0",
     "ruff>=0.4",
 ]

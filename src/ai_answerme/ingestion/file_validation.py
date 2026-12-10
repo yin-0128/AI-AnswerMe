@@ -5,12 +5,23 @@ Nothing here parses document content; it only decides whether a file is safe to 
 
 from __future__ import annotations
 
+import re
 import zipfile
 from pathlib import Path
 
 
 class UnsafeFileError(Exception):
     """The file must not be parsed."""
+
+
+_DRIVE = re.compile(r"^[A-Za-z]:")
+
+
+def _unsafe_entry_name(name: str) -> bool:
+    """An entry that would escape the container if extracted by name (threat model T3):
+    absolute, drive-qualified, or with a ``..`` segment (either slash direction)."""
+    norm = name.replace("\\", "/")
+    return norm.startswith("/") or bool(_DRIVE.match(norm)) or ".." in norm.split("/")
 
 
 def check_zip_container(
@@ -30,6 +41,9 @@ def check_zip_container(
         if total > max_uncompressed_bytes:
             raise UnsafeFileError(f"uncompressed size {total} exceeds limit (possible ZIP bomb)")
         names = {i.filename for i in infos}
+        bad = sorted(n for n in names if _unsafe_entry_name(n))
+        if bad:
+            raise UnsafeFileError(f"unsafe ZIP entry name(s) {bad[:3]} (path traversal)")
     if required_member not in names:
         raise UnsafeFileError(f"missing {required_member}; not the expected document type")
     if any(n.lower().endswith("vbaproject.bin") for n in names):
