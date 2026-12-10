@@ -724,3 +724,17 @@
   - SEPTEMBER2024 Q1(b), Q1(d), Q4(c), Q5(a), Q5(e);
   - OCTOBER2025 Q2(d).
 - **Status:** not reviewed.
+
+## 2026-12-11 — Six development papers reviewed; dataset v0.8 built
+
+- **Owner decision (kow, 2026-12-11):**
+  - All six drafted development papers are accepted as drafted and marked `verified`, reviewer kow. The two cable-type questions stay `insufficient_evidence`.
+  - All proposed exclusions and all borderline items are excluded. One more borderline record, TCP/IP SEPTEMBER2024 Q5(a)(i), was found during the build and excluded on the owner's decision: it gives the same values as a hex dump, so its answer equals validation OCT2025-Q5B-I.
+- **Config:** `configs/evaluation_dataset.json` 1.3 adds 19 exclusions (8 exact repeats, 11 borderline).
+- **Dataset eval-all-v0.8:** 385 records.
+  - Development: 225 (was 86).
+  - Validation: 82 and test: 78, both unchanged.
+  - 139 records added, 0 changed.
+  - Status: 381 verified, 4 insufficient_evidence.
+- **Checks:** all six papers convert with 0 errors. The remaining cross-split ACTION REQUIRED warnings are same-wording-new-numbers records, checked against the question contexts.
+- **Next:** re-run the retrieval and generation baselines on the larger development split. Validation and test stay untouched.

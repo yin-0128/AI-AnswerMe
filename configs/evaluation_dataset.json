@@ -1,7 +1,7 @@
 {
-  "config_version": "1.2",
+  "config_version": "1.3",
   "approved": "2026-12-06",
-  "notes": "Paper-level split assignment approved by the project owner (dataset-governance.md §4). Changing a split requires approval and a dataset version bump. 1.1 (owner-approved 2026-12-10): exclusions for validation questions that repeat a development question word for word. 1.2 (owner-approved 2026-12-10): exclusions for test questions that repeat a development or validation question word for word.",
+  "notes": "Paper-level split assignment approved by the project owner (dataset-governance.md §4). Changing a split requires approval and a dataset version bump. 1.1 (owner-approved 2026-12-10): exclusions for validation questions that repeat a development question word for word. 1.2 (owner-approved 2026-12-10): exclusions for test questions that repeat a development or validation question word for word. 1.3 (owner-approved 2026-12-11): exclusions for new development records that repeat a validation question word for word, or whose wording differs but whose expected answer is the same as (borderline) a validation or test question.",
   "exclusions": {
     "UCCD2103_MAY2025-Q2A-III": "exact repeat of development UCCD2103_MAY2024-Q2A-III (owner decision 2026-12-10)",
     "UCCD2103_MAY2025-Q5C-I": "exact repeat of development UCCD2103_MAY2024-Q5D-I (owner decision 2026-12-10)",
@@ -9,7 +9,26 @@
     "UCCD2103_DECEMBER2025-Q1B-I": "exact repeat of validation UCCD2103_MAY2025-Q1B-I (owner decision 2026-12-10)",
     "UCCN2243_MAY2026-Q4A-III": "exact repeat of development UCCN2243_MAY2025-Q4A-III (owner decision 2026-12-10)",
     "UCCN2243_MAY2026-Q4B": "exact repeat of validation UCCN2243_OCTOBER2025-Q4B (owner decision 2026-12-10)",
-    "UCCN2243_MAY2026-Q4C": "exact repeat of validation UCCN2243_OCTOBER2025-Q4C (owner decision 2026-12-10)"
+    "UCCN2243_MAY2026-Q4C": "exact repeat of validation UCCN2243_OCTOBER2025-Q4C (owner decision 2026-12-10)",
+    "UCCN2243_MAY2024-Q2B": "exact repeat of validation UCCN2243_OCTOBER2025-Q2B (owner decision 2026-12-11)",
+    "UCCN2243_MAY2024-Q5A-I": "exact repeat of validation UCCN2243_OCTOBER2025-Q5B-I (owner decision 2026-12-11)",
+    "UCCN2243_MAY2024-Q5A-II": "exact repeat of validation UCCN2243_OCTOBER2025-Q5B-II (owner decision 2026-12-11)",
+    "UCCN2243_MAY2024-Q5A-IV": "exact repeat of validation UCCN2243_OCTOBER2025-Q5B-III (owner decision 2026-12-11)",
+    "UCCN2243_MAY2024-Q5B": "exact repeat of validation UCCN2243_OCTOBER2025-Q4C (owner decision 2026-12-11)",
+    "UCCN2243_SEPTEMBER2024-Q3B": "exact repeat of validation UCCN2243_OCTOBER2025-Q3B (owner decision 2026-12-11)",
+    "UCCN2243_SEPTEMBER2024-Q5A-II": "exact repeat of validation UCCN2243_OCTOBER2025-Q5B-II (owner decision 2026-12-11)",
+    "UCCN2243_SEPTEMBER2024-Q5A-III": "exact repeat of validation UCCN2243_OCTOBER2025-Q5B-III (owner decision 2026-12-11)",
+    "UCCN2243_SEPTEMBER2024-Q5A-I": "borderline: validation UCCN2243_OCTOBER2025-Q5B-I (owner decision 2026-12-11)",
+    "UCCN2243_MAY2024-Q2A-I": "borderline: validation UCCN2243_OCTOBER2025-Q2A-I (owner decision 2026-12-11)",
+    "UCCN2243_MAY2024-Q2A-II": "borderline: validation UCCN2243_OCTOBER2025-Q2A-I (owner decision 2026-12-11)",
+    "UCCD2103_MAY2023-Q4A": "borderline: validation UCCD2103_MAY2025-Q4A (owner decision 2026-12-11)",
+    "UCCD2103_DECEMBER2024-Q5D-II": "borderline: validation UCCD2103_MAY2025-Q5C-II (owner decision 2026-12-11)",
+    "UCCD2003_SEPTEMBER2024-Q1B": "borderline: validation UCCD2003_DECEMBER2025-Q1A (owner decision 2026-12-11)",
+    "UCCD2003_SEPTEMBER2024-Q1D": "borderline: same expected answer as validation UCCD2003_DECEMBER2025-Q1C (owner decision 2026-12-11)",
+    "UCCD2003_SEPTEMBER2024-Q4C": "borderline: same expected answer as validation UCCD2003_DECEMBER2025-Q4B (owner decision 2026-12-11)",
+    "UCCD2003_SEPTEMBER2024-Q5A": "borderline: test UCCD2003_MAY2026-Q5C (owner decision 2026-12-11)",
+    "UCCD2003_SEPTEMBER2024-Q5E": "borderline: validation UCCD2003_DECEMBER2025-Q5D (owner decision 2026-12-11)",
+    "UCCD2003_OCTOBER2025-Q2D": "borderline: same expected answer as test UCCD2003_MAY2026-Q2D (owner decision 2026-12-11)"
   },
   "subjects": {
     "oosad": {
