@@ -457,3 +457,27 @@
   - The same question worded "calculate": took the worked route, gave the correct 248 / 27.56, but took 371 s. The running Ollama probably lacks the q8 cache and flash attention settings.
   - The "Ollama down" path is covered by the smoke test only; the running server was not stopped.
 - **Next:** owner review of the validation drafts and the near-duplicate decision, then eval-all-v0.6 and the confirmation run.
+- **Near-duplicate decision (owner, 2026-12-10):**
+  - The 3 exact repeats are excluded: OS MAY2025 Q2A-III and Q5C-I, TCP/IP OCT2025 Q4A-III.
+  - The 11 new-number variants stay in validation as a documented exception.
+  - **Implemented:**
+    - `exclusions` ({record_id: reason}) in `configs/evaluation_dataset.json`, config version 1.1.
+    - The dataset builder drops excluded records and their assets. It rejects exclusions that name an unknown record or give no reason, and lists exclusions in the manifest and the CHANGELOG.
+    - Rule written into dataset-governance.md §4.
+  - 2 new tests; 254 pass.
+  - Validation will have 82 records once the drafts are reviewed.
+- **Backup:** `ai-answerme-data-20261210-035401.zip` (64.1 MiB) to OneDrive, including the validation drafts.
+- **Validation review (owner):** kow reviewed all 85 drafted records of the three validation papers and accepted them as drafted; the draft copies were not edited.
+  - On the owner's instruction, `data/evaluation/authoring/drafts/review_2026-12-10.py` did the same steps as on 2026-12-08:
+    - recorded the review in the notes, replacing each owner-action request with its outcome;
+    - noted the exclusion in the notes of the 3 exact repeats;
+    - set all 85 records to `verified` (reviewer kow, 2026-12-10).
+  - No answer diagrams were drawn for the validation papers.
+  - Backups: `authoring/backups/*.20261210-133810.docx`. The verified copies replaced the originals.
+- **Built `eval-all-v0.6`:**
+  - 168 records: development 86 (unchanged), validation 82.
+  - By subject: oosad 49, operating_systems 69, tcpip 50.
+  - 167 verified, 1 insufficient_evidence; 3 excluded, listed in the manifest and CHANGELOG.
+  - Conversion: 0 errors; the 14 near-duplicate warnings are the documented exceptions or exclusions.
+- **Next:** the confirmation run on `--split validation` with the decision rule fixed in advance: `gen-0.6` against `route-0.2`, cold, Ollama 0.40.21 with the q8 cache and flash attention. Also `retrieval-0.4`.
+

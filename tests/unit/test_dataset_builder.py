@@ -107,3 +107,45 @@ def test_rejects_duplicates_bad_version_and_empty_note(converted):
         _build(converted, "v1")
     with pytest.raises(DatasetBuildError, match="change note"):
         _build(converted, "0.1", note=" ")
+
+
+def test_exclusions_drop_records_and_are_recorded(converted):
+    evaluation = converted.project_root / "data/evaluation"
+    config = {**CONFIG, "exclusions": {"UCCD2103_MAY2025-Q2A": "exact repeat of a dev question"}}
+    result = build_dataset(
+        project_root=converted.project_root,
+        records_dir=converted.records_dir,
+        datasets_dir=evaluation / "datasets",
+        changelog_path=evaluation / "CHANGELOG.md",
+        config=config,
+        version="0.1",
+        note="with exclusion",
+        today=date(2026, 12, 6),
+    )
+    assert [r.record_id for r in result.records] == ["UCCD2103_MAY2024-Q1A"]
+    assert result.excluded == {"UCCD2103_MAY2025-Q2A": "exact repeat of a dev question"}
+    manifest = json.loads(
+        (evaluation / "datasets/eval-all-v0.1.manifest.json").read_text(encoding="utf-8")
+    )
+    assert manifest["excluded"] == {"UCCD2103_MAY2025-Q2A": "exact repeat of a dev question"}
+    assert manifest["counts"]["records"] == 1
+    changelog = (evaluation / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "Excluded (1):** UCCD2103_MAY2025-Q2A (exact repeat of a dev question)" in changelog
+
+
+def test_exclusion_of_unknown_record_or_without_reason_is_rejected(converted):
+    evaluation = converted.project_root / "data/evaluation"
+    for exclusions, message in [
+        ({"UCCD2103_MAY2025-Q9Z": "typo"}, "not a converted record"),
+        ({"UCCD2103_MAY2025-Q2A": " "}, "needs a reason"),
+    ]:
+        with pytest.raises(DatasetBuildError, match=message):
+            build_dataset(
+                project_root=converted.project_root,
+                records_dir=converted.records_dir,
+                datasets_dir=evaluation / "datasets",
+                changelog_path=evaluation / "CHANGELOG.md",
+                config={**CONFIG, "exclusions": exclusions},
+                version="0.1",
+                note="bad exclusion",
+            )

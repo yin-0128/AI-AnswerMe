@@ -7,6 +7,8 @@ Outputs: data/evaluation/datasets/eval-all-v<version>.jsonl
          data/evaluation/CHANGELOG.md (entry appended)
 
 Versions are immutable: an existing version is never overwritten (dataset-governance.md §6).
+Records listed in the config's ``exclusions`` ({record_id: reason}, owner-approved) are left
+out of the dataset and recorded with their reason in the manifest and changelog.
 """
 
 from __future__ import annotations
@@ -43,6 +45,7 @@ class BuildResult:
     added: list[str] = field(default_factory=list)
     removed: list[str] = field(default_factory=list)
     changed: list[str] = field(default_factory=list)
+    excluded: dict[str, str] = field(default_factory=dict)  # record_id -> reason
     previous_version: str | None = None
 
 
@@ -149,15 +152,32 @@ def build_dataset(
             if asset_id not in assets_by_id:
                 problems.append(f"{r.record_id}: asset {asset_id} not in any asset manifest")
 
+    # Owner-approved exclusions (e.g. exact repeats across splits): must name real records
+    exclusions: dict[str, str] = config.get("exclusions", {})
+    known = {r.record_id for r in records}
+    for rid, reason in exclusions.items():
+        if rid not in known:
+            problems.append(f"exclusion {rid} is not a converted record")
+        if not str(reason).strip():
+            problems.append(f"exclusion {rid} needs a reason")
+
     if problems:
         raise DatasetBuildError(problems)
 
+    dropped_assets = {a for r in records if r.record_id in exclusions for a in r.visual_assets}
+    records = [r for r in records if r.record_id not in exclusions]
+    assets = [a for a in assets if a.asset_id not in dropped_assets]
     records.sort(key=lambda r: r.record_id)
     assets.sort(key=lambda a: a.asset_id)
     record_dicts = {r.record_id: r.model_dump(mode="json") for r in records}
 
     # Diff against the previous version
-    result = BuildResult(version=version, dataset_path=Path(), records=records)
+    result = BuildResult(
+        version=version,
+        dataset_path=Path(),
+        records=records,
+        excluded=dict(sorted(exclusions.items())),
+    )
     if existing:
         result.previous_version = existing[-1]
         prev_path = datasets_dir / f"{DATASET_NAME}-v{existing[-1]}.jsonl"
@@ -206,6 +226,7 @@ def build_dataset(
         "previous_version": result.previous_version,
         "note": note.strip(),
         "counts": counts,
+        "excluded": result.excluded,
         "sha256": {
             dataset_path.name: _sha256_file(dataset_path),
             assets_path.name: _sha256_file(assets_path),
@@ -229,6 +250,8 @@ def build_dataset(
         f"- **Added ({len(result.added)}):** {_ids(result.added)}",
         f"- **Changed ({len(result.changed)}):** {_ids(result.changed)}",
         f"- **Removed ({len(result.removed)}):** {_ids(result.removed)}",
+        f"- **Excluded ({len(result.excluded)}):** "
+        + (", ".join(f"{k} ({v})" for k, v in result.excluded.items()) or "none"),
         "",
     ]
     header = "# Evaluation Dataset Changelog\n\n"
