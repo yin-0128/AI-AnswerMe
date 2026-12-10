@@ -492,4 +492,8 @@
   - The fast route moved unchanged to `configs/generation-fast.json` (`gen-0.6`).
   - `route-0.1` to `route-0.4` now point their fast route at that file, so they still reproduce.
   - The Ollama settings `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` are set as Windows user environment variables; see setup-and-deployment.md §4.
+- **Fixed (app):** with Ollama stopped, the app failed while starting, because the search index embeds through Ollama. It showed a raw `EmbeddingError` with the URL.
+  - Startup failures now go through `run_app` and `describe_error`, which treats `EmbeddingError` like `GenerationError`, so the page shows a plain "start Ollama, then reload" message.
+  - 2 regression tests; 256 pass.
+  - Checked on the real app with Ollama stopped.
 

@@ -101,3 +101,10 @@ def test_describe_error_hides_details_for_ollama_failures():
     message = describe_error(GenerationError("Ollama request to http://x failed: refused"))
     assert "Ollama" in message and "http://x" not in message
     assert "went wrong" in describe_error(ValueError("boom"))
+
+
+def test_describe_error_treats_embedding_failures_as_ollama_down():
+    from ai_answerme.retrieval.embeddings import EmbeddingError
+
+    message = describe_error(EmbeddingError("Ollama request to http://x/api/tags failed"))
+    assert "Ollama" in message and "http://x" not in message

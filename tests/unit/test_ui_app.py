@@ -74,3 +74,22 @@ def test_ollama_down_shows_plain_error():
 def test_empty_question_is_rejected():
     at = _ask("ok", "   ")
     assert at.error[0].value == "Please type a question."
+
+
+def _startup_fails() -> None:
+    from ai_answerme.retrieval.embeddings import EmbeddingError
+    from ai_answerme.ui.streamlit_app import run_app
+
+    def load():
+        raise EmbeddingError("Ollama request to http://127.0.0.1:11434/api/tags failed")
+
+    run_app(load, {"operating_systems": "Operating Systems"})
+
+
+def test_startup_with_ollama_down_shows_plain_error():
+    at = AppTest.from_function(_startup_fails, default_timeout=30)
+    at.run()
+    assert not at.exception
+    assert len(at.error) == 1
+    assert "Ollama" in at.error[0].value and "127.0.0.1" not in at.error[0].value
+    assert not at.text_area  # no question form without a working answerer

@@ -104,6 +104,17 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
 - **Tests Added:** `tests/unit/test_dense_retrieval.py::test_cache_keeps_vectors_of_other_text_sets`, which failed before the fix.
 - **Verification:** 240 tests pass. The retrieval runs on 2026-12-09/10 used a separate cache folder (`data/indexes/ollama-0.40.21`); the default cache was not touched.
 
+## 2026-12-10 — Student app showed a raw error when Ollama was down at startup
+
+- **Symptom:** with Ollama stopped, the app page showed "Could not start the assistant: EmbeddingError: Ollama request to http://127.0.0.1:11434/api/tags failed: …" instead of the plain message.
+- **Root Cause:** the search index checks Ollama for the embedding model while the app starts, before any question is asked. Only answering errors went through `describe_error`, and it recognised only `GenerationError`. The smoke tests used a fake answerer, so they never ran startup.
+- **Fix:** `run_app` loads the answerer and shows startup failures through `describe_error`. `describe_error` treats `EmbeddingError` like `GenerationError` ("start Ollama, then reload"). The full trace still goes to the log.
+- **Tests Added:**
+  - `tests/unit/test_ui_presenter.py::test_describe_error_treats_embedding_failures_as_ollama_down`
+  - `tests/unit/test_ui_app.py::test_startup_with_ollama_down_shows_plain_error`
+  - Both failed before the fix.
+- **Verification:** 256 tests pass. The real app file, run with Ollama stopped, shows only the plain message and no question box.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**

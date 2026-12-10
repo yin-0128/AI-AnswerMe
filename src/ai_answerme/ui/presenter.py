@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 
 from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
 from ai_answerme.generation.llm import GenerationError
+from ai_answerme.retrieval.embeddings import EmbeddingError
 
 EXCERPT_WORDS = 40
 
@@ -67,10 +68,12 @@ def present(answer: GeneratedAnswer) -> AnswerView:
 
 
 def describe_error(exc: Exception) -> str:
-    """A plain message for students; the full error belongs in the developer log only."""
-    if isinstance(exc, GenerationError):
+    """A plain message for students; the full error belongs in the developer log only.
+
+    Both Ollama clients (answer model and search embeddings) count as "Ollama is down"."""
+    if isinstance(exc, (GenerationError, EmbeddingError)):
         return (
-            "The answer model could not be reached. Make sure Ollama is running "
-            "(`ollama serve`) and the model is pulled, then try again."
+            "Ollama, which runs the answer and search models, could not be reached. Start "
+            "Ollama (the desktop app or `ollama serve`), then reload the page."
         )
     return "Something went wrong while answering. The details are in the application log."

@@ -140,16 +140,24 @@ def render(answer_fn: AnswerFn, subjects: dict[str, str], version: str | None = 
     show_answer(present(answer))
 
 
+def run_app(load: Callable[[], tuple], subjects: dict[str, str]) -> None:
+    """Load the answerer (``load`` returns (answerer, config_version)), then show the page.
+
+    A failed load (e.g. Ollama down while the search index starts) shows a plain message;
+    st.cache_resource does not cache the failure, so reloading the page retries."""
+    try:
+        answerer, version = load()
+    except Exception as exc:  # shown plainly; full trace goes to the developer log
+        log.exception("could not start the assistant")
+        st.error(describe_error(exc))
+        return
+    render(lambda q, s, m: answerer.answer(q, s, m), subjects, version)
+
+
 def main() -> None:
     st.set_page_config(page_title="AI-ANSWERME", layout="centered")
     path = config_path(sys.argv[1:])
-    try:
-        answerer, version = load_answerer(str(path))
-    except Exception as exc:
-        log.exception("could not load the answerer from %s", path)
-        st.error(f"Could not start the assistant: {type(exc).__name__}: {exc}")
-        return
-    render(lambda q, s, m: answerer.answer(q, s, m), load_subjects(), version)
+    run_app(lambda: load_answerer(str(path)), load_subjects())
 
 
 if __name__ == "__main__":
