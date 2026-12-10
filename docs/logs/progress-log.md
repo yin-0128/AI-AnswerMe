@@ -682,3 +682,15 @@
   - setup-and-deployment.md: the runbook for a new machine (§6), measured resources (§7), known limitations (§8), and the app started from the project root.
   - threat-model.md T12 and T13.
   - README setup.
+
+## 2026-12-11 — TCP/IP development papers drafted (owner's choice)
+
+- **Papers:** UCCN2243_MAY2024 (27 records) and UCCN2243_SEPTEMBER2024 (21 records), both in the development split.
+- **Done by Claude, following dataset-governance §2:**
+  - Transcribed the scanned papers.
+  - Proposed relevant-location labels.
+  - Drafted reference answers from the cited slides only. Calculated values were computed in code.
+- **Output:** private draft copies in `data/evaluation/authoring/drafts/`. Both pass the converter check (0 errors).
+- **Insufficient evidence:** the two cable-type questions (MAY2024-Q1D, SEPTEMBER2024-Q1C) get no answer, following MAY2025-Q1C and MAY2026-Q1C.
+- **Proposed exclusions:** new development records that repeat validation UCCN2243_OCTOBER2025 wording with the same expected answer. These are listed in each record's notes. Nothing is applied yet.
+- **Status:** not reviewed. Owner review comes before any dataset build, label change or exclusion.
