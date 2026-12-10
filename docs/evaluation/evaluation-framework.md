@@ -35,6 +35,23 @@ The first baselines are BM25 (lexical) and one dense embedder, both on slide/pag
 
 It may be used for triage only, after calibration against at least 20 human-rated answers, with the rubric, model and prompt recorded. Human scores are reported separately and remain the authority on academic correctness. A hosted judge model would send course content off-machine, so it requires explicit approval.
 
+### 4a. Calibrating answer scores against the owner
+
+Claude's C/P/W/X scores (`evaluation/answer_scores.py`) are a reading, not ground truth. They are checked with a blind sample scored by the owner, using `scripts/calibration_sheet.py` and `evaluation/calibration.py`.
+
+1. `make`:
+   - samples answers Claude has already scored, stratified by Claude's code and shuffled from a fixed seed;
+   - samples identical answers to the same record only once, and leaves out T (cut off, scored automatically);
+   - writes `reports/calibration/<name>/sheet.docx`, which shows no codes, runs or routes, and `key.json`, which holds Claude's codes.
+2. The owner types one code per item in the sheet, without seeing the key.
+3. `compare` reports, with the owner as the reference:
+   - exact agreement;
+   - agreement on the score value (C = 1, P = 0.5, W/X = 0);
+   - Cohen's kappa;
+   - a confusion table and the list of disagreements.
+
+**Target** (accuracy-strategy.md S1): 80% or more agreement on at least 20 answers. Below that, Claude's readings are reported as indicative only, and the disagreements show which code boundaries to tighten.
+
 ## 5. Reporting integrity
 
 - Pilot results are labelled **indicative** and include the sample size.

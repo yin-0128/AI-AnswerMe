@@ -496,4 +496,9 @@
   - Startup failures now go through `run_app` and `describe_error`, which treats `EmbeddingError` like `GenerationError`, so the page shows a plain "start Ollama, then reload" message.
   - 2 regression tests; 256 pass.
   - Checked on the real app with Ollama stopped.
+- **Score calibration (owner's choice of next step):**
+  - Built `evaluation/calibration.py` (stratified seeded sample, agreement, kappa, confusion) and `scripts/calibration_sheet.py` (`make` writes a blind Word sheet; `compare` reads the owner's codes). 5 new tests.
+  - Sheet `reports/calibration/val-2026-12-10/`: 24 validation answers (8 C, 6 P, 6 W, 4 X by Claude's codes, hidden), seed 20261210, from the `gen-0.6` and `route-0.2` runs.
+  - The `compare` step was checked on a throwaway copy, since deleted.
+  - **Waiting for the owner's scores.**
 
