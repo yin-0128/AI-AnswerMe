@@ -42,8 +42,15 @@ def evidence_coverage(text: str) -> str | None:
 
 
 def is_insufficient(text: str) -> bool:
-    """Abstained: a first line starting with the marker, or a final coverage of "none"."""
-    first = next((line for line in text.splitlines() if line.strip()), "")
-    if first.strip().strip("*#_ :").upper().startswith(INSUFFICIENT_MARKER):
-        return True
+    """Abstained: a marker line with no citation above it, or a final coverage of "none".
+
+    Usually the marker is the first line. The model sometimes first says, without citing
+    anything, that the excerpts lack the topic and writes the marker on a later line
+    (abstention probes, 2026-12-10). A marker after cited content is a partial answer that
+    names the missing part, so it still counts as an answer."""
+    for line in text.splitlines():
+        if line.strip().strip("*#_ :").upper().startswith(INSUFFICIENT_MARKER):
+            return True
+        if _GROUP.search(line):
+            break
     return evidence_coverage(text) == "none"

@@ -1,6 +1,6 @@
 {
-  "config_version": "route-1.0",
-  "notes": "DEFAULT (owner decision 2026-12-10, after the validation confirmation run: 56% against 40% for gen-0.6; generation-design.md §3f). Same settings as route-0.2: worked problems to gen-0.15-think-long (thinking, num_ctx 16384, num_predict 11000), the rest to the fast route gen-0.6. Needs Ollama with OLLAMA_FLASH_ATTENTION=1 and OLLAMA_KV_CACHE_TYPE=q8_0. Bump config_version for any change.",
+  "config_version": "route-1.1",
+  "notes": "Default since 2026-12-10 (owner): route-1.0 (fast gen-0.6 / worked gen-0.15-think-long routing) plus the pre-answer abstention check check-0.2 (generation-design.md §3g). Same settings as configs/experiments/route-1.1-check.json.",
   "routing": {
     "default": "fast",
     "routes": {
@@ -34,6 +34,9 @@
         "pattern": "\\bapply\\b|\\btranslate\\b"
       }
     ]
+  },
+  "abstention_check": {
+    "prompt_version": "check-0.2"
   },
   "evaluation": {
     "split": "development"

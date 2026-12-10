@@ -88,3 +88,24 @@ Include a mix of question types, and at least one `insufficient_evidence` record
 - Dataset files are versioned (`data/evaluation/datasets/eval-all-v0.1.jsonl`, …) and built only with `scripts/build_eval_dataset.py`. `data/evaluation/CHANGELOG.md` records every change with a reason. **v0.1 (2026-12-06):** 17 Step A pilot records (OOSAD 4, OS 9, TCP/IP 4), all `development`, all `draft`.
 - Changing a `verified` answer requires a reason, a new review date and a version bump.
 - `data/evaluation/` is excluded from Git because it is derived from private papers. **Back it up separately.**
+
+## 7. Abstention probes (added 2026-12-10)
+
+Only one exam record (TCP/IP Q1C) is `insufficient_evidence`, too few to measure abstention (accuracy-strategy.md S5). Abstention probes fill that gap.
+
+- **What:** questions in a subject's area that the lecture notes do not answer. The correct response to every probe is "the notes do not contain enough evidence".
+- **Kinds:**
+  - `near_miss`: the subject's topic area, but a fact or method the notes do not contain, such as Peterson's algorithm in OS or OSPF in TCP/IP. Most probes are this kind, because these are the questions where retrieval returns similar-looking slides.
+  - `off_course`: general computing outside all three subjects.
+  - `other_subject`: covered only in another subject's notes, asked with this subject selected.
+- **Not exam questions:** probes are a separate file, `data/evaluation/abstention/probes.jsonl`, with schema `abstention-probe/0.1` (`domain/evaluation.py`, `AbstentionProbe`). They are not mixed into the exam dataset.
+- **Authoring:**
+  - Claude drafts each probe and checks it by searching every processed lecture-note file for its key terms. Probes whose topic the notes explain are dropped.
+  - Each probe records what the notes lack and the three closest slides found by the default retriever.
+  - The owner confirms each probe (`verified`) or rejects it (`rejected`, kept in the file but never run). Status `needs_review` until then.
+- **Splits:** about 60% development, 30% validation and 10% test per subject, assigned with a fixed seed per subject and kind. The test probes are held out like the test papers (`scripts/eval_abstention.py` refuses them without `--allow-test`).
+- **Measuring:**
+  - `scripts/eval_abstention.py` reports missed abstentions (answered anyway) by subject, kind and route.
+  - False abstentions on answerable questions are measured on the exam dataset with `scripts/eval_generation.py`.
+  - An abstention change is judged on both numbers.
+- **Corpus changes:** if new lecture notes are approved, re-check every probe against them; a probe the new notes answer is rejected with a reason.

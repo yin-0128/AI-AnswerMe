@@ -63,6 +63,7 @@ Answers to past-year exam questions are not accurate enough. With the most accur
 
 - After answering, a short verification pass asks whether each claim is supported by a cited excerpt. Unsupported core claims lead to abstaining or a partial answer.
 - Evaluate it on the larger set of should-abstain records. Report false abstentions and missed abstentions separately.
+- **Status (2026-12-10):** built as a pre-answer check (`check-0.2`; generation-design.md §3g) and measured on 50 owner-verified abstention probes. Validation: missed abstentions 5 → 2 of 15, no new false abstentions. **Adopted (owner, 2026-12-10)** in the default `route-1.1`.
 
 ### S6. Model and runtime options (fixes A at the root; owner decisions, needs approval)
 

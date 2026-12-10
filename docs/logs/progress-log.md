@@ -544,3 +544,23 @@
 - **Finding: Ollama settings affect retrieval.** An `ollama serve` started from a shell opened before the user environment variables existed ran without flash attention. Validation MRR dropped to 0.606 (12 records moved a rank or two) in both the 3.10 and 3.12 environments. Restarting with the settings restored 0.630. Noted in setup-and-deployment.md §4.
 - **Open issue (not changed):** `corpus_manifest.json` lists only the files of the last ingestion run. The stored one came from a two-subject run: 28 files, label `a24541bf84af`, while all 41 documents are present and used. Retrieval reports carry that label. A fix (a manifest over all stored documents) would change the label and needs a decision.
 
+## 2026-12-10 — S5 abstention check (owner's choice of next step)
+
+- **Abstention probes:** 50 questions the notes do not answer (dataset-governance.md §7, schema `abstention-probe/0.1`).
+  - Drafted by Claude and checked by term search over all 41 lecture-note files; 7 drafts whose topic the notes explain were dropped.
+  - **Owner verified all 50** (kow, 2026-12-10). Development 29, validation 15, test 6.
+  - New code: `domain/evaluation.py` (`AbstentionProbe`), `evaluation/abstention.py`, `scripts/eval_abstention.py`.
+- **Baseline (`route-1.0`):** missed abstentions 5 / 29 on development and 5 / 15 on validation.
+- **Check:** `generation/abstention_check.py`, wired through `abstention_check` in a generation or routing config.
+  - `scripts/estimate_abstention_check.py` estimates a check from stored scored runs, without regenerating answers.
+  - `check-0.1` with code verification of the quote and topic was far too strict: development 59% → 42%.
+  - `check-0.2`, refusing only on the model's NONE, met the exit rule.
+  - Details: generation-design.md §3g.
+- **Validation (`route-1.1-check`):**
+  - Probes: 13 / 15 refused end to end (baseline 10).
+  - Exam: 0 of 82 refused by the check, so the score stays 55.5% (Claude's reading; estimate from the stored cold run).
+  - Adds about 1.5 s per question.
+- **Detector fix:** a marker line with no citation above it now counts as abstaining, which fixes a missed refusal on a probe. The existing test for partial answers still holds.
+- **Tests:** 298 pass (new: `test_abstention.py`, `test_abstention_check.py`).
+- **Adopted (owner, 2026-12-10):** `configs/generation.json` is now `route-1.1` (`route-1.0` + `check-0.2`).
+

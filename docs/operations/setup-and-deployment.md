@@ -58,7 +58,9 @@ streamlit run src/ai_answerme/ui/streamlit_app.py --server.address 127.0.0.1 -- 
 ```
 
 - **Config:** `--config`, else `AI_ANSWERME_GENERATION_CONFIG`, else `configs/generation.json`. The page shows the config version in use.
-  - The default is the routing config `route-1.0`: the same settings as `route-0.2`, adopted 2026-12-10 after the validation run ([generation-design.md](../design/generation-design.md) §3f).
+  - The default is `route-1.1`: the routing config `route-1.0` (same settings as `route-0.2`, adopted 2026-12-10 after the validation run, [generation-design.md](../design/generation-design.md) §3f) plus the abstention check `check-0.2` (§3g), adopted the same day.
+  - The check adds about 1.5 s per question. When the notes do not mention the question's topic, the app says so instead of answering.
+  - The fast-only config `configs/generation-fast.json` has no abstention check.
   - Its fast route is `configs/generation-fast.json` (`gen-0.6`).
 - **First load:** reads the documents and the embedding index once. Streamlit caches them for all sessions.
 - **Errors:** if Ollama is unreachable, the page shows a plain message. The full trace goes to the console log.

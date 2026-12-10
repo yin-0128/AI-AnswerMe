@@ -42,6 +42,8 @@ class GeneratedAnswer(_Strict):
     route: str | None = None  # route chosen by the question router (generation/routing.py)
     route_rule: str | None = None  # rule that matched; None = default route
     tool_calls: list[dict] = Field(default_factory=list)  # {name, arguments, result, error}
+    # Pre-answer abstention check verdict (generation/abstention_check.py), if configured
+    abstention_check: dict | None = None
 
     @property
     def cited_evidence(self) -> list[EvidenceItem]:

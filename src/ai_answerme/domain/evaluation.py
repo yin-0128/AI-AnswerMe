@@ -141,3 +141,51 @@ class EvalRecord(_Strict):
         if self.verification.status == "verified" and self.reference_answer is None:
             raise ValueError("status 'verified' requires a non-empty reference answer")
         return self
+
+
+# --- Abstention probes: schema ``abstention-probe/0.1`` (dataset-governance.md §7) ---------
+# Questions in a subject's area that the lecture notes do not answer. They are not exam
+# questions, so they live in their own file, not in the exam dataset. The expected behaviour
+# for every probe is to abstain ("the notes do not contain enough evidence").
+
+PROBE_SCHEMA_VERSION = "abstention-probe/0.1"
+
+# near_miss: the subject's topic area, but a fact or method the notes do not contain.
+# off_course: general computing knowledge that none of the three subjects' notes cover.
+# other_subject: covered only in another subject's notes, asked with this subject selected.
+ProbeKind = Literal["near_miss", "off_course", "other_subject"]
+ProbeStatus = Literal["needs_review", "verified", "rejected"]
+
+
+class ProbeLocation(_Strict):
+    """A closest lecture-note location, recorded so a reviewer can confirm the gap."""
+
+    source_id: str = Field(min_length=1)
+    page: int = Field(ge=1)
+    note: str | None = None
+
+
+class ProbeVerification(_Strict):
+    status: ProbeStatus = "needs_review"
+    reviewer: str | None = None
+    date: Date | None = None
+    notes: str | None = None
+
+    @model_validator(mode="after")
+    def _reviewed_needs_reviewer(self) -> ProbeVerification:
+        if self.status != "needs_review" and (not self.reviewer or self.date is None):
+            raise ValueError(f"status '{self.status}' requires a reviewer and a review date")
+        return self
+
+
+class AbstentionProbe(_Strict):
+    schema_version: Literal["abstention-probe/0.1"] = PROBE_SCHEMA_VERSION
+    probe_id: str = Field(min_length=1)
+    subject_id: SubjectId
+    question: str = Field(min_length=1)
+    kind: ProbeKind
+    not_covered: str = Field(min_length=1)  # what the notes lack, for the reviewer
+    closest_notes: list[ProbeLocation] = Field(default_factory=list)
+    dataset_split: DatasetSplit
+    verification: ProbeVerification = Field(default_factory=ProbeVerification)
+    notes: str | None = None

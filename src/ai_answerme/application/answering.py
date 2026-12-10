@@ -12,8 +12,9 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from ai_answerme.domain.answer import GeneratedAnswer
+from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
 from ai_answerme.domain.corpus import SourceDocument
+from ai_answerme.generation.abstention_check import AbstentionChecker, refusal_text
 from ai_answerme.generation.calculator import TOOL_SCHEMA, calculate
 from ai_answerme.generation.citations import (
     evidence_coverage,
@@ -55,6 +56,12 @@ class QuestionAnswerer:
     unit_by_source: dict[str, str]
     retrieval_config_version: str | None = None
     expander: Generator | None = None  # writes a search-only passage (config query_expansion)
+    checker: AbstentionChecker | None = None  # pre-answer check (config abstention_check)
+
+    def _evidence(self, search: str, subject_id: str | None) -> list[EvidenceItem]:
+        ctx = self.config["context"]
+        hits = self.retriever.search(search, ctx["max_chunks"], subject_id=subject_id)
+        return assemble_context(hits, ctx["max_chunks"], ctx["max_words"], self.unit_by_source)
 
     def answer(
         self,
@@ -65,7 +72,6 @@ class QuestionAnswerer:
     ) -> GeneratedAnswer:
         """``retrieval_query`` overrides the text used for search (default: ``question``),
         e.g. to search without earlier parts that are still shown to the model."""
-        ctx = self.config["context"]
         search = retrieval_query or question
         expansion, expansion_seconds = None, None
         if self.expander is not None:
@@ -75,9 +81,28 @@ class QuestionAnswerer:
             expansion_seconds = round(time.perf_counter() - t0, 3)
             search = f"{search}\n{expansion}"
         t0 = time.perf_counter()
-        hits = self.retriever.search(search, ctx["max_chunks"], subject_id=subject_id)
+        evidence = self._evidence(search, subject_id)
         retrieval_ms = (time.perf_counter() - t0) * 1000
-        evidence = assemble_context(hits, ctx["max_chunks"], ctx["max_words"], self.unit_by_source)
+        verdict = self.checker.check(question, evidence) if self.checker else None
+        check_timing = {"check_seconds": verdict.seconds} if verdict else {}
+        if verdict is not None and not verdict.covered:
+            # Refuse without calling the answer model (abstention_check.py).
+            return GeneratedAnswer(
+                question=question,
+                subject_id=subject_id,
+                text=refusal_text(verdict),
+                search_query=search,
+                query_expansion=expansion,
+                insufficient_evidence=True,
+                cited_labels=[],
+                invalid_labels=[],
+                evidence=evidence,
+                model={"name": self.config["llm"]["model"]},
+                prompt_version=self.config["prompt_version"],
+                config_version=self.config["config_version"],
+                timing={"retrieval_ms": round(retrieval_ms, 1), **check_timing},
+                abstention_check=verdict.as_dict(),
+            )
         messages = build_messages(self.config["prompt_version"], question, evidence, marks)
         result = self.generator.generate(messages)
         text = strip_reasoning(result.text)
@@ -100,8 +125,10 @@ class QuestionAnswerer:
             timing={
                 "retrieval_ms": round(retrieval_ms, 1),
                 **({"expansion_seconds": expansion_seconds} if expansion is not None else {}),
+                **check_timing,
                 **result.stats,
             },
+            abstention_check=verdict.as_dict() if verdict else None,
         )
 
 
@@ -114,9 +141,10 @@ def build_answerer(
     expander: Generator | None = None,
     retriever=None,
     llm_overrides: dict | None = None,
+    checker_generator: Generator | None = None,
 ) -> tuple[QuestionAnswerer, dict]:
-    """Returns (answerer, info). ``generator``/``embedder``/``expander`` overrides are for
-    tests; ``retriever`` reuses an already built retriever (routed answering)."""
+    """Returns (answerer, info). ``generator``/``embedder``/``expander``/``checker_generator``
+    overrides are for tests; ``retriever`` reuses an already built retriever (routed)."""
     retrieval_cfg = load_config(project_root / config["retrieval_config"])
     if retriever is None:
         chunks = chunk_corpus(docs, retrieval_cfg["chunking"])
@@ -162,6 +190,23 @@ def build_answerer(
             False,
             llm.get("keep_alive"),
         )
+    checker = None
+    check = config.get("abstention_check")
+    if check:
+        if checker_generator is None:
+            llm = llm_config(config, llm_overrides)
+            # Same model and num_ctx as the answer model (no reload), thinking off, short reply.
+            options = {k: v for k, v in (llm.get("options") or {}).items() if k == "num_ctx"}
+            options.update(check.get("options") or {"num_predict": 200, "temperature": 0})
+            checker_generator = OllamaChat(
+                llm["model"],
+                llm.get("base_url", "http://127.0.0.1:11434"),
+                options,
+                False,
+                llm.get("keep_alive"),
+            )
+        checker = AbstentionChecker(checker_generator, check["prompt_version"])
+        info["abstention_check"] = check
     units = {d.source_id: _UNIT.get(str(d.file_format), "page") for d in docs}
     answerer = QuestionAnswerer(
         retriever,
@@ -170,6 +215,7 @@ def build_answerer(
         units,
         retrieval_cfg.get("config_version"),
         expander if qe else None,
+        checker,
     )
     return answerer, info
 
@@ -203,14 +249,21 @@ def build_routed_answerer(
     generators: dict[str, Generator] | None = None,
     embedder=None,
     llm_overrides: dict | None = None,
+    checker_generators: dict[str, Generator] | None = None,
 ) -> tuple[RoutedAnswerer, dict]:
     """Build one answerer per route from a routing config; they share one retriever, so all
-    routes must name the same retrieval config. ``generators`` (per route) is for tests."""
+    routes must name the same retrieval config. ``generators`` and ``checker_generators``
+    (per route) are for tests. A top-level ``abstention_check`` applies to every route."""
     routing = config["routing"]
     router = QuestionRouter.from_config(routing)
     route_configs = {
         name: load_config(project_root / path) for name, path in routing["routes"].items()
     }
+    if config.get("abstention_check"):
+        route_configs = {
+            name: {**c, "abstention_check": config["abstention_check"]}
+            for name, c in route_configs.items()
+        }
     retrieval = {c["retrieval_config"] for c in route_configs.values()}
     if len(retrieval) != 1:
         raise RoutingConfigError(f"routes must share one retrieval config, got {sorted(retrieval)}")
@@ -226,6 +279,7 @@ def build_routed_answerer(
             embedder=embedder,
             retriever=retriever,
             llm_overrides=llm_overrides,
+            checker_generator=(checker_generators or {}).get(name),
         )
         retriever = answerer.retriever
         answerers[name] = answerer

@@ -1,0 +1,47 @@
+{
+  "config_version": "route-1.1-check",
+  "notes": "route-1.0 plus the pre-answer abstention check check-0.2 (accuracy-strategy.md S5): refuse when the model finds no excerpt that mentions the question's topic.",
+  "routing": {
+    "default": "fast",
+    "routes": {
+      "fast": "configs/generation-fast.json",
+      "worked": "configs/experiments/gen-0.15-think-long.json"
+    },
+    "rules": [
+      {
+        "route": "worked",
+        "name": "calculate",
+        "pattern": "\\bcalculat\\w*|\\bcompute\\b|\\bdetermine\\b|\\bworkings?\\b|\\bshow (the|all|your) (steps|calculations?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "value",
+        "pattern": "\\bwhat (is|are) the\\b[^.?]{0,40}\\b(times?|runtimes?|size|values?|address(es)?|offsets?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "draw",
+        "pattern": "\\b(re)?draw\\b|\\bsketch\\b|\\b(create|construct|design|illustrate)\\b[^.?]{0,60}\\bdiagram\\b|\\bdiagram\\b[^.?]{0,40}\\billustrate\\b"
+      },
+      {
+        "route": "worked",
+        "name": "configure",
+        "pattern": "\\bconfigur\\w*|\\bcommands?\\b|\\bwrite\\b[^.?]{0,30}\\bpseudo-?code\\b"
+      },
+      {
+        "route": "worked",
+        "name": "apply",
+        "pattern": "\\bapply\\b|\\btranslate\\b"
+      }
+    ]
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  },
+  "abstention_check": {
+    "prompt_version": "check-0.2"
+  }
+}

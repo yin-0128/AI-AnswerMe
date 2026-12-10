@@ -296,6 +296,60 @@ The 8-bit cache can change answers slightly, so `route-0.1` is re-run with it to
 - `configs/generation.json` is now the routing config `route-1.0`, with the same settings as `route-0.2`. Its fast route is `configs/generation-fast.json` (`gen-0.6`, unchanged).
 - The Ollama settings `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0` are now permanent Windows user environment variables.
 
+### 3g. Abstention check (S5): `check-0.2` before answering (2026-12-10)
+
+**Problem:** the answer prompt tells the model to refuse when the excerpts lack the concept, but on near-miss questions it often answers from general knowledge, citing unrelated slides. Only one exam record should abstain, so this could not be measured.
+
+**Abstention probes** (dataset-governance.md §7): 50 questions the notes do not answer, verified by the owner. Development 29, validation 15, test 6 (held out).
+
+**Baseline (`route-1.0`, development probes):** 5 of 29 answered anyway.
+- 2 were refusals the detector missed: the marker on a later line, or a refusal in plain words.
+- 4 were real answers from general knowledge (OS: Peterson's algorithm, readers-writers, Belady's anomaly, shmget).
+
+**Design** (`generation/abstention_check.py`): before answering, one short call with the same model, thinking off. It asks for:
+- TOPIC: the course concept or method the question needs;
+- QUOTE: one sentence from the excerpts that names it, or NONE.
+
+On NONE the system refuses with a fixed message and the answer model is not called.
+
+**Estimate method:** `scripts/estimate_abstention_check.py`. The check runs before generation and does not change the answer prompt, so only the check calls are needed:
+- a refused exam record becomes X (C if it should abstain);
+- every other record keeps its stored, scored answer from the cold run.
+
+**Exit rule, fixed in advance** (accuracy-strategy.md S5): missed abstentions down, false abstentions not up.
+
+**Development** (86 exam records, `route-0.2` run, Claude's scores; 29 probes):
+
+| Variant | Exam score | Exam answers refused by the check | Probes refused |
+|---|---|---|---|
+| None (`route-1.0`) | 59.3% | — | 24 / 29 |
+| `check-0.1`, code verifies quote and topic words | 42.4% | 27 (12 were C) | 28 |
+| `check-0.1`, refuse only on NONE | 57.0% | 7 (1 C, 2 P) | 28 |
+| `check-0.1`, NONE or under half the topic words in the question | 48.8% | 19 | 28 |
+| **`check-0.2`, refuse only on NONE** | **59.3%** | **0** | **26** |
+| `check-0.2` + refuse if a topic word is in no excerpt | 55.8% | 5 | 28 |
+
+- **Code checks are diagnostics only.** Verifying that the quote is verbatim, and that the quoted excerpt holds every topic word, caught no probe but caused 21 of the 27 wrong refusals. Slide quotes are often stitched from bullets, and topic phrases contain generic words. These checks stay in the report as diagnostics.
+- **`check-0.2` vs `check-0.1`:** `check-0.1` named scenario details ("IP data/payload size") as the topic of applied questions and then found nothing. `check-0.2` names the method to apply and never treats the question's own scenario as missing knowledge.
+- **The topic-word rule was not adopted.** It catches Peterson and Belady, but also refuses 5 answerable questions on generic words such as "calculation". A looser version would be fitted to one probe.
+
+**Validation** (held out; cold; Ollama 0.40.21 with flash attention and the q8 cache):
+
+| | Probes refused (15) | Exam score (82) | Exam answers refused by the check |
+|---|---|---|---|
+| `route-1.0` | 10 | 55.5% | — |
+| **`route-1.1-check`** | **13** (end to end; the estimate also says 13) | **55.5%** (estimate) | **0** |
+
+- **Still answered (2), both topic drift:** the check named a broader or different topic than the one asked, then found a sentence about it.
+  - TCPIP-04, slow start / ssthresh: it named "congestion control".
+  - TCPIP-15, the five-state process model asked under TCP/IP: it named "TCP state transitions", and the answer wrongly presents TCP states as the process model.
+- **Cost:** about 1.5 s per question (one short call). Refusals skip the answer model, so they are faster than before.
+- **Detector fix (`citations.is_insufficient`):** a marker line now counts when nothing above it cites an excerpt. Partial answers with cited content still count as answers. No stored scored answer changes.
+
+**Result:** the exit rule is met on development and validation. Validation missed abstentions fell from 5 to 2 of 15, with no new false abstentions (pilot-sized; indicative only).
+
+**Decision (owner, 2026-12-10):** adopted. `configs/generation.json` is now `route-1.1`: `route-1.0` plus `"abstention_check": {"prompt_version": "check-0.2"}`, the same settings as `configs/experiments/route-1.1-check.json`.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:
