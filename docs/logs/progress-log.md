@@ -501,4 +501,9 @@
   - Sheet `reports/calibration/val-2026-12-10/`: 24 validation answers (8 C, 6 P, 6 W, 4 X by Claude's codes, hidden), seed 20261210, from the `gen-0.6` and `route-0.2` runs.
   - The `compare` step was checked on a throwaway copy, since deleted.
   - **Waiting for the owner's scores.**
+- **Calibration result (`val-2026-12-10`):** the owner scored 24 answers blind.
+  - Agreement 79% (19/24), kappa 0.71, just below the 80% target.
+  - All 5 disagreements are Claude being one step stricter. The `route-0.2` adoption is unaffected.
+  - **Adopted (owner):** two scoring rules for future scoring: P, not W, when the method or a key point is right; C, not P, for thin elaboration or a minor omission.
+  - Past scores are unchanged. Re-check after the next scored runs. Details in evaluation-framework.md §4a.
 

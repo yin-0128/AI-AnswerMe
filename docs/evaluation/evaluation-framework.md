@@ -52,6 +52,17 @@ Claude's C/P/W/X scores (`evaluation/answer_scores.py`) are a reading, not groun
 
 **Target** (accuracy-strategy.md S1): 80% or more agreement on at least 20 answers. Below that, Claude's readings are reported as indicative only, and the disagreements show which code boundaries to tighten.
 
+**First check, `val-2026-12-10`** (24 validation answers, from `gen-0.6` and `route-0.2`):
+- Exact agreement 79% (19/24), Cohen's kappa 0.71: one answer short of the target.
+- All 5 disagreements are Claude being one step stricter than the owner: C → P twice, P → W three times. Claude was never more lenient, and every X agreed.
+- Effect on the validation comparison: with the owner's codes, `gen-0.6` gains at most about 3 points and `route-0.2` at least 1. The adoption of `route-0.2` stands.
+
+**Scoring rules adopted from it (owner decision 2026-12-10)**, for Claude's scoring from now on. Past score files are not changed, so earlier comparisons stay consistent.
+1. **P, not W,** when the answer shows the right method or contains a correct key point, even if the final result is wrong or the answer addresses a neighbouring part of the question.
+2. **C, not P,** when the answer covers the key points correctly but elaborates thinly (named rather than discussed) or omits a minor detail such as identifiers.
+
+Repeat the check (another 20 or more answers) after the next scored runs, to confirm 80% or more under these rules.
+
 ## 5. Reporting integrity
 
 - Pilot results are labelled **indicative** and include the sample size.

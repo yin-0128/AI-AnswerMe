@@ -5,6 +5,9 @@ A reviewer reads each answer against the key points and reference answer and giv
     C correct, P partial, W wrong, X abstained although the notes support an answer,
     T cut off (done_reason "length": the answer hit the output limit).
 
+Boundary rules from the owner calibration (evaluation-framework.md §4a, 2026-12-10): P, not W,
+when the method or a key point is right; C, not P, for thin elaboration or a minor omission.
+
 Scores are a reading, not a calibrated rubric (evaluation-framework.md); the file records who
 scored. They are stored next to a run's report as ``<stem>.scores.json``:
 
