@@ -246,6 +246,93 @@ MRR by subject (dense / rerank / rrf):
 - The enriched slides also make prompts slightly longer (median 1,548 against 1,515 tokens), and worked answers run longer.
 - **Decision: not adopted.** `route-0.2` stays the working config. The code, configs and sentence file are kept. The pilot set is small (86 records, single run), so a 3-point gap is within noise, but nothing here shows a gain. Revisit only with a changed prompt (`ctx-0.2`, less repetition of the deck topic) and confirm on the validation split once it has records.
 
+## 5e. TCP/IP miss analysis (`retrieval-0.4`, `eval-all-v0.7`, development, 2026-12-11)
+
+**Why:** TCP/IP is the weakest subject on every split. On test, recall@10 was 0.38 and hit@10 0.55, and the answer score was 43%. This analysis uses development only. Report: `reports/retrieval/20261211-000640-retrieval-0.4-dense-cpuq`. It reproduces §5d exactly: MRR 0.641; TCP/IP MRR 0.581, recall@10 0.606, hit@10 0.731.
+
+**The TCP/IP development data is narrow:** 26 records from one paper (UCCN2243_MAY2025) and only 5 parent questions. Validation has the same shape: 24 records, one paper, 5 parents. Subquestions share their parent's long scenario and figure description, so misses come in clusters, and one fix or failure moves several records at once.
+
+**Misses** (recall@10 below 1). The ranks are those of the required slides.
+
+| Records | Cause | Full query | Subquestion only |
+|---|---|---|---|
+| Q1B (gateway = last usable IP) | The shared VLSM scenario drowns the subquestion | 86 / 88 | **3** / 23 |
+| Q2B (default routes) | Same; the label is an IPv6 slide (`04#p89`, "Similar to IPv4… ::/0") for an IPv4 question | 65 | **7** |
+| Q2A-I/II ("Router R1 configurations") | The subquestion is too short to stand alone and needs the scenario | 19 / 20 | 247 |
+| Q3A-I (IPv6 "Auto Config" address) | Different words: the slides say "EUI-64" and "interface ID"; MAC addresses in the query add noise | 22–196 | 24–233 |
+| Q3A-II, Q3A-III (IPv6 interface and static-route commands) | Command-syntax slides rank below the IPv6 "subnet rule" slides | 8–26 | 11–64 |
+| Q1C (wrong link type in the figure) | Labelled `insufficient_evidence`; the labels point to subnet rule #7 slides | 26+ | 41+ |
+| Q1A-I/II (VLSM plan) | Not a real miss: MRR 1.0, but 15 required pages, so recall@10 is at most 10/15 | — | — |
+| Q5A-II, Q5B-I/II | Partial: one of 2–3 pages at rank 18–20 | — | — |
+
+**Query variants tried (exploratory, development only; scratch script, no code change):**
+
+| Variant | All MRR / recall@10 | TCP/IP MRR / recall@10 |
+|---|---|---|
+| full query (default) | 0.641 / 0.724 | 0.581 / 0.606 |
+| subquestion only | 0.483 / 0.607 | 0.409 / 0.556 |
+| without the parent context (figure text kept) | 0.517 / 0.625 | 0.450 / 0.540 |
+| without the figure text | 0.640 / 0.727 | 0.577 / 0.596 |
+| RRF(full, subquestion only) | 0.608 / 0.673 | 0.590 / 0.575 |
+| RRF(full, without context) | 0.603 / 0.683 | 0.566 / 0.570 |
+| RRF(full, without figure) | 0.646 / 0.730 | 0.581 / 0.606 |
+| full, duplicate pages removed | unchanged | unchanged (only 0.02 duplicate slots per top 10) |
+
+**Findings:**
+- No reordering or fusion of the question's own text helps TCP/IP. When the subquestion is self-contained, the context hurts. When it is short, the context is needed. A fixed rule can't satisfy both. The misses that are left need words that are not in the question at all, such as "EUI-64", `ip route`, or "last usable IP".
+- Earlier results stand: BM25 and hybrid search hurt TCP/IP (§5b), the 0.6B reranker was not adopted (§5c), and enrichment helped TCP/IP recall but lost on generation (§5d).
+- Candidate next experiment: **query rewriting.** The answer model, in fast mode, would write a short search query in lecture-note terms from the subquestion and its scenario. That query would be fused (RRF) with the full query. This is a CLAUDE.md §13.3 candidate. It adds one LLM call (a few seconds) before search and can bring in wrong terms, so it needs its own decision rule fixed before the run, and checks on all three subjects.
+- One labelling question for the owner, with no change made: Q2B (IPv4 default routes) is labelled with the IPv6 default-route slide. Is there an IPv4 default-route slide in the notes?
+
+## 5f. Query rewriting: `retrieval-0.10-rewrite` (development, 2026-12-11)
+
+**Design** (`retrieval/query_rewrite.py`, retriever type `rewrite`):
+- qwen3:8b, thinking off, writes one line of 5–15 search terms in lecture-note vocabulary (`rewrite-0.1`). The input is the same query text the search uses (scenario plus subquestion).
+- That line is searched separately with the same dense index. The two rankings are fused by RRF (60 candidates each, rrf_k 60). An empty rewrite falls back to the plain ranking.
+- Search only: the terms are never shown to the answer model or used as evidence. The prompt contains no reference answers.
+- **Difference from `expand-0.1`** (generation-design.md §3c, no gain on 17 records): terms instead of an invented passage, and fusion instead of appending. A wrong rewrite can add candidates but cannot replace the original ranking.
+- The report keeps each rewrite (`rewritten_query`). The query latency includes the LLM call.
+
+**Decision rule, fixed before the run** (development, against `retrieval-0.4` in §5e):
+1. TCP/IP improves: MRR above 0.581 and recall@10 above 0.606.
+2. No real loss elsewhere: overall MRR and recall@10 at least 0.641 and 0.724, and recall@10 for OOSAD and Operating Systems no more than 0.03 below 0.792 and 0.762 (about one record).
+3. Only if 1 and 2 pass: one development generation run of route-1.1 with this retrieval, cold. Its exam score must not be lower than route-1.1's 59% (Claude's reading), and the probes refused must not fall below route-1.1's 26/29.
+4. Adoption as the default needs the owner's approval. Validation is used only to confirm, once, and is reported as already seen.
+
+**Result** (`reports/retrieval/20261211-003826-retrieval-0.10-rewrite`, same corpus and runtime as §5e):
+
+| | MRR 0.4 → 0.10 | Recall@10 | Hit@10 | Recall@20 |
+|---|---|---|---|---|
+| All (86) | 0.641 → 0.638 | 0.724 → **0.757** | 0.837 → **0.884** | 0.850 → 0.839 |
+| OOSAD (27) | 0.590 → **0.660** | 0.792 → 0.779 | 0.889 → 0.926 | 0.875 → 0.855 |
+| Operating Systems (33) | **0.729** → 0.655 | **0.762** → 0.725 | **0.879** → 0.849 | **0.912** → 0.861 |
+| TCP/IP (26) | 0.581 → 0.594 | 0.606 → **0.773** | 0.731 → **0.885** | 0.745 → 0.794 |
+
+- **TCP/IP gains where §5e predicted:**
+  - NAT/PAT configuration (Q2A-I/II): recall@10 0 → 1.
+  - IPv6 static routes (Q3A-III): 0 → 1.
+  - EUI-64 (Q3A-I): 0 → 0.33.
+  - IPv6 commands (Q3A-II): 0.25 → 0.5.
+  - Packet sniffing and fragmentation: partial → full.
+  - Q1B (last usable IP) and Q2B (default routes) are still missed.
+- **Operating Systems loses:**
+  - The scheduling-figure questions (Q1C-I, Q1C-III: rank 1 → 5 and → out of the top 10).
+  - LRU/LFU (Q3B-I/II).
+  - The semaphore pseudocode (Q5D-II).
+  - The rewrites there are long generic lists ("process scheduling, CPU utilization, … turnaround time formula, …") that pull in neighbouring slides.
+- **Prompt adherence:** the prompt asked for 5–15 terms. Many rewrites list 15–25 terms, and several hit the 80-token limit.
+- **Latency:** query p50 0.49 s → 1.48 s; one extra LLM call per question.
+
+**Decision: not adopted.**
+- Rule 1 passes.
+- Rule 2 fails: overall MRR 0.638 is below 0.641, and Operating Systems recall@10 falls by 0.037, more than the 0.03 allowed.
+- Rule 3, the generation run, is therefore not run.
+- The code and config stay, off by default.
+
+**Possible follow-ups (not started; each needs a new rule fixed in advance):**
+- A shorter, stricter prompt, for example at most 6 terms and the single method being asked about (`rewrite-0.2`).
+- Rewriting only for TCP/IP. This rule would be chosen after seeing these per-subject results, so it would need confirmation on data not used here.
+
 ## 6. Next experiments (one variable each, development split)
 
 1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.

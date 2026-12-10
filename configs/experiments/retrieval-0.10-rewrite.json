@@ -1,0 +1,51 @@
+{
+  "config_version": "retrieval-0.10-rewrite",
+  "notes": "Experiment (retrieval-design.md §5f): retrieval-0.4 plus query rewriting. qwen3:8b (thinking off) writes one line of search terms in lecture-note vocabulary (rewrite-0.1); that line is searched separately and fused with the original query by RRF (60 candidates each). Search only: the rewrite is never evidence. Not the default.",
+  "chunking": {
+    "version": "chunk-page-0.1",
+    "strategy": "page",
+    "max_words": 300
+  },
+  "retriever": {
+    "type": "rewrite",
+    "candidates": 60,
+    "rrf_k": 60,
+    "rewriter": {
+      "prompt_version": "rewrite-0.1",
+      "model": "qwen3:8b",
+      "base_url": "http://127.0.0.1:11434",
+      "keep_alive": "30m",
+      "options": {
+        "temperature": 0,
+        "seed": 1,
+        "num_predict": 80,
+        "num_ctx": 8192
+      }
+    },
+    "base": {
+      "type": "dense",
+      "embedder": {
+        "runtime": "ollama",
+        "model": "qwen3-embedding:0.6b",
+        "base_url": "http://127.0.0.1:11434",
+        "batch_size": 32,
+        "query_instruction": "Given a university exam question, retrieve lecture slides that contain the answer",
+        "query_options": {
+          "num_gpu": 0
+        }
+      }
+    }
+  },
+  "query": {
+    "include_parent_context": true
+  },
+  "evaluation": {
+    "ks": [
+      5,
+      10,
+      20
+    ],
+    "ndcg_k": 10,
+    "split": "development"
+  }
+}

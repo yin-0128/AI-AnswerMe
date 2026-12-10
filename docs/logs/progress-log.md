@@ -625,3 +625,27 @@
   - Probes refused: 39 → 36 of 44. Three near-miss probes were answered with citations that don't support the answer.
 - **Decision:** not adopted under the rule fixed before the runs (at least 38 of 44 probes). The default stays route-1.1; the retry is available but off.
 - Details in generation-design.md §3i.
+
+## 2026-12-11 — TCP/IP retrieval analysis (owner's choice)
+
+- New development baseline: `retrieval-0.4` (MRR 0.641; TCP/IP 0.581, recall@10 0.606). It matches the earlier run exactly.
+- **TCP/IP misses have mixed causes:**
+  - a long shared scenario that drowns self-contained subquestions;
+  - short subquestions that need that scenario;
+  - different words (EUI-64);
+  - command-syntax slides ranked too low.
+- Seven query variants were tried (subquestion only, without context, without the figure, RRF fusions, removing duplicate pages). None improves TCP/IP.
+- **Next candidate:** LLM query rewriting fused with the full query. Not started.
+- Details in retrieval-design.md §5e.
+
+## 2026-12-11 — Query rewriting experiment (owner's choice; not adopted)
+
+- **What it does:** new retriever type `rewrite` (`retrieval/query_rewrite.py`). qwen3:8b writes one line of search terms (`rewrite-0.1`), which is searched separately and fused with the original query by RRF. It is used for search only.
+  - Config: `configs/experiments/retrieval-0.10-rewrite.json`.
+- **Tests:** 7 new; 323 pass; Ruff clean.
+- **Development result:**
+  - TCP/IP recall@10 0.606 → 0.773, hit@10 0.731 → 0.885.
+  - Operating Systems recall@10 0.762 → 0.725, MRR 0.729 → 0.655.
+  - Overall MRR 0.641 → 0.638.
+- **Decision:** not adopted under the rule fixed before the run (no loss above 0.03 in another subject; overall MRR not lower).
+- Details in retrieval-design.md §5f.

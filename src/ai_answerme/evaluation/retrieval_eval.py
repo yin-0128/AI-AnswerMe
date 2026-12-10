@@ -158,6 +158,8 @@ def run_retrieval_eval(
                 "subject_id": record["subject_id"],
                 "question_type": record["question_type"],
                 "query": query,
+                # Search-only rewrite (retriever type "rewrite"); None for other retrievers.
+                "rewritten_query": getattr(index, "last_rewrite", None),
                 "metrics": metrics,
                 "required_pages": sorted(f"{s}#p{p}" for s, p in required),
                 "unreachable_required_pages": sorted(
@@ -208,6 +210,12 @@ def _retriever_summary(cfg: dict) -> str:
         return (
             f"rerank {cfg['reranker']['model']} over top {cfg['candidates']} of "
             f"[{_retriever_summary(cfg['base'])}]{fuse}"
+        )
+    if cfg["type"] == "rewrite":
+        return (
+            f"RRF(k={cfg.get('rrf_k', 60)}, candidates={cfg.get('candidates', 60)}) of "
+            f"[{_retriever_summary(cfg['base'])}] searched with the query and with search "
+            f"terms {cfg['rewriter']['prompt_version']} ({cfg['rewriter']['model']})"
         )
     if cfg["type"] == "dense":
         ctx = (
@@ -271,6 +279,8 @@ def write_report(result: dict, reports_dir: Path, show_top: int = 5) -> Path:
             else f"### {row['record_id']} — MRR {rm['mrr']:.2f}"
         )
         lines.append(f"- Query: {row['query'][:200]!r}")
+        if row.get("rewritten_query"):
+            lines.append(f"- Search terms (rewrite, search only): {row['rewritten_query']!r}")
         lines.append(f"- Required: {', '.join(row['required_pages'])}")
         if row["unreachable_required_pages"]:
             lines.append(

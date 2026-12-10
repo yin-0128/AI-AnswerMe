@@ -103,10 +103,11 @@ def build_retriever(
     embedder: Embedder | None = None,
     reranker: PairScorer | None = None,
     enrichment_root: Path | None = None,
+    query_rewriter=None,
 ):
     """Returns (retriever, info) where info records model versions and embedding work.
-    ``embedder``/``reranker`` overrides are for tests. ``enrichment_root`` holds the context
-    sentences of a dense config with an ``enrichment`` block (enrichment.py)."""
+    ``embedder``/``reranker``/``query_rewriter`` overrides are for tests. ``enrichment_root``
+    holds the context sentences of a dense config with an ``enrichment`` block (enrichment.py)."""
     kind = cfg["type"]
     if kind == "bm25":
         return BM25Index(chunks, k1=cfg["k1"], b=cfg["b"]), {}
@@ -153,6 +154,38 @@ def build_retriever(
             if part_info:
                 info[f"component_{i}_{component['type']}"] = part_info
         return HybridRetriever(parts, cfg["candidates"], cfg.get("rrf_k", 60)), info
+    if kind == "rewrite":
+        # Search with the question and with a model-written line of search terms, fused by
+        # RRF (query_rewrite.py). The rewrite is search-only, never evidence.
+        from ai_answerme.retrieval.query_rewrite import (
+            REWRITE_PROMPTS,
+            LLMQueryRewriter,
+            RewriteFusionRetriever,
+        )
+
+        base, base_info = build_retriever(
+            cfg["base"], chunks, cache_root, chunking_version, embedder, None, enrichment_root
+        )
+        rw = cfg["rewriter"]
+        if rw["prompt_version"] not in REWRITE_PROMPTS:
+            raise ValueError(f"unknown query rewrite prompt: {rw['prompt_version']}")
+        if query_rewriter is None:
+            from ai_answerme.generation.llm import OllamaChat
+
+            options = {"temperature": 0, "seed": 1, "num_predict": 80, **(rw.get("options") or {})}
+            generator = OllamaChat(
+                rw["model"],
+                rw.get("base_url", "http://127.0.0.1:11434"),
+                options,
+                False,  # thinking off: a line of terms needs no reasoning
+                rw.get("keep_alive"),
+            )
+            query_rewriter = LLMQueryRewriter(generator, rw["prompt_version"])
+        info = {"base": base_info, "rewriter": rw}
+        retriever = RewriteFusionRetriever(
+            base, query_rewriter, cfg.get("candidates", 60), cfg.get("rrf_k", 60)
+        )
+        return retriever, info
     if kind == "rerank":
         base, base_info = build_retriever(
             cfg["base"], chunks, cache_root, chunking_version, embedder, None, enrichment_root
