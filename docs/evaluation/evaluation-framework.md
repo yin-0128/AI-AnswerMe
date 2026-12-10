@@ -61,7 +61,41 @@ Claude's C/P/W/X scores (`evaluation/answer_scores.py`) are a reading, not groun
 1. **P, not W,** when the answer shows the right method or contains a correct key point, even if the final result is wrong or the answer addresses a neighbouring part of the question.
 2. **C, not P,** when the answer covers the key points correctly but elaborates thinly (named rather than discussed) or omits a minor detail such as identifiers.
 
-Repeat the check (another 20 or more answers) after the next scored runs, to confirm 80% or more under these rules.
+Repeat the check (another 20 or more answers) after the next scored runs, to confirm 80% or more under these rules. **Second check, `test-2026-12-10`** (24 test answers, `route-1.1`): 83% exact, kappa 0.78, so the target is met. Claude was still never more lenient than the owner. The owner's codes are a second reading, not ground truth; they are reported alongside Claude's, not instead of them.
+
+### 4b. Final held-out test run: protocol (fixed 2026-12-10, before any test answer was generated)
+
+The test split is used **once**, to report the result of the configuration chosen on development and validation. Nothing is tuned on it.
+
+- **Configuration, frozen:**
+  - generation `configs/generation.json` = `route-1.1` (routing `route-1.0` plus the abstention check `check-0.2`);
+  - retrieval `retrieval-0.4-dense-cpuq`;
+  - qwen3:8b on Ollama 0.40.21 with flash attention and the q8 KV cache;
+  - corpus `b34c34a1e4e3`.
+
+  The git commit is recorded in the result.
+- **Data:**
+  - Test papers UCCD2003_MAY2026, UCCD2103_DECEMBER2025 and UCCN2243_MAY2026, prepared like validation: Claude transcribes the questions, labels the relevant slides and drafts reference answers from the cited slides only; the owner reviews and verifies every record.
+  - Exact repeats of development or validation questions are excluded with the owner's approval (dataset-governance.md §4). The result is built as dataset `eval-all-v0.7`.
+  - The 6 test abstention probes (`probes.jsonl`, verified).
+- **Runs**, once each, cold, in this order:
+  1. `eval_retrieval.py --split test --allow-test`;
+  2. `eval_generation.py --split test --allow-test --cold`;
+  3. `eval_abstention.py --split test --allow-test --cold`.
+
+  A run that fails for a technical reason (crash, Ollama down) may be repeated unchanged; the failure is reported.
+- **Scoring:** Claude's reading with the adopted rules (§4a): C / P / W / X / T, score = (C + P/2) / n.
+  - The owner also scores a blind, stratified sample of 24 test answers (`scripts/calibration_sheet.py`).
+  - The headline reports both numbers, and their agreement, separately.
+- **Reported:**
+  - score overall, by subject and by question type;
+  - abstentions: correct and false on exam records, missed on probes;
+  - retrieval: MRR, recall@10, hit@10;
+  - latency p50 and max.
+
+  Development (59.3%) and validation (55.5%) are shown for context only. Pilot-sized: indicative, not statistically strong.
+- **Result (2026-12-10):** test 55.1% (Claude's reading). Probes: 5 of 6 refused. Retrieval MRR 0.579, recall@10 0.691. Details in [generation-design.md §3h](../design/generation-design.md). The owner's blind sample (`reports/calibration/test-2026-12-10`): exact agreement 83%, kappa 0.78. 3 of the 4 disagreements are owner P vs Claude W. The fourth is a code-definition case: a correct decline of an insufficient-evidence record.
+- **After the run:** no configuration change is justified by test results. Any later change needs new held-out questions to be evaluated fairly. Failures found on test are reported, not fixed against the test set.
 
 ## 5. Reporting integrity
 

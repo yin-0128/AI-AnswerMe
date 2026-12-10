@@ -350,6 +350,79 @@ On NONE the system refuses with a fixed message and the answer model is not call
 
 **Decision (owner, 2026-12-10):** adopted. `configs/generation.json` is now `route-1.1`: `route-1.0` plus `"abstention_check": {"prompt_version": "check-0.2"}`, the same settings as `configs/experiments/route-1.1-check.json`.
 
+### 3h. Final held-out test run (`route-1.1`, `eval-all-v0.7`, test, 78 records; 2026-12-10)
+
+Protocol: evaluation-framework.md §4b, fixed before any test answer was generated.
+- Code: commit `b30112e`. Corpus: `b34c34a1e4e3`.
+- Runtime: qwen3:8b Q4_K_M on Ollama 0.40.21, own server with flash attention and the q8 KV cache.
+- Each run was done once, cold, with no technical failures and no reruns.
+- Reports:
+  - `reports/retrieval/20261210-184032-retrieval-0.4-dense-cpuq`;
+  - `reports/generation/20261210-200406-route-1.1`;
+  - `reports/abstention/20261210-200505-route-1.1-probes`.
+
+**Answer score (Claude's reading, adopted rules §4a):**
+
+| Split | Records | C | P | W | X | T | Score |
+|---|---|---|---|---|---|---|---|
+| Development (context) | 86 | | | | | | 59.3% |
+| Validation (context) | 82 | | | | | | 55.5% |
+| **Test** | **78** | **29** | **28** | **9** | **6** | **6** | **55.1%** |
+
+| Test by | Score |
+|---|---|
+| OOSAD (24) | 75% |
+| Operating Systems (33) | 48% |
+| TCP/IP (21) | 43% |
+| explanation (18) / comparison (2) / short answer (23) | 78% / 75% / 59% |
+| diagram (11) / calculation (24) | 50% / 35% |
+| fast route (39) / worked route (39) | 64% / 46% |
+
+**Second reading: the owner's blind sample** (24 answers, stratified; `reports/calibration/test-2026-12-10`). Neither reading is ground truth: the owner's codes are a second reading, not an official marking.
+- **Agreement:** exact 83% (20/24), Cohen's kappa 0.78. This meets the 80% target (validation check: 79%, kappa 0.71).
+- **Three disagreements are P (owner) vs W (Claude).** Claude is again the stricter reader, in the same direction as on validation:
+  - OOSAD Q2B: lists RUP facts instead of its three characteristics;
+  - OS Q2A-II: generic CFS description, no time slices;
+  - OS Q1A-V: Ready → Blocked instead of Running → Blocked.
+- **One is a code definition: TCP/IP Q1C (owner X, Claude C).** It is the `insufficient_evidence` record, and declining it is the expected behaviour. X is defined as "abstained although the notes support an answer", and earlier runs scored a correct decline C. The sheet does not show that the record has no reference answer, which probably explains the X.
+- **Effect on the headline:** with the owner's codes on these four items, the test score is 55.8% (Q1C as X) or 57.1% (Q1C as C), against 55.1%. The overall picture does not change.
+
+**Abstention:**
+- **Exam records:**
+  - The one `insufficient_evidence` record (TCP/IP Q1C, the figure-only link question) was correctly declined.
+  - 6 answerable questions were declined (X). The check refused none of them; all came from the answer model.
+  - 4 of the 6 are applied questions whose data is in the question itself: Banker's table, semaphore trace ×2, decision table. The model said the figure or table was "not in the excerpts".
+  - The other 2 are IPv6 tunnelling and an IPv6 address calculation.
+- **Probes:** 5 of 6 refused. The one counted as missed (TCPIP-11, HTTP/2 multiplexing) did decline in prose ("cannot be answered based on the provided excerpts"), but without the INSUFFICIENT EVIDENCE marker, so the detector did not count it. Under the protocol it is reported as missed.
+
+**Retrieval (`retrieval-0.4`):**
+
+| Split | MRR | Recall@10 | Hit@10 |
+|---|---|---|---|
+| Development (86) | 0.640 | 0.724 | — |
+| Validation (82) | 0.630 | 0.660 | — |
+| **Test (77 answerable)** | **0.579** | **0.691** | **0.857** |
+| Test OOSAD / OS / TCP/IP | 0.634 / 0.603 / 0.473 | 0.711 / 0.866 / 0.379 | 0.917 / 1.0 / 0.55 |
+
+**Latency:**
+- Overall p50 11.3 s, max 288 s.
+- Fast route p50 5.8 s; worked route p50 54.6 s.
+- 6 answers were cut off at the output limit, all on the worked route.
+
+**Reading:**
+- The test score (55%) matches validation (55.5%) and is a few points under development (59%). The chosen configuration was not fitted to the earlier splits beyond what a held-out set reveals.
+- The same pattern holds as before:
+  - explanation and short-answer questions are mostly right;
+  - calculations and diagrams are mostly partial;
+  - on development, most imperfect answers had a relevant slide in context, so the limit was the 8B model's reasoning. This was not re-analysed on test (context recall 0.66 overall).
+- **TCP/IP retrieval is the clearest weak point on test** (recall@10 0.38, hit@10 0.55). That lines up with the lowest subject score.
+- **Limits:**
+  - Pilot-sized: 78 records, indicative only.
+  - The reference answers were drafted by Claude and verified by the owner.
+  - The scores are Claude's reading. The owner's blind sample agrees 83%, with the owner slightly more lenient.
+
+**No configuration change follows from this run.** The findings above (the false abstentions on question-supplied data, the unmarked refusal, TCP/IP retrieval) are recorded as candidate work. Testing any fix needs new held-out questions, not this test set.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

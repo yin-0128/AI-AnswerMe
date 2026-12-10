@@ -1,11 +1,15 @@
 {
-  "config_version": "1.1",
+  "config_version": "1.2",
   "approved": "2026-12-06",
-  "notes": "Paper-level split assignment approved by the project owner (dataset-governance.md §4). Changing a split requires approval and a dataset version bump. 1.1 (owner-approved 2026-12-10): exclusions for validation questions that repeat a development question word for word.",
+  "notes": "Paper-level split assignment approved by the project owner (dataset-governance.md §4). Changing a split requires approval and a dataset version bump. 1.1 (owner-approved 2026-12-10): exclusions for validation questions that repeat a development question word for word. 1.2 (owner-approved 2026-12-10): exclusions for test questions that repeat a development or validation question word for word.",
   "exclusions": {
     "UCCD2103_MAY2025-Q2A-III": "exact repeat of development UCCD2103_MAY2024-Q2A-III (owner decision 2026-12-10)",
     "UCCD2103_MAY2025-Q5C-I": "exact repeat of development UCCD2103_MAY2024-Q5D-I (owner decision 2026-12-10)",
-    "UCCN2243_OCTOBER2025-Q4A-III": "exact repeat of development UCCN2243_MAY2025-Q4A-III (owner decision 2026-12-10)"
+    "UCCN2243_OCTOBER2025-Q4A-III": "exact repeat of development UCCN2243_MAY2025-Q4A-III (owner decision 2026-12-10)",
+    "UCCD2103_DECEMBER2025-Q1B-I": "exact repeat of validation UCCD2103_MAY2025-Q1B-I (owner decision 2026-12-10)",
+    "UCCN2243_MAY2026-Q4A-III": "exact repeat of development UCCN2243_MAY2025-Q4A-III (owner decision 2026-12-10)",
+    "UCCN2243_MAY2026-Q4B": "exact repeat of validation UCCN2243_OCTOBER2025-Q4B (owner decision 2026-12-10)",
+    "UCCN2243_MAY2026-Q4C": "exact repeat of validation UCCN2243_OCTOBER2025-Q4C (owner decision 2026-12-10)"
   },
   "subjects": {
     "oosad": {

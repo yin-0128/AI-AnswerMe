@@ -572,3 +572,33 @@
   - Rebuilt with a full cached run (`reports/ingestion/20261210-180350.md`); no file was re-parsed, and all 41 documents are byte-identical (SHA-256 before and after).
   - **Corpus label mapping:** `a24541bf84af` (old two-subject manifest, 28 files listed) and `b34c34a1e4e3` (all 41 files) are the **same documents**. Every report before 2026-12-10 18:03 that shows `a24541bf84af` used all 41 documents. The old manifest is kept as `data/processed/corpus_manifest.a24541bf84af.json.bak`.
 
+
+## 2026-12-10 — Final held-out test run (owner's request)
+
+- **Protocol fixed first:** evaluation-framework.md §4b, before any test answer was generated. Config frozen: `route-1.1`, `retrieval-0.4`, corpus `b34c34a1e4e3`, commit `b30112e`.
+- **Test data:**
+  - 3 test papers (UCCD2003_MAY2026, UCCD2103_DECEMBER2025, UCCN2243_MAY2026) transcribed, labelled and drafted by Claude.
+  - **Owner reviewed and accepted all drafts**; verified by kow.
+  - 4 exact repeats of development or validation questions excluded (owner decision; dataset-governance.md §4; `configs/evaluation_dataset.json` 1.2).
+  - Dataset `eval-all-v0.7`: test 78 records (77 verified, 1 insufficient_evidence).
+- **Runs**, once each, cold, with no failures or reruns: retrieval, then generation, then the 6 test probes.
+- **Results (Claude's reading; pilot-sized, indicative only):**
+  - Test **55.1%**: development 59.3%, validation 55.5%.
+  - By subject: OOSAD 75%, OS 48%, TCP/IP 43%. By route: fast 64%, worked 46%.
+  - Abstention:
+    - the one insufficient-evidence record was declined;
+    - 6 false abstentions, all from the answer model (the check refused none), mostly where the needed data is in the question itself;
+    - probes: 5 of 6 refused. The sixth declined in prose without the marker, so it is counted as missed.
+  - Retrieval: MRR 0.579, recall@10 0.691, hit@10 0.857. TCP/IP is weak: recall@10 0.38.
+  - Latency: p50 11.3 s, max 288 s. 6 worked answers were cut off.
+  - Details in generation-design.md §3h.
+- **Owner blind sample** (24 answers, `reports/calibration/test-2026-12-10`):
+  - Exact agreement 83%, kappa 0.78; the 80% target is met.
+  - 3 disagreements: owner P vs Claude W.
+  - 1 code-definition case (TCP/IP Q1C, a correct decline: owner X, Claude C).
+  - With the owner's codes, the test score is 55.8–57.1%.
+  - The owner notes their codes are a second reading, not ground truth.
+- **No configuration change follows from test results.** The findings are candidates that need new held-out questions:
+  - false abstentions on question-supplied data;
+  - the detector missing an unmarked refusal;
+  - TCP/IP retrieval.
