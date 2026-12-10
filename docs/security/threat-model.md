@@ -1,6 +1,6 @@
 # Threat Model
 
-**Status:** Reviewed in Phase 6 hardening · **Last updated:** 2026-12-10
+**Status:** Reviewed in Phase 6 hardening · **Last updated:** 2026-12-11
 
 ## 1. Deployment assumption (MVP)
 
@@ -29,6 +29,8 @@ Single user, one local Windows machine. The UI and API bind to `127.0.0.1` only,
 | T8 | Secrets leaked in logs or Git | `.env` ignored; settings never log secret values; `.env.example` placeholders only | Review |
 | T9 | Sensitive content in logs | Log IDs, counts and timings, not full document text or full prompts (debug-level only, local) | Review |
 | T10 | Dependency compromise or known vulnerabilities | Minimal dependencies; security floors for vulnerable indirect dependencies in `pyproject.toml`; `pip-audit` locally and in CI, blocking | CI: `pip-audit` on PyPI packages, plus a version-number audit of the CPU torch wheels |
+| T12 | Student app reachable from the network, or reporting usage to a third party (Streamlit listens on all interfaces and sends usage statistics unless configured) | `.streamlit/config.toml` (2026-12-11): `server.address = 127.0.0.1`, `gatherUsageStats = false`, headless, error details and developer toolbar hidden, file-watch reruns off, 1 MB upload cap. The app must be started from the project root to read it | `test_streamlit_config.py`: local binding, statistics off, hidden details, every key a real Streamlit option. Manual check 2026-12-11: `netstat` shows `127.0.0.1:8501` only |
+| T13 | Data leak through rendered answers: injected slide text makes the model write a Markdown image whose URL the browser fetches on display | The presenter shows images, inline links and link definitions in answers as plain text and warns the student (2026-12-11). HTML stays escaped (`unsafe_allow_html` never used). Citation labels like `[S1]` are untouched | `test_ui_presenter.py`: 5 forms; none of 1,473 stored answers is changed |
 | T11 | Unbounded OCR or LLM resource use | Page caps for OCR; request timeouts (answer model 600 s, embeddings 120 s); `num_predict` and `num_ctx` in every generation config | `test_hardening.py`: every generation config bounded, default routes resolve, finite client timeouts |
 
 ## 4. Out of scope (MVP)

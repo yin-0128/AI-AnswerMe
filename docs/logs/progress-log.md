@@ -662,3 +662,23 @@
 - **Cause:** the model padded to 6 terms with related methods (LRU → LFU, FIFO, optimal).
 - **Correction to the previous entry:** `rewrite-0.1`'s prompt examples came from the development misses, so its TCP/IP gain is likely partly an artefact.
 - **Decision:** not adopted. Query rewriting with qwen3:8b is stopped. Details in retrieval-design.md §5g.
+
+## 2026-12-11 — Deployment preparation (Phase 6; owner's choice)
+
+- **Hardening, test first:**
+  - `.streamlit/config.toml` (T12): Streamlit listened on every network interface unless `--server.address` was passed, and sent usage statistics by default. It now binds to 127.0.0.1 only, sends no statistics, runs headless, and hides error details and developer tools.
+    - Checked by hand: `netstat` shows `127.0.0.1:8501` only, and the health endpoint answers.
+  - The presenter shows Markdown images and links in answers as text and warns the student (T13: a fetched image URL could leak data if slide text steered the model). None of 1,473 stored answers changes.
+  - 10 new tests; 335 pass; Ruff clean.
+- **Resource benchmark** (`scripts/benchmarks/app_resources.py`, five questions written for it, none from an evaluation split):
+  - Fast answers 3–6 s; a cold start 12.6 s.
+  - Worked answer 145 s.
+  - Two students at once are served in turn.
+  - GPU peak 7.1 of 8 GB; Ollama RAM 2.4 GB.
+- **Clean install:**
+  - A fresh clone of `088960d` in a new Python 3.12 environment installed and passed Ruff, 325 tests and `pip-audit` (no known vulnerabilities).
+  - Finding: without the CUDA step, pip pulls torch 2.15.0 (CPU), against 2.14.1 locally. Documented as a re-ingestion risk.
+- **Docs:**
+  - setup-and-deployment.md: the runbook for a new machine (§6), measured resources (§7), known limitations (§8), and the app started from the project root.
+  - threat-model.md T12 and T13.
+  - README setup.

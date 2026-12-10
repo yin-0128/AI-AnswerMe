@@ -15,11 +15,13 @@ Course materials are private and are **not** included in this repository.
 ## Development Setup
 
 ```bash
-python -m venv .venv
+py -3.12 -m venv .venv
 .venv\Scripts\activate        # Windows (use source .venv/bin/activate on Linux/macOS)
-pip install -e .[dev]
+pip install -c constraints.txt -e ".[dev,ui]"
 ruff check . && pytest
 ```
+
+`constraints.txt` pins the exact versions the stored corpus was parsed with. For GPU ingestion, a new machine and the student app (`streamlit run src/ai_answerme/ui/streamlit_app.py`, from the project root), see the runbook in [setup-and-deployment.md](docs/operations/setup-and-deployment.md) §6. Measured speed and memory are in §7, and known limitations in §8.
 
 Private course materials go in `data/raw/` (ignored by Git). See [docs/development/development-workflow.md](docs/development/development-workflow.md) and [docs/operations/setup-and-deployment.md](docs/operations/setup-and-deployment.md) (what to install per phase, backups).
 

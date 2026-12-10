@@ -1,0 +1,24 @@
+# Student app settings (docs/operations/setup-and-deployment.md §4, threat-model.md §1).
+# Streamlit reads this file when started from the project root.
+
+[server]
+# Local only: without this Streamlit listens on every network interface.
+address = "127.0.0.1"
+port = 8501
+# No browser auto-open and no first-run e-mail prompt; open http://127.0.0.1:8501 yourself.
+headless = true
+# The app takes no uploads (course material is ingested offline by the owner).
+maxUploadSize = 1
+# Don't rerun the app when source files change (a running app is not a dev session).
+runOnSave = false
+fileWatcherType = "none"
+
+[browser]
+# Don't send usage statistics to Streamlit.
+gatherUsageStats = false
+serverAddress = "127.0.0.1"
+
+[client]
+# Hide developer options (rerun/clear cache/settings) from students.
+toolbarMode = "viewer"
+showErrorDetails = "none"

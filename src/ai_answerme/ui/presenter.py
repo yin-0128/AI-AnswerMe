@@ -6,6 +6,7 @@ Pure functions with no Streamlit import, so the display rules are unit-tested
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 
 from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
@@ -13,6 +14,23 @@ from ai_answerme.generation.llm import GenerationError
 from ai_answerme.retrieval.embeddings import EmbeddingError
 
 EXCERPT_WORDS = 40
+
+# Threat model T5: text in a slide could steer the model into writing a Markdown image, which
+# the browser would fetch from an outside address when the answer is shown (a known way to leak
+# data from RAG apps). Answers are shown with images and inline links as plain text. Citation
+# labels such as [S1] or [S2][S3] have no URL and are untouched; raw HTML is already escaped
+# by Streamlit (unsafe_allow_html is never used).
+_IMAGE = re.compile(r"!\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])")
+_LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
+_REF_DEF = re.compile(r"^[ \t]*\[[^\]]+\]:[ \t]*\S+.*$", re.MULTILINE)
+
+
+def neutralise_links(text: str) -> tuple[str, bool]:
+    """Returns (text without Markdown images, inline links or link definitions, changed)."""
+    out = _IMAGE.sub(lambda m: f"[image removed: {m[1]}]" if m[1] else "[image removed]", text)
+    out = _LINK.sub(lambda m: m[1], out)
+    out = _REF_DEF.sub("", out)
+    return out, out != text
 
 
 @dataclass(frozen=True)
@@ -55,9 +73,12 @@ def present(answer: GeneratedAnswer) -> AnswerView:
         )
     if answer.timing.get("done_reason") == "length":
         warnings.append("The answer was cut off before it finished (output length limit).")
+    text, removed = neutralise_links(answer.text)
+    if removed:
+        warnings.append("An image or link in the answer was removed and is shown as text.")
     seconds = answer.timing.get("total_seconds")
     return AnswerView(
-        text=answer.text,
+        text=text,
         cited=[_source(e) for e in answer.cited_evidence],
         uncited=[_source(e) for e in answer.evidence if e.label not in cited_set],
         insufficient=answer.insufficient_evidence,
