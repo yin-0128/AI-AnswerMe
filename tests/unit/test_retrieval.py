@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 
@@ -59,7 +59,7 @@ def _doc(subject: str, stem: str, pages: dict[int, list[tuple[str, str]]]) -> So
         page_count=max(pages),
         parser="test",
         parser_config_version="t",
-        ingested_at=datetime(2026, 1, 1, tzinfo=timezone.utc),
+        ingested_at=datetime(2026, 1, 1, tzinfo=UTC),
         elements=elements,
     )
 

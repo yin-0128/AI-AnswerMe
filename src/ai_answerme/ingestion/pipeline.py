@@ -13,7 +13,7 @@ import hashlib
 import json
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from importlib.metadata import version
 from pathlib import Path
 
@@ -203,7 +203,7 @@ class IngestionPipeline:
             page_count=page_count,
             parser=parser,
             parser_config_version=self.cache_key(fmt),
-            ingested_at=datetime.now(timezone.utc),
+            ingested_at=datetime.now(UTC),
             elements=elements,
             pages=page_summaries(elements, page_count, self.config["low_text_chars"]),
             dropped_notes=dropped,

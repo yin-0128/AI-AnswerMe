@@ -517,3 +517,30 @@
 - **CI:** `.github/workflows/ci.yml` runs Ruff lint and format, pytest, and pip-audit (report-only), on Python 3.10 and 3.12, with CPU PyTorch.
 - **Docs:** threat model (status, tests per threat, §5 known gaps), development workflow (CI), setup table.
 
+## 2026-12-10 — Python 3.12 upgrade; dependency audit cleared (owner decision)
+
+- **Environment:** Python 3.12.10 installed (user scope). New `.venv` on 3.12 with CUDA PyTorch 2.14.1+cu130. The 3.10 venv is kept as `.venv-py310`, ignored by Git and Ruff.
+- **Audit fixes:**
+  - `streamlit` 1.65.0 → 1.68.0, because 1.65.0 capped pillow below 13. This is the only direct dependency change.
+  - Security floors `pillow>=13.0` and `filelock>=4.3`; build `setuptools>=84.1`.
+  - `pip-audit`: **no known vulnerabilities** (was 89). The CUDA torch builds are not on PyPI; their version numbers were audited separately: none.
+- **Code:** `requires-python >=3.12`, Ruff target `py312`. Two `timezone.utc` → `datetime.UTC` fixes from Ruff UP017.
+- **CI:**
+  - Python 3.12 only; the audit is now blocking, plus a torch version-number audit.
+  - CPU torch pinned to 2.14.1; installs with `-c constraints.txt`.
+  - Actions moved to checkout@v5 and setup-python@v6 (Node 24).
+- **Finding: parser drift.** A fresh install pulled `docling` 2.157.0 and `rapidocr` 3.10.1. Re-parsing the 41 lecture-note files with them changed all 41 against the stored corpus:
+  - OCR text on 30 slides;
+  - figure positions on every TCP/IP file;
+  - tcpip_notes_07 went from 311 to 295 elements.
+
+  The new environment therefore uses the old environment's exact versions, except the security fixes and streamlit. These are saved in the new `constraints.txt` and used by setup and CI. A parser upgrade is a separate change: it needs a re-ingest, new baselines and owner approval (setup-and-deployment.md).
+- **Verification on 3.12:**
+  - Ruff clean; 277 tests pass.
+  - Re-parse of the 41 files with the pinned parsers, into a scratch folder: 39 identical. 2 (tcpip_notes_05, tcpip_notes_10) differ only in 7 figure/table boxes by under 0.03 pt, with text identical. Probably GPU rounding; retrieval does not use boxes.
+  - Validation retrieval (`retrieval-0.4`) matches the earlier report line for line (MRR 0.630, nDCG@10 0.565).
+  - One real question through `scripts/ask.py`: fast route, 9.7 s, 45 tokens/s, 5 valid citations.
+  - The Streamlit 1.68 app starts and reports healthy.
+- **Finding: Ollama settings affect retrieval.** An `ollama serve` started from a shell opened before the user environment variables existed ran without flash attention. Validation MRR dropped to 0.606 (12 records moved a rank or two) in both the 3.10 and 3.12 environments. Restarting with the settings restored 0.630. Noted in setup-and-deployment.md §4.
+- **Open issue (not changed):** `corpus_manifest.json` lists only the files of the last ingestion run. The stored one came from a two-subject run: 28 files, label `a24541bf84af`, while all 41 documents are present and used. Retrieval reports carry that label. A fix (a manifest over all stored documents) would change the label and needs a decision.
+

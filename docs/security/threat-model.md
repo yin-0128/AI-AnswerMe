@@ -28,7 +28,7 @@ Single user, one local Windows machine. The UI and API bind to `127.0.0.1` only,
 | T7 | Private materials pushed to a remote | `.gitignore` for `data/raw`, `data/evaluation`, etc.; check `git status` before the first push | `git check-ignore` check |
 | T8 | Secrets leaked in logs or Git | `.env` ignored; settings never log secret values; `.env.example` placeholders only | Review |
 | T9 | Sensitive content in logs | Log IDs, counts and timings, not full document text or full prompts (debug-level only, local) | Review |
-| T10 | Dependency compromise or known vulnerabilities | Minimal dependencies; `pip-audit` locally and in CI (report-only, see §5) | CI |
+| T10 | Dependency compromise or known vulnerabilities | Minimal dependencies; security floors for vulnerable indirect dependencies in `pyproject.toml`; `pip-audit` locally and in CI, blocking | CI: `pip-audit` on PyPI packages, plus a version-number audit of the CPU torch wheels |
 | T11 | Unbounded OCR or LLM resource use | Page caps for OCR; request timeouts (answer model 600 s, embeddings 120 s); `num_predict` and `num_ctx` in every generation config | `test_hardening.py`: every generation config bounded, default routes resolve, finite client timeouts |
 
 ## 4. Out of scope (MVP)
@@ -37,14 +37,16 @@ Authentication, multi-tenant isolation, network attackers, at-rest encryption. T
 
 ## 5. Known gaps and open decisions (2026-12-10)
 
-- **T10, known vulnerabilities:** `pip-audit` reports 89 findings in three indirect dependencies:
-  - `pillow` 12.3.0 (42), used by python-pptx, docling and streamlit for images;
-  - `filelock` 4.1.0 (44), cache locks;
-  - `soupsieve` 2.10 (3), HTML selectors.
-
-  Every fixed release needs **Python 3.11 or newer**; the project runs on 3.10.
-  - **Open owner decision:** upgrade the environment to Python 3.11 or 3.12. This means rebuilding the venv with CUDA PyTorch, then re-checking ingestion output and the baselines. The CI 3.12 job shows whether the test suite is ready.
-  - **Interim risk:** low. The pillow issues need a malicious image inside a document, and the corpus is the owner's approved lecture notes. soupsieve and filelock do not handle untrusted input here.
-  - Until the decision, the CI audit is report-only.
+- **T10, known vulnerabilities: resolved 2026-12-10.** `pip-audit` reported 89 findings in `pillow` 12.3.0, `filelock` 4.1.0 and `soupsieve` 2.10, all indirect. Every fix needed Python 3.11 or newer.
+  - **Owner decision:** the project moved to **Python 3.12**.
+    - Upgraded `streamlit` 1.65.0 → 1.68.0, because 1.65.0 capped pillow below 13.
+    - Added the security floors `pillow>=13.0` and `filelock>=4.3`, and build `setuptools>=84.1`.
+    - Result: now `pillow` 13.0.0, `filelock` 4.4.2, `soupsieve` 4.1.4, `setuptools` 84.2.1. `pip-audit`: no known vulnerabilities.
+  - **CUDA torch:** pip-audit skips the CUDA `torch`/`torchvision` builds because they are not on PyPI. Their version numbers (2.14.1 / 0.29.1) were audited separately: none found.
+  - **Checks after the upgrade:**
+    - 277 tests pass;
+    - re-parsing the 41 lecture-note files with the pinned parser versions (`constraints.txt`): 39 identical; 2 differ only in sub-point figure positions, text identical (progress log);
+    - the validation retrieval run matches the earlier report line for line.
+  - **CI:** the audit is now blocking.
 - **T1, parse timeout:** a hung parser (Docling or python-pptx on a crafted file) would block an ingestion run. Enforcing a timeout needs each parse in a separate process. It is deferred because ingestion is an offline, owner-run step on approved files. Revisit before accepting uploads from anyone else.
 

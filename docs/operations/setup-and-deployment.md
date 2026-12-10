@@ -8,10 +8,17 @@ Install things **when the phase needs them**, not all at once. Each Python packa
 
 | Tool | Status (2026-12-06) | Purpose |
 |---|---|---|
-| Python 3.10+ | Installed (3.10.11) | Everything |
+| Python 3.12+ | Installed (3.12.10, 2026-12-10; 3.10.11 before) | Everything. The old 3.10 venv is kept as `.venv-py310` (ignored by Git and Ruff) until the owner deletes it |
 | Git | Installed (2.53) | Version control |
 | GitHub CLI `gh` | Installed (2.93), logged in as `yin-0128` | Run `gh auth setup-git` once so `git push` uses this login (otherwise the Windows credential manager asks to sign in) |
-| Project venv | Created (`.venv`) | `python -m venv .venv` → `.venv\Scripts\activate` → `pip install -e .[dev]`, then the CUDA PyTorch step in §2 |
+| Project venv | Created (`.venv`) | `py -3.12 -m venv .venv` → `.venv\Scripts\activate` → the CUDA PyTorch step in §2 → `pip install -c constraints.txt -e .[dev,ui,rerank,bench]`. `constraints.txt` holds the exact versions of the working environment; without it pip picks the newest docling/rapidocr, which parse the notes differently from the stored corpus (see the note below this table) |
+
+**Parser versions are part of the corpus.** The stored corpus was parsed with `docling` 2.156.0 and `rapidocr` 3.10.0. A fresh install without `constraints.txt` on 2026-12-10 pulled `docling` 2.157.0 and `rapidocr` 3.10.1. Re-parsing with them changed all 41 lecture-note files:
+- OCR text on 30 slides;
+- figure positions on every TCP/IP file;
+- the element count of some files (tcpip_notes_07: 311 → 295).
+
+Upgrading a parser is therefore its own change. It needs a re-ingest, new retrieval and generation baselines, and owner approval. Regenerate `constraints.txt` (`pip freeze --exclude-editable`, without torch/torchvision) only together with such a change or a security fix.
 
 ## 2. By phase
 
@@ -21,7 +28,7 @@ Install things **when the phase needs them**, not all at once. Each Python packa
 | 2 Ingestion | `docling`, `python-pptx` (installed via `pip install -e .[dev]`); `pymupdf` only for benchmarks (`.[bench]`) | **GPU (installed 2026-12-07):** replace the CPU PyTorch with the CUDA build, about 7.5× faster for Docling (ADR-0006): `pip install --force-reinstall --no-deps "torch==2.14.1+cu130" "torchvision==0.29.1+cu130" --index-url https://download.pytorch.org/whl/cu130`. Check with `python -c "import torch; print(torch.cuda.is_available())"`. A plain `pip install` may put the CPU build back; re-run this if so. |
 | 3 Retrieval | No new Python package (BM25 in-house, numpy exact search, no vector database per ADR-0005). Ollama with `ollama pull qwen3-embedding:0.6b`; use `http://127.0.0.1:11434` | Done 2026-12-07 |
 | 4 Generation | Ollama (installed, 0.30.11) plus an answer model, e.g. a Qwen3 8B 4-bit tag via `ollama pull …` | Check the exact model tags at install time; record them in the experiment config |
-| 5 UI/API | `pip install -e .[ui]` (streamlit 1.65.0, pinned); later `fastapi`, `uvicorn` | Installed 2026-12-10; see §4 |
+| 5 UI/API | `pip install -e .[ui]` (streamlit 1.68.0, pinned; 1.65.0 until 2026-12-10, which capped pillow below the fixed 13.0); later `fastapi`, `uvicorn` | Installed 2026-12-10; see §4 |
 | 6 Hardening | `pip-audit` (in the `dev` extra); optional Docker Desktop | CI via GitHub Actions (`.github/workflows/ci.yml`), added 2026-12-10; see development-workflow.md |
 
 ## 3. Backup
@@ -59,6 +66,8 @@ streamlit run src/ai_answerme/ui/streamlit_app.py --server.address 127.0.0.1 -- 
   - The worked route uses a 16k context, which fits on the 8 GB GPU only with `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`. Without them the model spills to the CPU: one test took 371 s.
   - These two are set as **Windows user environment variables** (owner decision 2026-12-10), so the Ollama desktop app and `ollama serve` both use them.
   - Ollama reads them only at start, so quit and restart Ollama after changing them.
+  - A terminal or editor opened before the variables were set does not have them, and neither does an `ollama serve` started from it. Check the server log's `server config` line for `OLLAMA_FLASH_ATTENTION:true OLLAMA_KV_CACHE_TYPE:q8_0`.
+  - **They also change retrieval results slightly.** Flash attention changes the query embeddings' rounding. On the validation split, MRR is 0.630 with it and 0.606 without it (12 of 82 records move a rank or two). All retrieval baselines were measured with it on, so run experiments with these settings.
   - To undo: delete both variables (System Properties → Environment Variables), then restart Ollama.
 
 ## 5. Deployment (MVP)
