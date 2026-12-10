@@ -694,3 +694,18 @@
 - **Insufficient evidence:** the two cable-type questions (MAY2024-Q1D, SEPTEMBER2024-Q1C) get no answer, following MAY2025-Q1C and MAY2026-Q1C.
 - **Proposed exclusions:** new development records that repeat validation UCCN2243_OCTOBER2025 wording with the same expected answer. These are listed in each record's notes. Nothing is applied yet.
 - **Status:** not reviewed. Owner review comes before any dataset build, label change or exclusion.
+
+## 2026-12-11 — Operating Systems development papers drafted (owner's choice)
+
+- **Papers:** UCCD2103_MAY2023 (33 records) and UCCD2103_DECEMBER2024 (37 records), both in the development split.
+- **Done by Claude, as for the TCP/IP papers:**
+  - Transcribed the scanned papers.
+  - Proposed relevant-location labels.
+  - Drafted reference answers from the cited slides only.
+  - Computed all numbers in code: CFS, page traces, deadlock, paging, segmentation, buddy, disk scheduling and bit tables.
+- **Output:** private draft copies. Both pass the converter check (0 errors).
+- **Repeats:** every flagged match with a validation or test question uses new numbers, so it stays under the governance rule.
+- **Borderline, owner decision:** two records whose wording differs from a validation question but whose expected answer is the same:
+  - MAY2023-Q4A vs validation MAY2025-Q4A: the same deadlock table with the processes relabelled.
+  - DECEMBER2024-Q5D-II vs validation MAY2025-Q5C-II: the same semaphore pattern with different names.
+- **Status:** not reviewed.
