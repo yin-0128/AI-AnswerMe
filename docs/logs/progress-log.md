@@ -709,3 +709,18 @@
   - MAY2023-Q4A vs validation MAY2025-Q4A: the same deadlock table with the processes relabelled.
   - DECEMBER2024-Q5D-II vs validation MAY2025-Q5C-II: the same semaphore pattern with different names.
 - **Status:** not reviewed.
+
+## 2026-12-11 — OOSAD development papers drafted (owner's choice)
+
+- **Papers:** UCCD2003_SEPTEMBER2024 (23 records) and UCCD2003_OCTOBER2025 (17 records), both in the development split.
+- **Done by Claude, as for the TCP/IP and OS papers:**
+  - Transcribed the scanned papers.
+  - Proposed relevant-location labels.
+  - Drafted reference answers from the cited slides only. Computed the PERT and CPM values in code.
+- **Diagram questions:** each combined diagram question is one record, with the answer described in text, following the reviewed OOSAD papers.
+- **Output:** private draft copies. Both pass the converter check (0 errors).
+- **Converter warnings:** two warnings remain, SEPTEMBER2024-Q1C-II/III against test MAY2026-Q1C-II/III. The wording is the same, but the test table has different activities and numbers, so the records stay under the governance rule. Only the question tables were compared.
+- **Borderline, owner decision:** development records whose wording differs from a validation or test question but whose expected answer is the same or overlaps. They are listed in each record's notes:
+  - SEPTEMBER2024 Q1(b), Q1(d), Q4(c), Q5(a), Q5(e);
+  - OCTOBER2025 Q2(d).
+- **Status:** not reviewed.
