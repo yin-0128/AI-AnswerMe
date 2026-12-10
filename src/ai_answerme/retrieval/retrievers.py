@@ -180,7 +180,7 @@ def build_retriever(
                 False,  # thinking off: a line of terms needs no reasoning
                 rw.get("keep_alive"),
             )
-            query_rewriter = LLMQueryRewriter(generator, rw["prompt_version"])
+            query_rewriter = LLMQueryRewriter(generator, rw["prompt_version"], rw.get("max_terms"))
         info = {"base": base_info, "rewriter": rw}
         retriever = RewriteFusionRetriever(
             base, query_rewriter, cfg.get("candidates", 60), cfg.get("rrf_k", 60)

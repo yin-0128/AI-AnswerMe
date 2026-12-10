@@ -333,6 +333,40 @@ MRR by subject (dense / rerank / rrf):
 - A shorter, stricter prompt, for example at most 6 terms and the single method being asked about (`rewrite-0.2`).
 - Rewriting only for TCP/IP. This rule would be chosen after seeing these per-subject results, so it would need confirmation on data not used here.
 
+## 5g. Stricter query rewriting: `retrieval-0.11-rewrite-short` (development, 2026-12-11)
+
+**Change from §5f (one variable: a shorter rewrite):**
+- Prompt `rewrite-0.2` asks for the one concept, method, rule, protocol or command the question asks about, plus its alternative names: at most 6 terms, with no general words.
+- Code also keeps only the first 6 comma- or semicolon-separated terms (`rewriter.max_terms`).
+- `num_predict` 60.
+- **Correction to §5f:** `rewrite-0.1`'s examples ("EUI-64 interface ID", "default route ip route", "last usable IP address") were taken from the development misses it was then scored on. Its TCP/IP gain may be partly inflated. `rewrite-0.2` uses examples from outside the three courses.
+
+**Decision rule, fixed before the run** (the same thresholds as §5f, against `retrieval-0.4` in §5e):
+1. TCP/IP MRR above 0.581 and recall@10 above 0.606.
+2. Overall MRR at least 0.641 and recall@10 at least 0.724. OOSAD and Operating Systems recall@10 no more than 0.03 below 0.792 and 0.762.
+3. If 1 and 2 pass: one cold development generation run of route-1.1 with this retrieval. The exam score must be at least 59% (Claude's reading) and the probes refused at least 26/29.
+4. The owner approves any default change. Development has now been used for both §5f and this run, so a pass here is weaker evidence than a first-time result.
+
+**Result** (`reports/retrieval/20261211-005232-retrieval-0.11-rewrite-short`). Each cell shows `retrieval-0.4` / `0.10` / `0.11`:
+
+| | MRR | Recall@10 | Hit@10 | Recall@20 |
+|---|---|---|---|---|
+| All (86) | **0.641** / 0.638 / 0.594 | 0.724 / **0.757** / 0.709 | 0.837 / **0.884** / 0.861 | 0.850 / 0.839 / **0.854** |
+| OOSAD (27) | 0.590 / **0.660** / 0.616 | 0.792 / 0.779 / **0.826** | 0.889 / 0.926 / 0.926 | 0.875 / 0.855 / 0.879 |
+| Operating Systems (33) | **0.729** / 0.655 / 0.607 | **0.762** / 0.725 / 0.692 | 0.879 / 0.849 / **0.909** | **0.912** / 0.861 / 0.889 |
+| TCP/IP (26) | 0.581 / **0.594** / 0.554 | 0.606 / **0.773** / 0.610 | 0.731 / **0.885** / 0.731 | 0.745 / 0.794 / 0.785 |
+
+- **What went wrong:**
+  - The model filled the limit: 85 of 86 rewrites have exactly 6 terms.
+  - It read "alternative names" as related methods, for example "LRU, LFU, optimal, Belady's, FIFO" for an LRU question, or "static route, RIP, OSPF, BGP, EIGRP" for a static-route question.
+  - Neighbouring slides then outrank the right one. MRR falls in all three subjects.
+- **TCP/IP's §5f gain mostly disappears** when the prompt examples come from outside the courses. Recall@10 is 0.773 under `rewrite-0.1` and 0.610 here. Because `rewrite-0.1`'s examples were taken from the development misses, part of that gain is likely an artefact.
+- Query p50: 1.06 s.
+
+**Decision: not adopted.** Rules 1 and 2 fail; overall MRR is 0.594.
+
+**Conclusion for query rewriting with qwen3:8b:** the effect swings with the prompt wording, by ±0.16 recall@10 on TCP/IP. It trades one subject against another and never clears the rule. Further prompt variants would be tuning on the 86 development records. **This line is stopped.** The code stays, off by default, for a possible stronger model.
+
 ## 6. Next experiments (one variable each, development split)
 
 1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.

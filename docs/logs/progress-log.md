@@ -649,3 +649,16 @@
   - Overall MRR 0.641 → 0.638.
 - **Decision:** not adopted under the rule fixed before the run (no loss above 0.03 in another subject; overall MRR not lower).
 - Details in retrieval-design.md §5f.
+
+## 2026-12-11 — Stricter query rewriting (owner's choice; not adopted; line stopped)
+
+- **What changed:** prompt `rewrite-0.2` (the one concept asked about, at most 6 terms, examples from outside the courses) plus a code cap of 6 terms.
+  - Config: `configs/experiments/retrieval-0.11-rewrite-short.json`.
+- **Tests:** 2 new; 325 pass.
+- **Development result:**
+  - MRR 0.641 → 0.594 overall.
+  - TCP/IP recall@10 0.606 → 0.610.
+  - Operating Systems recall@10 0.762 → 0.692.
+- **Cause:** the model padded to 6 terms with related methods (LRU → LFU, FIFO, optimal).
+- **Correction to the previous entry:** `rewrite-0.1`'s prompt examples came from the development misses, so its TCP/IP gain is likely partly an artefact.
+- **Decision:** not adopted. Query rewriting with qwen3:8b is stopped. Details in retrieval-design.md §5g.

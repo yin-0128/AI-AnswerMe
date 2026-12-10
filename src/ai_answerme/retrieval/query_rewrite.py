@@ -30,6 +30,19 @@ commands or formulas needed to answer the final question. Use standard textbook 
 common alternative names (for example "EUI-64 interface ID", "default route ip route", \
 "last usable IP address"). Leave out the scenario's own names, numbers and addresses. Do not \
 answer the question. Output only the search terms.""",
+    # 0.2: rewrite-0.1 often listed 15-25 generic terms ("process scheduling, CPU utilization,
+    # ...") that pulled in neighbouring Operating Systems slides (§5f). Ask for the one method
+    # or concept being asked about, a few exact names, and no generic words. Its examples come
+    # from outside the three courses: rewrite-0.1's examples were taken from the development
+    # misses it was then scored on.
+    "rewrite-0.2": """You write search queries for a university course's lecture slides. \
+The input is an exam question; any text before the final question is its scenario. Name the \
+ONE specific concept, method, rule, protocol or command that the final question asks about, \
+plus its common alternative names: at most 6 terms, separated by commas (for example \
+"binary search, half-interval search" or "photosynthesis, light reactions, Calvin cycle"). Do not \
+add general words such as "process", "system", "calculation", "example" or "diagram". Leave \
+out the scenario's own names, numbers and addresses. Do not answer the question. Output only \
+the terms.""",
 }
 
 _LABEL = re.compile(r"^\s*(search\s+(terms|query)|query|terms)\s*:\s*", re.IGNORECASE)
@@ -49,18 +62,23 @@ def clean_rewrite(text: str) -> str:
 class LLMQueryRewriter:
     """Callable: question -> search terms (one line, possibly empty)."""
 
-    def __init__(self, generator: Generator, version: str):
+    def __init__(self, generator: Generator, version: str, max_terms: int | None = None):
         if version not in REWRITE_PROMPTS:
             raise ValueError(f"unknown query rewrite prompt: {version}")
         self.generator = generator
         self.version = version
+        self.max_terms = max_terms  # keep only the first N comma/semicolon-separated terms
 
     def __call__(self, question: str) -> str:
         messages = [
             {"role": "system", "content": REWRITE_PROMPTS[self.version]},
             {"role": "user", "content": f"Exam question:\n{question.strip()}"},
         ]
-        return clean_rewrite(self.generator.generate(messages).text)
+        terms = clean_rewrite(self.generator.generate(messages).text)
+        if self.max_terms:
+            parts = [t.strip() for t in re.split(r"[,;]", terms) if t.strip()]
+            terms = ", ".join(parts[: self.max_terms])
+        return terms
 
 
 class RewriteFusionRetriever:

@@ -117,3 +117,14 @@ def test_report_summary_names_the_rewrite():
     }
     assert "rewrite-0.1" in _retriever_summary(cfg)
     assert "dense e" in _retriever_summary(cfg)
+
+
+def test_max_terms_keeps_only_the_first_terms():
+    gen = FakeGenerator("round robin, time quantum, CPU burst, turnaround time, ready queue")
+    rewrite = LLMQueryRewriter(gen, "rewrite-0.2", max_terms=3)
+    assert rewrite("q") == "round robin, time quantum, CPU burst"
+
+
+def test_max_terms_also_splits_on_semicolons():
+    gen = FakeGenerator("EUI-64; interface ID; link-local")
+    assert LLMQueryRewriter(gen, "rewrite-0.2", max_terms=2)("q") == "EUI-64, interface ID"
