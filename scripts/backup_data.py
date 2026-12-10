@@ -1,4 +1,4 @@
-"""Back up private project data (data/raw, data/evaluation, data/assets) to a ZIP.
+"""Back up private project data (data/raw, data/evaluation, data/assets) and reports/ to a ZIP.
 
 Usage:
     python scripts/backup_data.py --dest "C:/Users/<you>/OneDrive/AI-AnswerMe-backups"

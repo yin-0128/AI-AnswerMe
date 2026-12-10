@@ -33,7 +33,7 @@ Upgrading a parser is therefore its own change. It needs a re-ingest, new retrie
 
 ## 3. Backup
 
-Private data (`data/raw`, `data/evaluation`, `data/assets`) is not in Git, so back it up separately:
+Private data (`data/raw`, `data/evaluation`, `data/assets`) and `reports/` (scored runs and the owner's calibration scores, which cannot be regenerated; included since 2026-12-10) are not in Git, so back them up separately:
 
 ```bash
 python scripts/backup_data.py --dest "C:/Users/User/OneDrive/AI-AnswerMe-backups"

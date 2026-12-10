@@ -58,3 +58,14 @@ def test_fails_when_nothing_to_back_up(tmp_path):
     (tmp_path / "empty").mkdir()
     with pytest.raises(BackupError):
         create_backup(tmp_path / "empty", tmp_path / "backups")
+
+
+def test_backup_includes_scored_reports(tmp_path):
+    # reports/ holds scored runs and the owner's calibration scores, which cannot be
+    # regenerated (progress log 2026-12-10).
+    project = _make_project(tmp_path / "proj")
+    (project / "reports/generation").mkdir(parents=True)
+    (project / "reports/generation/run.scores.json").write_text('{"scores": {}}')
+    archive = create_backup(project, tmp_path / "backups")
+    with zipfile.ZipFile(archive) as zf:
+        assert "reports/generation/run.scores.json" in zf.namelist()

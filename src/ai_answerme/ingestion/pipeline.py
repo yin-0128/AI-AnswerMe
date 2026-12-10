@@ -270,18 +270,46 @@ class IngestionPipeline:
                 + (f"  {out.error}" if out.error else "")
             )
 
-        self._write_manifest(run)
+        others = [s for s in self.config["subjects"] if s not in subjects]
+        self._write_manifest(run, self._stored_outcomes(others))
         self._write_report(run)
         return run
 
-    def _write_manifest(self, run: IngestionRun) -> None:
+    def _stored_outcomes(self, subjects: list[str]) -> list[FileOutcome]:
+        """Already processed documents of subjects this run did not cover.
+
+        A subject-limited run still writes a manifest of the whole corpus, so its corpus
+        version equals a full run's. Only documents whose source file still exists count."""
+        out = []
+        for subject, path in discover_sources(self.paths.raw_root, subjects):
+            doc_path = self._doc_path(subject, path)
+            if not doc_path.is_file():
+                continue
+            doc = SourceDocument.model_validate_json(doc_path.read_text("utf-8"))
+            out.append(
+                FileOutcome(
+                    doc.source_id,
+                    subject,
+                    path.name,
+                    status="cached",
+                    sha256=doc.sha256,
+                    page_count=doc.page_count,
+                    elements=len(doc.elements),
+                    parser=doc.parser,
+                    cache_key=doc.parser_config_version,
+                )
+            )
+        return out
+
+    def _write_manifest(self, run: IngestionRun, stored: list[FileOutcome] | None = None) -> None:
         ok = sorted(
-            (o for o in run.outcomes if o.status in ("parsed", "cached")), key=lambda o: o.source_id
+            (o for o in [*run.outcomes, *(stored or [])] if o.status in ("parsed", "cached")),
+            key=lambda o: o.source_id,
         )
         key = "\n".join(f"{o.source_id}:{o.sha256}:{o.cache_key}" for o in ok)
         run.corpus_version = hashlib.sha256(key.encode()).hexdigest()[:12]
         documents_dir = self.paths.processed_root / "documents"
-        known = {f"{o.subject_id}/{Path(o.filename).stem}.json" for o in run.outcomes}
+        known = {f"{o.subject_id}/{Path(o.filename).stem}.json" for o in [*run.outcomes, *ok]}
         if documents_dir.is_dir():
             for stale in sorted(documents_dir.rglob("*.json")):
                 rel = stale.relative_to(documents_dir).as_posix()

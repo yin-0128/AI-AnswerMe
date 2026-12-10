@@ -13,7 +13,8 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-DEFAULT_INCLUDE = ("data/raw", "data/evaluation", "data/assets")
+# reports/: scored runs and the owner's calibration scores cannot be regenerated.
+DEFAULT_INCLUDE = ("data/raw", "data/evaluation", "data/assets", "reports")
 BACKUP_PREFIX = "ai-answerme-data-"
 
 

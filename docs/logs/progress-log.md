@@ -542,7 +542,7 @@
   - One real question through `scripts/ask.py`: fast route, 9.7 s, 45 tokens/s, 5 valid citations.
   - The Streamlit 1.68 app starts and reports healthy.
 - **Finding: Ollama settings affect retrieval.** An `ollama serve` started from a shell opened before the user environment variables existed ran without flash attention. Validation MRR dropped to 0.606 (12 records moved a rank or two) in both the 3.10 and 3.12 environments. Restarting with the settings restored 0.630. Noted in setup-and-deployment.md §4.
-- **Open issue (not changed):** `corpus_manifest.json` lists only the files of the last ingestion run. The stored one came from a two-subject run: 28 files, label `a24541bf84af`, while all 41 documents are present and used. Retrieval reports carry that label. A fix (a manifest over all stored documents) would change the label and needs a decision.
+- **Open issue (fixed the same day, see the housekeeping entry below):** `corpus_manifest.json` listed only the files of the last ingestion run. The stored one came from a two-subject run: 28 files, label `a24541bf84af`, while all 41 documents are present and used. Retrieval reports carry that label. A fix (a manifest over all stored documents) would change the label and needs a decision.
 
 ## 2026-12-10 — S5 abstention check (owner's choice of next step)
 
@@ -563,4 +563,12 @@
 - **Detector fix:** a marker line with no citation above it now counts as abstaining, which fixes a missed refusal on a probe. The existing test for partial answers still holds.
 - **Tests:** 298 pass (new: `test_abstention.py`, `test_abstention_check.py`).
 - **Adopted (owner, 2026-12-10):** `configs/generation.json` is now `route-1.1` (`route-1.0` + `check-0.2`).
+
+## 2026-12-10 — Housekeeping (owner's choice)
+
+- **Backup now includes `reports/`** (`storage/backup.py` `DEFAULT_INCLUDE`; 16 MB). It holds the scored runs, which the abstention estimates depend on, and the owner's calibration scores, which cannot be regenerated. Test: `test_backup_includes_scored_reports`.
+- **Corpus manifest covers the whole corpus.**
+  - A subject-limited ingestion run now keeps the stored documents of the other subjects in `corpus_manifest.json` (`IngestionPipeline._stored_outcomes`). Its corpus label equals a full run's. Test: `test_subject_limited_run_keeps_other_subjects_in_the_manifest`.
+  - Rebuilt with a full cached run (`reports/ingestion/20261210-180350.md`); no file was re-parsed, and all 41 documents are byte-identical (SHA-256 before and after).
+  - **Corpus label mapping:** `a24541bf84af` (old two-subject manifest, 28 files listed) and `b34c34a1e4e3` (all 41 files) are the **same documents**. Every report before 2026-12-10 18:03 that shows `a24541bf84af` used all 41 documents. The old manifest is kept as `data/processed/corpus_manifest.a24541bf84af.json.bak`.
 

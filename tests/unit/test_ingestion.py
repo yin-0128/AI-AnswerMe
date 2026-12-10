@@ -300,3 +300,17 @@ def test_format_version_bump_reparses_and_changes_corpus_version(corpus):
     second = bumped.run()
     assert {o.status for o in second.outcomes if o.status != "rejected"} == {"parsed"}
     assert second.corpus_version != first.corpus_version
+
+
+def test_subject_limited_run_keeps_other_subjects_in_the_manifest(corpus):
+    # A run limited to one subject used to rewrite corpus_manifest.json with only that
+    # subject's files, so its corpus label covered part of the corpus (2026-12-10).
+    full = IngestionPipeline(CONFIG, corpus).run()
+    one = IngestionPipeline(CONFIG, corpus).run(subjects=["operating_systems"])
+    manifest = json.loads((corpus.processed_root / "corpus_manifest.json").read_text("utf-8"))
+    assert {d["source_id"] for d in manifest["documents"]} == {
+        "oosad:oosad_notes_01",
+        "operating_systems:os_notes_01",
+    }
+    assert one.corpus_version == full.corpus_version
+    assert {o.source_id for o in one.outcomes} == {"operating_systems:os_notes_01"}
