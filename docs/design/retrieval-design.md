@@ -367,6 +367,21 @@ MRR by subject (dense / rerank / rrf):
 
 **Conclusion for query rewriting with qwen3:8b:** the effect swings with the prompt wording, by ±0.16 recall@10 on TCP/IP. It trades one subject against another and never clears the rule. Further prompt variants would be tuning on the 86 development records. **This line is stopped.** The code stays, off by default, for a possible stronger model.
 
+## 5h. Development baseline on `eval-all-v0.8` (`retrieval-0.4`, 2026-12-11)
+
+The development split grew from 86 to 225 records (six more papers; 223 have relevant locations). This is the reference for every later retrieval experiment. Report: `reports/retrieval/20261211-023232-retrieval-0.4-dense-cpuq.md`.
+
+| Subject | Records | Hit@5 | Recall@10 | MRR | nDCG@10 |
+|---|---|---|---|---|---|
+| All | 223 | 0.812 | 0.742 | 0.648 | 0.608 |
+| OOSAD | 61 | 0.902 | 0.852 | 0.663 | 0.677 |
+| Operating Systems | 101 | 0.852 | 0.796 | 0.703 | 0.647 |
+| TCP/IP | 61 | 0.656 | 0.543 | 0.541 | 0.474 |
+
+- The overall figures match the 86-record baseline (MRR 0.641, recall@10 0.724), so that baseline was not an artefact of a small set.
+- TCP/IP stays far behind the other two subjects (§5e).
+- The exit rules in §5f and §5g used the 86-record figures; new experiments use this table.
+
 ## 6. Next experiments (one variable each, development split)
 
 1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.

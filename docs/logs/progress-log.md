@@ -738,3 +738,17 @@
   - Status: 381 verified, 4 insufficient_evidence.
 - **Checks:** all six papers convert with 0 errors. The remaining cross-split ACTION REQUIRED warnings are same-wording-new-numbers records, checked against the question contexts.
 - **Next:** re-run the retrieval and generation baselines on the larger development split. Validation and test stay untouched.
+
+## 2026-12-12 — Project review, health check and housekeeping (owner's request)
+
+- **Health check on this computer** (RTX 4060 8 GB, 32 GB RAM, Ollama 0.40.21 desktop server with flash attention and q8_0):
+  - 335 tests pass; Ruff clean.
+  - One fast question per subject answered with citations in 5–13 s.
+  - A worked calculation question took 62 s on the GPU (qwen3:8b, 16k context, 100% GPU, 7.4 of 8.2 GB).
+  - The Streamlit app answered its health check and was reachable on 127.0.0.1:8501 only.
+- **Housekeeping (owner decisions 2026-12-12):**
+  - `constraints.txt` now pins torch 2.14.1 and torchvision 0.29.1. A missed CUDA step now gives the same torch version as here, on the CPU, instead of a newer build. A dry-run install resolves.
+  - Deleted the leftover `.venv-py310` environment.
+  - Removed five Ollama models this project doesn't use: qwen3:4b, qwen2.5-coder:7b, llama3.2:3b, llama3, nomic-embed-text. `scripts/benchmarks/ollama_fit.py` still names qwen3:4b as a default; pull it again only to repeat that benchmark.
+- **Docs:** the runbook quotes the v0.8 development MRR (0.648). retrieval-design.md §5h records the v0.8 retrieval baseline per subject.
+- **Running:** the `route-1.1` generation baseline on the 225 development records of v0.8.

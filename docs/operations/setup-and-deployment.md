@@ -103,7 +103,7 @@ These steps rebuild a working app from an empty machine. The private course file
    - the CUDA PyTorch step (§2, Phase 2);
    - `pip install -c constraints.txt -e ".[dev,ui]"`.
    - Check: `ruff check .` and `pytest` pass (they need no course files and no Ollama).
-   - **Do the CUDA PyTorch step before the `pip install`.** `constraints.txt` doesn't pin torch, so without that step pip installs the newest CPU build: 2.15.0 in the clean-install check of 2026-12-11, against 2.14.1 here. The app and the tests work with it. Re-ingesting with a different torch has not been compared with the stored corpus, so treat it like a parser change (§1).
+   - **Do the CUDA PyTorch step before the `pip install`.** `constraints.txt` pins torch 2.14.1 and torchvision 0.29.1 (since 2026-12-12), so without that step pip installs the 2.14.1 CPU build, not the CUDA one; the app then answers, but ingestion OCR and the optional reranker run on the CPU. Before the pin, the clean-install check of 2026-12-11 got torch 2.15.0. A different torch has not been compared with the stored corpus, so treat it like a parser change (§1).
    - **Verified 2026-12-11** on this machine: a fresh clone of commit `088960d` in a new Python 3.12 environment, with the CPU torch.
      - Installed in 4 min 46 s.
      - Ruff clean, 325 tests pass.
@@ -113,7 +113,7 @@ These steps rebuild a working app from an empty machine. The private course file
    - Writes `data/processed/` and an ingestion report.
    - Exit code 0 means every file parsed.
    - The corpus version in `data/processed/corpus_manifest.json` should be `b34c34a1e4e3`; anything else means a parser version differs (§1).
-7. **Search index:** built automatically on the first question (embeddings cached in `data/indexes/`, 27 MB). Or run `python scripts/eval_retrieval.py`, which also checks search quality: development MRR 0.641 (retrieval-design.md §5e).
+7. **Search index:** built automatically on the first question (embeddings cached in `data/indexes/`, 27 MB). Or run `python scripts/eval_retrieval.py`, which also checks search quality: development MRR 0.648 on dataset v0.8 (retrieval-design.md §5h).
 8. **Run:** start the app (§4) and ask one question per subject.
 9. **Back up** after any new labelling (§3).
 

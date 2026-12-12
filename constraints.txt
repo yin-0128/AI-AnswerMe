@@ -3,6 +3,8 @@
 # The stored corpus was parsed with these docling/rapidocr versions; changing them changes
 # ingestion output, so a parser upgrade needs a re-ingest and new baselines (progress log).
 # torch/torchvision are installed separately (CUDA or CPU index), see setup-and-deployment.md.
+# They are pinned below (owner decision 2026-12-12) so a missed CUDA step fails instead of
+# silently installing a newer CPU build; "==2.14.1" also matches local builds such as 2.14.1+cu130.
 accelerate==1.15.0
 altair==6.2.2
 annotated-doc==0.0.6
@@ -125,6 +127,8 @@ tokenizers==0.23.3
 toml==0.10.2
 tomli==2.5.0
 tomli_w==1.2.0
+torch==2.14.1
+torchvision==0.29.1
 tqdm==4.70.1
 transformers==5.20.2
 tree-sitter-c==0.24.2
