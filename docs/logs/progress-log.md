@@ -773,3 +773,24 @@
 - **Config:** `configs/evaluation_dataset.json` 1.4 lists the 11 papers as holdout.
 - **Docs:** data-schema.md (split values) and dataset-governance.md (holdout rules, unused papers, repeat handling).
 - **Next:** draft the 11 papers (transcription, labels, reference answers) for owner review, about 215 records after repeats.
+
+## 2026-12-13 — TCP/IP holdout papers drafted (owner's request)
+
+- **Drafted the 5 TCP/IP holdout papers** (APRIL2021, MAY2022, SEPTEMBER2022, MAY2023, SEPTEMBER2023) for owner review: **103 records**.
+  - Questions were transcribed from the OCR and checked against the page images.
+  - Subnet, summary-route, IPv6 and fragmentation values were computed in Python.
+  - Each record cites the slides it relies on.
+  - All five pass `convert_docx_to_jsonl.py --check` with 0 errors. The warnings are empty answers on proposed exclusions and expected near-duplicates.
+- **Repeats are heavy.** 47 records are proposed for exclusion, without answers, because they repeat development, validation or test questions with the same expected answer. Examples:
+  - all of MAY2022 Q1 (= development MAY2024 Q1);
+  - the 4000-byte fragmentation questions;
+  - parts of SEPTEMBER2023 Q2/Q3 (= the test paper MAY2026's Q2/Q3).
+- **Borderline (4):** repeats that differ only slightly. Each has an answer and a proposed exclusion, so the owner can decide either way.
+- **Insufficient evidence (2):** MAY2022 Q4(a), iptables to Cisco ACL. No slide shows ACL filtering or `ip access-group`.
+- **Figure readings for the owner to check (3):**
+  - SEPTEMBER2022 Q1(b): which router is the gateway for Areas 3/4;
+  - SEPTEMBER2023 Q1(a): link areas;
+  - MAY2023 Q2(c): the HTTPS server's address is not given.
+- MAY2023 Q3 repeats holdout MAY2022 Q3 with the same numbers. Both copies are kept because near-duplicates in the same split are allowed.
+- Nothing is converted into `data/evaluation/records/` yet; that waits for the owner's review.
+- **Next:** owner review of the TCP/IP drafts; then draft the 3 OS and 3 OOSAD holdout papers.
