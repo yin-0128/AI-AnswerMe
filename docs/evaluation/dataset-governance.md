@@ -84,6 +84,10 @@ Include a mix of question types, and at least one `insufficient_evidence` record
   - 8 exact repeats (same wording, same expected answer as a validation question).
   - 11 **borderline** records: the wording differs but the expected answer is the same as, or largely overlaps, a validation or test question (e.g. the same deadlock table with relabelled processes, or the same values given as a hex dump).
   - Development records with the same wording but **new numbers** stay, under the same rule as above; the converter's ACTION REQUIRED warnings for them are expected.
+- **Holdout papers (owner decision 2026-12-13, v0.9, config 1.5):** the 11 holdout papers were drafted by Claude and accepted as drafted by kow. 106 of their 272 records are excluded:
+  - 75 repeats: the same expected answer as a development, validation or test question, including count-only changes ("list SIX" vs "identify THREE" of the same list).
+  - 31 **borderline** records whose expected answer overlaps an earlier one.
+  - The 166 remaining records (159 verified, 7 insufficient_evidence) include same-wording-new-numbers records. The converter's ACTION REQUIRED warnings for them are expected. Duplicates *within* the holdout split are allowed.
 - **Pilot papers** (generated 2026-12-06): `UCCD2103_MAY2024`, `UCCD2003_MAY2025`, `UCCN2243_MAY2025`, all `development`.
 
 ## 5. Leakage prevention

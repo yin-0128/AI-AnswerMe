@@ -878,3 +878,19 @@
   - convert them to records;
   - add the exclusions to the config;
   - build the next dataset version.
+
+## 2026-12-13 — Holdout papers reviewed; dataset v0.9 built
+
+- **Owner decision (kow, 2026-12-13):**
+  - All 11 holdout drafts (TCP/IP 5, OS 3, OOSAD 3) are accepted as drafted and marked `verified`, reviewer kow.
+  - Records with no answer are `insufficient_evidence`.
+  - All proposed exclusions and all borderline items are excluded.
+- **Conversion:** 272 records, 0 errors.
+  - The remaining cross-split ACTION REQUIRED warnings are on kept records with the same wording but new numbers, figures or scenarios. Each one was checked against the question contexts.
+- **Config:** `configs/evaluation_dataset.json` 1.5 adds 106 exclusions (75 repeats, 31 borderline).
+- **Dataset eval-all-v0.9:** 551 records.
+  - Holdout: 166 new records (OOSAD 32, OS 82, TCP/IP 52); 159 verified, 7 insufficient_evidence.
+  - Development 225, validation 82 and test 78 are unchanged; all 385 existing records are identical to v0.8.
+- **Checks:** 338 tests pass; Ruff clean. dataset-governance.md §4 records the holdout exclusions.
+- **Holdout use:** only to confirm a configuration that development has already chosen. Evaluators refuse it without `--allow-test`.
+- **Running:** the `route-1.1` generation baseline on the v0.8 development split. Development is unchanged in v0.9, so the baseline holds for both.
