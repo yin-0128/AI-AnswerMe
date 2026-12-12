@@ -207,6 +207,20 @@ The 8-bit cache can change answers slightly, so `route-0.1` is re-run with it to
 - An answer whose text is identical (whitespace ignored) to an answer already scored in an earlier run keeps that score, when all earlier scores of that text agree. Cut-off answers are scored T automatically.
 - Writes `<report>.to-score.md` with the remaining answers, their key points and reference answer, and prints tables by subject, type and route.
 - `evaluation/numeric_check.py` adds a hint: which numbers from the key points appear in the answer. It agreed with the manual readings on 24 of 30 answers, so it is a hint, not a score.
+- **Retrieval vs answer** (added 2026-12-13): two more tables split the score by `context_groups`. An *answer slide* is a context item whose relevance equals the record's top label relevance, so it covers a required page as in retrieval_metrics.py. The dataset named in the report supplies the labels.
+  - *Answer slide in context:* S1–S3, S4+, not in context, or no labels.
+  - *Answer slide cited:* cited, not cited, or not in context.
+  - Reading guide: a low score with the slide in context points at the model; a low score without it points at retrieval.
+  - **Caveat:** an abstained (X) or cut-off (T) answer cites nothing, so "not cited" also collects those failures.
+  - First look at the `route-1.1` test run (already reported; nothing tuned on it):
+
+    | Answer slide | n | Score |
+    |---|---|---|
+    | in S1–S3 | 51 | 61% |
+    | in S4+ | 14 | 50% |
+    | not in context | 12 | 33% |
+    | cited | 44 | 75% |
+    | in context but not cited | 21 | 24% |
 
 **Cold `route-0.1` baseline** (normal f16 cache, `num_ctx` 8192; Claude's reading):
 

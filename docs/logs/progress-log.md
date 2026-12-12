@@ -908,3 +908,15 @@
 - **Configs:** `retrieval-0.12-parent-child` and `retrieval-0.13-parent-child-rrf`.
 - **Checks:** 10 new tests; 348 pass; Ruff clean.
 - **Next:** run both configs on development once the generation baseline has finished. Ollama is busy until then, and embedding the 3,147 children needs it.
+
+## 2026-12-13 — Retrieval-vs-answer tables in the scoring tool
+
+- `score_generation_run.py` now also prints the answer score by where the first answer slide sits in the model's context (S1–S3, S4+, not in context) and by whether the answer cited it.
+  - `answer_scores.context_groups()` and `top_relevance()` do the grouping, using the labels of the dataset named in the report.
+  - Score files are not changed.
+- **Checks:** 3 new tests; 351 pass; Ruff clean.
+- **First look, on the already-reported `route-1.1` test run** (nothing tuned on it):
+  - 61% with the answer slide in S1–S3, 50% in S4+, 33% when it was not retrieved.
+  - 75% when the answer cited the answer slide, 24% when the slide was in the context but not cited.
+  - Of the 78 answers, 12 lacked the answer slide in the context. 21 had it but did not cite it, including 4 abstentions and 5 cut-off answers.
+- **Next:** the same tables for the development baseline (generation-design.md §3).

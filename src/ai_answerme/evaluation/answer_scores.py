@@ -109,6 +109,35 @@ def pending_review(rows: list[dict], scores: dict) -> str:
     return "\n".join(out)
 
 
+def top_relevance(records: list[dict]) -> dict[str, int | None]:
+    """Highest label relevance per record (2, or 1 when a record has only supporting slides);
+    None for records without relevant locations (e.g. insufficient evidence)."""
+    return {
+        r["record_id"]: max((loc["relevance"] for loc in r["relevant_locations"]), default=None)
+        for r in records
+    }
+
+
+def context_groups(row: dict, top: int | None) -> dict[str, str]:
+    """Where the answer slide sits in a generation row's evidence context, and whether the
+    answer cited it (evaluation-framework.md: retrieval vs answer).
+
+    An *answer slide* is a context item whose relevance equals the record's top label
+    relevance, i.e. it covers a required page as in retrieval_metrics. Evidence labels S1..Sn
+    follow retrieval rank (generation/context.py). Probes and unlabelled records: "no labels".
+    """
+    if row.get("expected_abstain") or not top:
+        return {"context_position": "no labels", "answer_slide_cited": "no labels"}
+    answer = [i for i, e in enumerate(row["evidence"]) if e["relevance"] == top]
+    if not answer:
+        return {"context_position": "not in context", "answer_slide_cited": "not in context"}
+    cited = any(row["evidence"][i]["cited"] for i in answer)
+    return {
+        "context_position": "S1-S3" if answer[0] < 3 else "S4+",
+        "answer_slide_cited": "cited" if cited else "not cited",
+    }
+
+
 def accuracy_table(rows: list[dict], scores: dict, by: str) -> list[dict]:
     """Per-group counts and score; ``by`` is a per_record field (subject_id, question_type,
     route). Unscored records are counted separately and left out of the score."""

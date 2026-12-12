@@ -73,3 +73,56 @@ def test_unknown_codes_are_refused(tmp_path):
 def test_pending_review_shows_missing_key_numbers():
     row = {**_row("R1", "payload 3980"), "key_points": ["Payload = 3976 bytes"]}
     assert "0/1; missing 3976" in pending_review([row], {"R1": None})
+
+
+# ------------------------------------------------- retrieval vs answer (context_groups)
+
+
+def _ev(*items):
+    return [
+        {"label": f"S{i}", "relevance": rel, "cited": cited}
+        for i, (rel, cited) in enumerate(items, start=1)
+    ]
+
+
+def test_context_groups_place_the_first_answer_slide_and_its_citation():
+    from ai_answerme.evaluation.answer_scores import context_groups
+
+    top = {"A": 2, "B": 2, "C": 2, "D": 1, "E": None}
+    rows = {
+        "A": {"expected_abstain": False, "evidence": _ev((0, False), (2, True), (2, False))},
+        "B": {
+            "expected_abstain": False,
+            "evidence": _ev((0, False), (1, True), (0, False), (2, False)),
+        },
+        "C": {"expected_abstain": False, "evidence": _ev((1, True), (0, False))},
+        # a record labelled only with relevance-1 slides: those are its answer slides
+        "D": {"expected_abstain": False, "evidence": _ev((0, False), (1, False))},
+        "E": {"expected_abstain": True, "evidence": _ev((0, False))},
+    }
+    got = {rid: context_groups(row, top[rid]) for rid, row in rows.items()}
+    assert got["A"] == {"context_position": "S1-S3", "answer_slide_cited": "cited"}
+    assert got["B"] == {"context_position": "S4+", "answer_slide_cited": "not cited"}
+    assert got["C"] == {
+        "context_position": "not in context",
+        "answer_slide_cited": "not in context",
+    }
+    assert got["D"] == {"context_position": "S1-S3", "answer_slide_cited": "not cited"}
+    assert got["E"] == {"context_position": "no labels", "answer_slide_cited": "no labels"}
+
+
+def test_any_cited_answer_slide_counts_as_cited():
+    from ai_answerme.evaluation.answer_scores import context_groups
+
+    row = {"expected_abstain": False, "evidence": _ev((2, False), (2, True))}
+    assert context_groups(row, 2)["answer_slide_cited"] == "cited"
+
+
+def test_top_relevance_comes_from_the_dataset_labels():
+    from ai_answerme.evaluation.answer_scores import top_relevance
+
+    records = [
+        {"record_id": "A", "relevant_locations": [{"relevance": 1}, {"relevance": 2}]},
+        {"record_id": "B", "relevant_locations": []},
+    ]
+    assert top_relevance(records) == {"A": 2, "B": None}
