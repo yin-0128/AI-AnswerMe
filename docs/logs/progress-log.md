@@ -794,3 +794,35 @@
 - MAY2023 Q3 repeats holdout MAY2022 Q3 with the same numbers. Both copies are kept because near-duplicates in the same split are allowed.
 - Nothing is converted into `data/evaluation/records/` yet; that waits for the owner's review.
 - **Next:** owner review of the TCP/IP drafts; then draft the 3 OS and 3 OOSAD holdout papers.
+
+## 2026-12-13 — Operating Systems holdout papers drafted (owner's request)
+
+- **Drafted the 3 OS holdout papers** (MAY2022, DECEMBER2022, DECEMBER2023) for owner review: **110 records** (39 + 37 + 34), 98 of them with answers.
+  - Questions were transcribed from the OCR and checked against the page images; figures were read from high-resolution crops.
+  - Every calculated answer was computed in Python: round-robin timeline, CFS, page-replacement traces, disk scheduling, banker's, deadlock detection, abort order, page tables, paging, segmentation and buddy.
+  - Conventions follow the reviewed records, for example SCAN reversing at the last request, the C-SCAN return being counted, buddy allocation by best fit with the lowest address first, and free frames being used first.
+  - All three pass `convert_docx_to_jsonl.py --check` with 0 errors.
+- **Proposed exclusions (11), without answers:**
+  - the 7-state diagram (twice);
+  - the critical section, deadlock and race condition definitions;
+  - MAY2022 Q1(b)(v) (= test DECEMBER2025-Q1A-VI);
+  - DECEMBER2023 Q1(a)(i)-(iv) (= development MAY2024 Q1(b));
+  - DECEMBER2023 Q1(b)(i) (= the test and validation "name the system" question).
+- **Borderline (17):** each has an answer and a proposed exclusion. Most are 1-mark state transitions whose expected answer matches an earlier record for the same event. The others:
+  - the 64 KB maximum process size (= test DECEMBER2025-Q4C);
+  - consolidation with fixed-size blocks;
+  - ADAS emergency braking;
+  - the disk-cache question;
+  - the Loader/Launcher semaphores (same pattern as development MAY2024-Q5D).
+- **Insufficient evidence (1):** DECEMBER2022 Q3(a)(iv), whether SSTF suits an SSD. The notes never explain SSD access time.
+- **For the owner to check (5 records, plus notes on ambiguous questions):**
+  - two figure readings (index-block contents);
+  - DECEMBER2023 Q2(a), where the figure does not fix unique nice values; the draft uses 0, 0, -3;
+  - DECEMBER2023 Q2(b)(ii), the clock convention when a free frame exists but the arrow points elsewhere.
+- **Ambiguous questions noted in the drafts:**
+  - the MAY2022 round-robin assumptions;
+  - two "which nice value" questions;
+  - DECEMBER2022 Q4(a)(ii), "with the scheme": 32 KB or 16 MB + 32 KB;
+  - DECEMBER2023 Q3(d), which is partly inference.
+- Nothing is converted into `data/evaluation/records/` yet; that waits for the owner's review.
+- **Next:** owner review of the OS (and TCP/IP) drafts; then draft the 3 OOSAD holdout papers.
