@@ -24,6 +24,7 @@ import statistics
 from datetime import datetime
 from pathlib import Path
 
+from ai_answerme.domain.evaluation import HELD_OUT_SPLITS
 from ai_answerme.evaluation.oracle import OracleRetriever
 from ai_answerme.evaluation.retrieval_eval import (
     HeldOutSplitError,
@@ -196,8 +197,10 @@ def run_generation_eval(
     info: dict | None = None,
 ) -> dict:
     split = split or config["evaluation"]["split"]
-    if split == "test" and not allow_test:
-        raise HeldOutSplitError("the test split is held out; pass allow_test only for final runs")
+    if split in HELD_OUT_SPLITS and not allow_test:
+        raise HeldOutSplitError(
+            f"the {split} split is held out; pass allow_test only for final runs"
+        )
     query_cfg = (info or {}).get("retrieval_config", {}).get("query", {})
     include_ctx = query_cfg.get("include_parent_context", True)
     records = [

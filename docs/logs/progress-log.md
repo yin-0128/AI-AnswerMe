@@ -752,3 +752,24 @@
   - Removed five Ollama models this project doesn't use: qwen3:4b, qwen2.5-coder:7b, llama3.2:3b, llama3, nomic-embed-text. `scripts/benchmarks/ollama_fit.py` still names qwen3:4b as a default; pull it again only to repeat that benchmark.
 - **Docs:** the runbook quotes the v0.8 development MRR (0.648). retrieval-design.md §5h records the v0.8 retrieval baseline per subject.
 - **Running:** the `route-1.1` generation baseline on the 225 development records of v0.8.
+
+## 2026-12-13 — Older papers: inventory and new holdout split (owner decisions)
+
+- **Inventory of 15 older papers** the owner added (5 per subject, 2021–2024):
+  - All are scans with no text layer, so each was OCR'd locally with the project's RapidOCR. The marks add up to each paper's total.
+  - Each paper's subquestions were compared with all existing records (question text only).
+  - **Findings:**
+    - TCP/IP repeats heavily: several questions reuse development questions with identical numbers (IP fragmentation with 4000 bytes and 4 bytes of options, IPv6 autoconfiguration, TCP zero window, network tap).
+    - OS mostly reuses question types with new numbers.
+    - The 2021 OS papers use per-student numbers ("Let X be the last digit of your index number").
+    - OOSAD implementation-phase questions (project manager roles, black-box testing, user documentation) are not in the current notes.
+- **Owner decisions:**
+  - Label a balanced subset of 11 papers: OOSAD MAY2023, SEP2023, MAY2024; OS MAY2022, DEC2022, DEC2023; TCP/IP all five.
+  - Put them in a new **holdout** split, kept back only to confirm future changes.
+- **Code (test first):**
+  - `DatasetSplit` gains `holdout`. The change is additive, so the schema stays `eval-record/0.1`.
+  - The retrieval, generation and abstention evaluators refuse `test` and `holdout` unless `--allow-test` is given (`HELD_OUT_SPLITS`). `eval_retrieval.py --split` accepts `holdout`.
+  - 4 new tests; 338 pass; Ruff clean.
+- **Config:** `configs/evaluation_dataset.json` 1.4 lists the 11 papers as holdout.
+- **Docs:** data-schema.md (split values) and dataset-governance.md (holdout rules, unused papers, repeat handling).
+- **Next:** draft the 11 papers (transcription, labels, reference answers) for owner review, about 215 records after repeats.

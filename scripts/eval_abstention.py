@@ -4,8 +4,8 @@
     python scripts/eval_abstention.py --config configs/experiments/<x>.json --cold
 
 Probes: data/evaluation/abstention/probes.jsonl (dataset-governance.md §7). Writes
-reports/abstention/<timestamp>-<config_version>-probes.{md,json}. The test split is refused
-without --allow-test. False abstentions on answerable questions come from
+reports/abstention/<timestamp>-<config_version>-probes.{md,json}. The held-out splits (test,
+holdout) are refused without --allow-test. False abstentions on answerable questions come from
 scripts/eval_generation.py on the exam dataset.
 """
 
@@ -35,7 +35,9 @@ def main() -> int:
         "--probes", type=Path, default=PROJECT_ROOT / "data/evaluation/abstention/probes.jsonl"
     )
     parser.add_argument("--split", default="development")
-    parser.add_argument("--allow-test", action="store_true")
+    parser.add_argument(
+        "--allow-test", action="store_true", help="allow a held-out split (test or holdout)"
+    )
     parser.add_argument(
         "--cold",
         action="store_true",

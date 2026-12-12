@@ -241,6 +241,13 @@ def test_generation_eval_refuses_test_split(tmp_path):
         run_generation_eval(CONFIG, answerer, dataset, split="test")
 
 
+def test_generation_eval_refuses_holdout_split(tmp_path):
+    dataset = _dataset(tmp_path, [_record("R1", split="holdout")])
+    answerer = QuestionAnswerer(FakeRetriever([]), FakeGenerator("x"), CONFIG, {})
+    with pytest.raises(HeldOutSplitError, match="holdout"):
+        run_generation_eval(CONFIG, answerer, dataset, split="holdout")
+
+
 # --- Ollama client (no server) ---------------------------------------------------------
 
 

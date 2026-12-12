@@ -81,6 +81,8 @@ def test_select_holds_out_test_and_skips_rejected(tmp_path):
     with pytest.raises(ProbeSetError, match="held out"):
         select_probes(probes, "test")
     assert [p.probe_id for p in select_probes(probes, "test", allow_test=True)] == ["ABST-OS-02"]
+    with pytest.raises(ProbeSetError, match="holdout"):
+        select_probes(probes, "holdout")
 
 
 def test_summary_counts_missed_abstentions_by_subject_and_kind():

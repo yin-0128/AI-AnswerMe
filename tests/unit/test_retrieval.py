@@ -265,6 +265,11 @@ def test_test_split_is_refused_by_default(workspace):
     assert run_retrieval_eval(CONFIG, workspace, split="test", allow_test=True)["records"] == 1
 
 
+def test_holdout_split_is_refused_by_default(workspace):
+    with pytest.raises(HeldOutSplitError, match="holdout"):
+        run_retrieval_eval(CONFIG, workspace, split="holdout")
+
+
 def test_pdf_heading_element_not_repeated_after_prefix():
     (chunk,) = chunk_document(NET_DOC, "c1", max_words=300)
     assert chunk.text == "Subnetting\nNetwork 192.168.1.0/24 has a round robin"

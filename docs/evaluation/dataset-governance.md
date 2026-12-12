@@ -61,6 +61,10 @@ Include a mix of question types, and at least one `insufficient_evidence` record
 - `development`: used freely for tuning and debugging.
 - `validation`: used to choose between configurations.
 - `test`: held out and run rarely. Not used for tuning prompts, retrieval or models.
+- `holdout` (owner decision 2026-12-13): older papers kept back after `test` had its one final run (2026-12-10) and `validation` had informed three adoption decisions. Its only use is to **confirm** a change already chosen on development, once per change, under a protocol fixed before the run (as for test, evaluation-framework.md §4b). It is never used to tune or choose. The evaluators refuse it without `--allow-test`.
+  - Papers (config 1.4): OOSAD MAY2023, SEP2023, MAY2024; OS MAY2022, DEC2022, DEC2023; TCP/IP APRIL2021, MAY2022, SEP2022, MAY2023, SEP2023.
+  - Not used: OOSAD MAY2022 and SEP2022 (to balance the subjects), and OS APRIL2021 and DEC2021. Their numbers depend on each student's index number ("Let X be the last digit…"), so there is no single reference answer.
+  - **Repeats:** these papers were labelled after all the others, so a holdout record that repeats a development, validation or test question (the same expected answer, whether worded the same or differently) is excluded. Same wording with new numbers stays, as elsewhere.
 - Assign splits **by paper**, so all subquestions from one paper share a split. Duplicate and near-duplicate questions across years go in the same split.
 - Split assignments are recorded in each record and frozen per dataset version. Changing them requires approval and a version bump.
 - **Approved 2026-12-06** (owner), recorded in `configs/evaluation_dataset.json`, which is the single source of truth. Per subject: 3 papers `development`, 1 `validation`, and the most recent paper as `test`:

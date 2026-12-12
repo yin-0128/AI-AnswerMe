@@ -5,8 +5,8 @@
     python scripts/eval_generation.py --config configs/experiments/route-0.1.json  # routed
     python scripts/eval_generation.py --cold   # fresh model per question: repeatable answers
 
-Writes reports/generation/<timestamp>-<config_version>.{md,json,rubric.csv}. The test split
-is refused without --allow-test.
+Writes reports/generation/<timestamp>-<config_version>.{md,json,rubric.csv}. The held-out
+splits (test, holdout) are refused without --allow-test.
 """
 
 from __future__ import annotations
@@ -36,7 +36,9 @@ def main() -> int:
     parser.add_argument("--config", type=Path, default=PROJECT_ROOT / "configs/generation.json")
     parser.add_argument("--dataset", type=Path)
     parser.add_argument("--split")
-    parser.add_argument("--allow-test", action="store_true")
+    parser.add_argument(
+        "--allow-test", action="store_true", help="allow a held-out split (test or holdout)"
+    )
     parser.add_argument(
         "--oracle-context",
         action="store_true",

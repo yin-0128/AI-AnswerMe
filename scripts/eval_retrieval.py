@@ -6,7 +6,7 @@
 
 Needs processed documents (scripts/ingest_corpus.py). Writes the chunk file to
 data/processed/chunks/ and reports to reports/retrieval/<experiment>-<config>.{md,json}.
-The test split is refused unless --allow-test is given (final runs only).
+The held-out splits (test, holdout) are refused unless --allow-test is given (final runs only).
 """
 
 from __future__ import annotations
@@ -31,8 +31,10 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", type=Path, default=PROJECT_ROOT / "configs/retrieval.json")
     parser.add_argument("--dataset", type=Path)
-    parser.add_argument("--split", choices=["development", "validation", "test"])
-    parser.add_argument("--allow-test", action="store_true")
+    parser.add_argument("--split", choices=["development", "validation", "test", "holdout"])
+    parser.add_argument(
+        "--allow-test", action="store_true", help="allow a held-out split (test or holdout)"
+    )
     args = parser.parse_args()
 
     config = json.loads(args.config.read_text(encoding="utf-8"))

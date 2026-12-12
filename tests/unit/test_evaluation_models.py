@@ -48,3 +48,8 @@ def test_verified_requires_answer_reviewer_and_date():
 def test_invalid_records_rejected(overrides):
     with pytest.raises(ValidationError):
         EvalRecord.model_validate(_record(**overrides))
+
+
+def test_holdout_split_is_accepted():
+    """Fourth split for papers held back to confirm later changes (owner decision 2026-12-13)."""
+    assert EvalRecord.model_validate(_record(dataset_split="holdout")).dataset_split == "holdout"

@@ -107,7 +107,7 @@ Rules:
 - `key_points`: `[{"point": str, "marks": int|null}]`.
 - `evidence`: `[{"source_id", "filename", "page_or_slide", "section", "supporting_points": [str]}]`. Each entry supports specific answer points.
 - `verification.status`: `draft` \| `needs_review` \| `insufficient_evidence` \| `verified`. A `verified` record requires a non-empty `reference_answer` and a non-null `reviewer` and `date`.
-- `dataset_split`: `development` \| `validation` \| `test`.
+- `dataset_split`: `development` \| `validation` \| `test` \| `holdout`. `holdout` was added on 2026-12-13 (owner decision). The change is additive, so the schema stays `eval-record/0.1`: every earlier record is still valid. Evaluations refuse `test` and `holdout` unless `--allow-test` is given.
 
 ### 2.2 Asset manifest (`data/evaluation/records/<paper_id>.assets.jsonl`)
 

@@ -14,7 +14,11 @@ SCHEMA_VERSION = "eval-record/0.1"
 
 SubjectId = Literal["tcpip_internetworking", "oosad", "operating_systems"]
 VerificationStatus = Literal["draft", "needs_review", "insufficient_evidence", "verified"]
-DatasetSplit = Literal["development", "validation", "test"]
+# "holdout" (added 2026-12-13, owner decision; additive, so records stay eval-record/0.1):
+# papers kept back to confirm later changes once "test" had been used for its one final run.
+DatasetSplit = Literal["development", "validation", "test", "holdout"]
+# Splits an evaluation refuses unless the caller passes allow_test (final or confirmation runs).
+HELD_OUT_SPLITS = ("test", "holdout")
 QuestionType = Literal[
     "definition",
     "short_answer",

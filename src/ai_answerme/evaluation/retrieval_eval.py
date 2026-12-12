@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ai_answerme.domain.corpus import Chunk, SourceDocument
+from ai_answerme.domain.evaluation import HELD_OUT_SPLITS
 from ai_answerme.evaluation.retrieval_metrics import (
     chunk_relevance,
     labels_from_record,
@@ -92,8 +93,10 @@ def run_retrieval_eval(
 ) -> dict:
     """``embedder`` overrides the configured embedding runtime (used by tests)."""
     split = split or config["evaluation"]["split"]
-    if split == "test" and not allow_test:
-        raise HeldOutSplitError("the test split is held out; pass allow_test only for final runs")
+    if split in HELD_OUT_SPLITS and not allow_test:
+        raise HeldOutSplitError(
+            f"the {split} split is held out; pass allow_test only for final runs"
+        )
 
     docs = load_documents(paths.processed_root)
     if not docs:

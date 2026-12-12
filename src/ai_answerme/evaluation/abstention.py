@@ -17,7 +17,7 @@ from collections import defaultdict
 from datetime import datetime
 from pathlib import Path
 
-from ai_answerme.domain.evaluation import AbstentionProbe
+from ai_answerme.domain.evaluation import HELD_OUT_SPLITS, AbstentionProbe
 
 
 class ProbeSetError(ValueError):
@@ -49,8 +49,8 @@ def select_probes(
     probes: list[AbstentionProbe], split: str, allow_test: bool = False
 ) -> list[AbstentionProbe]:
     """Probes of one split, without rejected ones. The test split needs ``allow_test``."""
-    if split == "test" and not allow_test:
-        raise ProbeSetError("the test split is held out; pass allow_test only for final runs")
+    if split in HELD_OUT_SPLITS and not allow_test:
+        raise ProbeSetError(f"the {split} split is held out; pass allow_test only for final runs")
     return [p for p in probes if p.dataset_split == split and p.verification.status != "rejected"]
 
 

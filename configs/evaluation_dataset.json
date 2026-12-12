@@ -1,7 +1,7 @@
 {
-  "config_version": "1.3",
+  "config_version": "1.4",
   "approved": "2026-12-06",
-  "notes": "Paper-level split assignment approved by the project owner (dataset-governance.md §4). Changing a split requires approval and a dataset version bump. 1.1 (owner-approved 2026-12-10): exclusions for validation questions that repeat a development question word for word. 1.2 (owner-approved 2026-12-10): exclusions for test questions that repeat a development or validation question word for word. 1.3 (owner-approved 2026-12-11): exclusions for new development records that repeat a validation question word for word, or whose wording differs but whose expected answer is the same as (borderline) a validation or test question.",
+  "notes": "Paper-level split assignment approved by the project owner (dataset-governance.md §4). Changing a split requires approval and a dataset version bump. 1.1 (owner-approved 2026-12-10): exclusions for validation questions that repeat a development question word for word. 1.2 (owner-approved 2026-12-10): exclusions for test questions that repeat a development or validation question word for word. 1.3 (owner-approved 2026-12-11): exclusions for new development records that repeat a validation question word for word, or whose wording differs but whose expected answer is the same as (borderline) a validation or test question. 1.4 (owner-approved 2026-12-13): new holdout split for 11 older papers (OOSAD MAY2023, SEPTEMBER2023, MAY2024; OS MAY2022, DECEMBER2022, DECEMBER2023; TCP/IP APRIL2021, MAY2022, SEPTEMBER2022, MAY2023, SEPTEMBER2023), kept back to confirm later changes; never used for tuning.",
   "exclusions": {
     "UCCD2103_MAY2025-Q2A-III": "exact repeat of development UCCD2103_MAY2024-Q2A-III (owner decision 2026-12-10)",
     "UCCD2103_MAY2025-Q5C-I": "exact repeat of development UCCD2103_MAY2024-Q5D-I (owner decision 2026-12-10)",
@@ -45,18 +45,29 @@
     }
   },
   "papers": {
+    "UCCD2003_MAY2023": {"subject_id": "oosad", "split": "holdout"},
+    "UCCD2003_SEPTEMBER2023": {"subject_id": "oosad", "split": "holdout"},
+    "UCCD2003_MAY2024": {"subject_id": "oosad", "split": "holdout"},
     "UCCD2003_SEPTEMBER2024": {"subject_id": "oosad", "split": "development"},
     "UCCD2003_MAY2025": {"subject_id": "oosad", "split": "development"},
     "UCCD2003_OCTOBER2025": {"subject_id": "oosad", "split": "development"},
     "UCCD2003_DECEMBER2025": {"subject_id": "oosad", "split": "validation"},
     "UCCD2003_MAY2026": {"subject_id": "oosad", "split": "test"},
 
+    "UCCD2103_MAY2022": {"subject_id": "operating_systems", "split": "holdout"},
+    "UCCD2103_DECEMBER2022": {"subject_id": "operating_systems", "split": "holdout"},
     "UCCD2103_MAY2023": {"subject_id": "operating_systems", "split": "development"},
+    "UCCD2103_DECEMBER2023": {"subject_id": "operating_systems", "split": "holdout"},
     "UCCD2103_MAY2024": {"subject_id": "operating_systems", "split": "development"},
     "UCCD2103_DECEMBER2024": {"subject_id": "operating_systems", "split": "development"},
     "UCCD2103_MAY2025": {"subject_id": "operating_systems", "split": "validation"},
     "UCCD2103_DECEMBER2025": {"subject_id": "operating_systems", "split": "test"},
 
+    "UCCN2243_APRIL2021": {"subject_id": "tcpip_internetworking", "split": "holdout"},
+    "UCCN2243_MAY2022": {"subject_id": "tcpip_internetworking", "split": "holdout"},
+    "UCCN2243_SEPTEMBER2022": {"subject_id": "tcpip_internetworking", "split": "holdout"},
+    "UCCN2243_MAY2023": {"subject_id": "tcpip_internetworking", "split": "holdout"},
+    "UCCN2243_SEPTEMBER2023": {"subject_id": "tcpip_internetworking", "split": "holdout"},
     "UCCN2243_MAY2024": {"subject_id": "tcpip_internetworking", "split": "development"},
     "UCCN2243_SEPTEMBER2024": {"subject_id": "tcpip_internetworking", "split": "development"},
     "UCCN2243_MAY2025": {"subject_id": "tcpip_internetworking", "split": "development"},
