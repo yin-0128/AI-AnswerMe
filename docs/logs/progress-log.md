@@ -826,3 +826,55 @@
   - DECEMBER2023 Q3(d), which is partly inference.
 - Nothing is converted into `data/evaluation/records/` yet; that waits for the owner's review.
 - **Next:** owner review of the OS (and TCP/IP) drafts; then draft the 3 OOSAD holdout papers.
+
+## 2026-12-13 — OOSAD holdout papers drafted (owner's request)
+
+- **Drafted the 3 OOSAD holdout papers** (MAY2023, SEPTEMBER2023, MAY2024) for owner review: **59 records** (18 + 19 + 22), 38 of them with answers.
+  - Questions were transcribed from the OCR; garbled lines were checked against the page images.
+  - Each diagram question is one record, and its answer describes one possible diagram in text (the OOSAD convention).
+  - The MAY2024 Q1(c) NPV (RM 3,785.60) and break-even point (3.84 years) were computed in Python and laid out like the reviewed NPV records.
+  - All three pass `convert_docx_to_jsonl.py --check` with 0 errors.
+- **Proposed exclusions (17), without answers:** most are count-only repeats of development, validation or test questions. They cover:
+  - methodology-selection factors;
+  - non-functional requirement types;
+  - class/method optimisation;
+  - UI principles;
+  - architectural views (twice);
+  - encapsulation vs information hiding;
+  - design metrics (twice);
+  - normalisation (twice);
+  - design-strategy factors;
+  - physical-architecture factors;
+  - functional vs non-functional requirements;
+  - requirements-determination factors;
+  - DFD components;
+  - high- vs low-level network diagrams.
+- **Borderline (10):** each has an answer and a proposed exclusion.
+  - Phased vs throwaway prototyping (twice; the converter flags SEPTEMBER2023 Q1(c) against development MAY2025-Q1A, waterfall vs throwaway).
+  - Custom development vs outsourcing.
+  - Object persistence formats.
+  - The four RUP phases with deliverables.
+  - Aesthetics, consistency and minimal user effort (flagged against development SEPTEMBER2024-Q5A).
+  - Hardware and software architectural components.
+  - Meaning of encapsulation.
+  - Server-based vs client-server on security and ease of development.
+  - Interface structure vs standards design.
+- **Insufficient evidence (4):** the notes don't cover these:
+  - project-team motivation;
+  - three types of user documentation;
+  - system request elements;
+  - the project manager's tasks during coding.
+- **MAY2024 Q1(c)(ii) is kept under the new-numbers rule:** it has the same wording as validation DECEMBER2025-Q1B-II (similarity 1.00), but new cash flows.
+- **For the owner to check:**
+  - every diagram design (15 records);
+  - MAY2023 Q1(e), where "business requirement improvement" is read as BPI;
+  - SEPTEMBER2023 Q1(f), scope creep, which has only partial evidence;
+  - SEPTEMBER2023 Q3(b), where the items say "champion recruitment process", a misprint;
+  - SEPTEMBER2023 Q4(a), where the stem says activity diagram but the items ask for a sequence diagram;
+  - the assumed marks splits for MAY2024 Q3(c) and Q4(a).
+- Nothing is converted into `data/evaluation/records/` yet; that waits for the owner's review.
+- **Next:** owner review of the TCP/IP, OS and OOSAD holdout drafts. Then apply the decisions:
+  - verify the records as kow;
+  - convert them to records;
+  - add the exclusions to the config;
+  - build the next dataset version.
