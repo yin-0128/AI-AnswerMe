@@ -382,6 +382,37 @@ The development split grew from 86 to 225 records (six more papers; 223 have rel
 - TCP/IP stays far behind the other two subjects (§5e).
 - The exit rules in §5f and §5g used the 86-record figures; new experiments use this table.
 
+## 5i. Chunking study: parent-child (small-to-big) retrieval (planned 2026-12-13)
+
+**Why:** every experiment so far kept one chunking strategy, `chunk-page-0.1` (one chunk per slide). Chunking is the main untried lever (§6 and the 2026-12-12 project review).
+
+**What the corpus allows** (measured on corpus `b34c34a1e4e3`, 2,187 page chunks):
+- Slides have one heading level, the slide title. Heading-level chunks are therefore the same as page chunks.
+- A page holds a median of 55 words and 3 text elements (p90: 133 words, 8 elements). Paragraph-level chunks would be about 20 words each.
+- Labels and metrics are page-level. If small chunks were ranked directly, several chunks of one page could fill the top-K slots, so a direct comparison with page chunks would not be fair.
+
+The sound variant is therefore **parent-child (small-to-big)** retrieval:
+- **Child chunks `child-0.1`:** each page chunk is cut at element boundaries into groups of 20–80 words. A group closes once it reaches 20 words, or before it would pass 80. A small last group joins the previous one if the result still fits.
+  - Each child keeps the slide-title prefix and points to its page through `parent_id`.
+  - Result: 3,147 children, a median of 37 words; 663 pages have more than one child (TCP/IP 1,509 children, OS 856, OOSAD 782).
+  - The size was fixed before any run and is not swept.
+- **Retriever `parent_child`** (`retrieval/retrievers.py`):
+  - The children are searched with the retrieval-0.4 dense embedder (top 200 children).
+  - Each page scores as its best child.
+  - **Pages are returned.** Metrics, the answer model's context and citations are unchanged in kind.
+- **Two configs, compared with §5h:**
+  - `retrieval-0.12-parent-child`: the children only.
+  - `retrieval-0.13-parent-child-rrf`: the parent ranking fused by RRF (k 60) with the ordinary page ranking.
+- **Hypothesis:** a page that mixes topics, or a long OS page, is matched on the part that answers the question, instead of on an average of the whole page.
+- **Risk:** a child loses the rest of its slide's context (for example a command whose meaning is in the line above), so short children may match the wrong slide.
+
+**Decision rule, fixed before the run** (development v0.9, which is identical to the v0.8 development split; 223 records; against §5h):
+1. **Gain:** overall MRR or recall@10 rises by at least 0.02 (MRR ≥ 0.668 or recall@10 ≥ 0.762), or TCP/IP MRR or recall@10 rises by at least 0.03 (MRR ≥ 0.571 or recall@10 ≥ 0.573).
+2. **No real loss:** overall MRR and recall@10 at least 0.648 and 0.742, and no subject's recall@10 more than 0.03 below its §5h value (OOSAD 0.852, OS 0.796, TCP/IP 0.543).
+3. If both configs pass, the one with the higher overall MRR goes forward.
+4. Only then: one cold development generation run of route-1.1 with that retrieval. Its exam score (Claude's reading) must not be lower than the route-1.1 development baseline on v0.8 (being run 2026-12-13), and refused abstention probes must not fall.
+5. Adoption as the default needs the owner's approval. Validation is used only to confirm, once; test and holdout are not used.
+
 ## 6. Next experiments (one variable each, development split)
 
 1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.

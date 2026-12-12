@@ -1,0 +1,45 @@
+{
+  "config_version": "retrieval-0.13-parent-child-rrf",
+  "notes": "Experiment (retrieval-design.md §5i): chunking study, parent-child ranking (as retrieval-0.12) fused by RRF (k 60) with the ordinary page ranking of retrieval-0.4. Pages are returned. Not the default.",
+  "chunking": {
+    "version": "chunk-page-0.1",
+    "strategy": "page",
+    "max_words": 300
+  },
+  "retriever": {
+    "type": "parent_child",
+    "children": {
+      "version": "child-0.1",
+      "min_words": 20,
+      "max_words": 80
+    },
+    "candidates": 200,
+    "fuse_with_parent": true,
+    "rrf_k": 60,
+    "base": {
+      "type": "dense",
+      "embedder": {
+        "runtime": "ollama",
+        "model": "qwen3-embedding:0.6b",
+        "base_url": "http://127.0.0.1:11434",
+        "batch_size": 32,
+        "query_instruction": "Given a university exam question, retrieve lecture slides that contain the answer",
+        "query_options": {
+          "num_gpu": 0
+        }
+      }
+    }
+  },
+  "query": {
+    "include_parent_context": true
+  },
+  "evaluation": {
+    "ks": [
+      5,
+      10,
+      20
+    ],
+    "ndcg_k": 10,
+    "split": "development"
+  }
+}

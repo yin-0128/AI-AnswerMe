@@ -123,6 +123,7 @@ def run_retrieval_eval(
         config["chunking"]["version"],
         embedder,
         enrichment_root=paths.processed_root / "enrichment",
+        documents=docs,
     )
     index_seconds = time.perf_counter() - t0
 
@@ -219,6 +220,18 @@ def _retriever_summary(cfg: dict) -> str:
             f"RRF(k={cfg.get('rrf_k', 60)}, candidates={cfg.get('candidates', 60)}) of "
             f"[{_retriever_summary(cfg['base'])}] searched with the query and with search "
             f"terms {cfg['rewriter']['prompt_version']} ({cfg['rewriter']['model']})"
+        )
+    if cfg["type"] == "parent_child":
+        ch = cfg["children"]
+        fuse = (
+            f", RRF(k={cfg.get('rrf_k', 60)}) with the page ranking"
+            if cfg.get("fuse_with_parent")
+            else ""
+        )
+        return (
+            f"parent-child: [{_retriever_summary(cfg['base'])}] over child chunks {ch['version']} "
+            f"({ch['min_words']}-{ch['max_words']} words, top {cfg['candidates']}), "
+            f"returning pages{fuse}"
         )
     if cfg["type"] == "dense":
         ctx = (

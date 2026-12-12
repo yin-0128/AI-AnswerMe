@@ -183,6 +183,7 @@ def build_answerer(
             retrieval_cfg["chunking"]["version"],
             embedder,
             enrichment_root=project_root / "data/processed/enrichment",
+            documents=docs,
         )
     else:
         retriever_info = {"shared": True}

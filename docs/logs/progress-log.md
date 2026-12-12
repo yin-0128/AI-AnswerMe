@@ -894,3 +894,17 @@
 - **Checks:** 338 tests pass; Ruff clean. dataset-governance.md §4 records the holdout exclusions.
 - **Holdout use:** only to confirm a configuration that development has already chosen. Evaluators refuse it without `--allow-test`.
 - **Running:** the `route-1.1` generation baseline on the v0.8 development split. Development is unchanged in v0.9, so the baseline holds for both.
+
+## 2026-12-13 — Chunking study prepared: parent-child retrieval (not yet run)
+
+- **Design and decision rule** recorded in retrieval-design.md §5i before any run.
+  - Slides have one heading level and about 55 words, so heading or paragraph chunks are not a fair standalone comparison.
+  - The study tests parent-child (small-to-big) retrieval: search 20–80-word child chunks, return their pages.
+- **Code (test first):**
+  - `child_chunks()` in `retrieval/chunking.py`.
+  - The `parent_child` retriever type (`ParentChildRetriever`, optional RRF with the page ranking).
+  - `build_retriever(documents=...)`, passed by the retrieval evaluator and the answering service.
+  - The default configuration is unchanged.
+- **Configs:** `retrieval-0.12-parent-child` and `retrieval-0.13-parent-child-rrf`.
+- **Checks:** 10 new tests; 348 pass; Ruff clean.
+- **Next:** run both configs on development once the generation baseline has finished. Ollama is busy until then, and embedding the 3,147 children needs it.

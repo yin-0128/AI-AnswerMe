@@ -94,6 +94,71 @@ def chunk_document(doc: SourceDocument, version: str, max_words: int) -> list[Ch
     return chunks
 
 
+def _group_children(elements: list[Element], min_words: int, max_words: int) -> list[list[Element]]:
+    """Consecutive groups of at least ``min_words`` and at most ``max_words`` where possible.
+    A group closes once it reaches ``min_words``, or before an element would push it past
+    ``max_words``. A small last group joins the previous one if the result still fits."""
+    groups: list[list[Element]] = []
+    current: list[Element] = []
+    size = 0
+    for el in elements:
+        n = word_count(el.text)
+        if current and size + n > max_words:
+            groups.append(current)
+            current, size = [], 0
+        current.append(el)
+        size += n
+        if size >= min_words:
+            groups.append(current)
+            current, size = [], 0
+    if current:
+        last_size = sum(word_count(e.text) for e in groups[-1]) if groups else 0
+        if groups and last_size + size <= max_words:
+            groups[-1].extend(current)
+        else:
+            groups.append(current)
+    return groups
+
+
+def child_chunks(
+    doc: SourceDocument, parents: list[Chunk], version: str, min_words: int, max_words: int
+) -> list[Chunk]:
+    """Small search units for parent-child (small-to-big) retrieval (retrieval-design.md §5i).
+
+    Each parent chunk of ``doc`` (a page, or part of an oversized page) is cut at element
+    boundaries into groups of about ``min_words``-``max_words`` words. A child keeps its
+    parent's heading prefix and links to it through ``parent_id`` = the parent's chunk_id.
+    Children are only searched: the retriever returns their parents as evidence.
+    """
+    by_id = {e.element_id: e for e in doc.elements}
+    children: list[Chunk] = []
+    for parent in (p for p in parents if p.source_id == doc.source_id):
+        elements = [by_id[i] for i in parent.element_ids]
+        body = [e for e in elements if _body_text(e, parent.heading_path)]
+        if not body:  # a page holding only its title: search the title itself
+            body = elements
+        prefix = _heading_prefix(parent.heading_path)
+        for group in _group_children(body, min_words, max_words):
+            text_body = "\n".join(_body_text(e, parent.heading_path) or e.text for e in group)
+            text = f"{prefix}\n{text_body}".strip() if prefix else text_body
+            element_ids = [e.element_id for e in group]
+            children.append(
+                Chunk(
+                    chunk_id=_chunk_id(doc.source_id, element_ids, version),
+                    subject_id=doc.subject_id,
+                    source_id=doc.source_id,
+                    pages=list(parent.pages),
+                    heading_path=list(parent.heading_path),
+                    element_ids=element_ids,
+                    parent_id=parent.chunk_id,
+                    text=text,
+                    token_count=word_count(text),
+                    chunking_config_version=version,
+                )
+            )
+    return children
+
+
 def chunk_corpus(docs: Iterable[SourceDocument], config: dict) -> list[Chunk]:
     if config["strategy"] != "page":
         raise ValueError(f"unknown chunking strategy: {config['strategy']}")

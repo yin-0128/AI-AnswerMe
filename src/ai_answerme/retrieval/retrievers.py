@@ -6,12 +6,14 @@ runner can compare them on identical inputs.
 
 from __future__ import annotations
 
+import statistics
 from pathlib import Path
 
 import numpy as np
 
-from ai_answerme.domain.corpus import Chunk
+from ai_answerme.domain.corpus import Chunk, SourceDocument
 from ai_answerme.retrieval.bm25 import BM25Index, ScoredChunk
+from ai_answerme.retrieval.chunking import child_chunks
 from ai_answerme.retrieval.embeddings import (
     Embedder,
     OllamaEmbedder,
@@ -95,6 +97,55 @@ class HybridRetriever:
         return reciprocal_rank_fusion(rankings, k, self.rrf_k)
 
 
+class ParentChildRetriever:
+    """Small-to-big retrieval (retrieval-design.md §5i): search child chunks, return parents.
+
+    A parent's score is its best child's score; parents keep the order in which their first
+    child appears. With ``page_index`` the parent ranking is fused by RRF with an ordinary
+    search over the parents themselves. Results are always parent chunks (pages), so metrics
+    and answer context use the same units as page retrieval.
+    """
+
+    def __init__(
+        self,
+        child_index: DenseIndex,
+        parents: list[Chunk],
+        candidates: int,
+        page_index: DenseIndex | None = None,
+        rrf_k: int = 60,
+    ):
+        self.child_index = child_index
+        self.parents = {p.chunk_id: p for p in parents}
+        missing = {c.parent_id for c in child_index.chunks} - set(self.parents)
+        if missing:
+            raise ValueError(f"children point to unknown parents: {sorted(missing)[:3]}")
+        self.candidates = candidates
+        self.page_index = page_index
+        self.rrf_k = rrf_k
+
+    def _parent_ranking(self, query: str, depth: int, subject_id: str | None) -> list[ScoredChunk]:
+        seen: dict[str, float] = {}
+        for hit in self.child_index.search(query, self.candidates, subject_id=subject_id):
+            if hit.chunk.parent_id not in seen:
+                seen[hit.chunk.parent_id] = hit.score
+            if len(seen) == depth:
+                break
+        return [
+            ScoredChunk(self.parents[pid], score, rank)
+            for rank, (pid, score) in enumerate(seen.items(), start=1)
+        ]
+
+    def search(self, query: str, k: int, subject_id: str | None = None) -> list[ScoredChunk]:
+        if self.page_index is None:
+            return self._parent_ranking(query, k, subject_id)
+        depth = max(k, self.candidates)
+        rankings = [
+            self.page_index.search(query, depth, subject_id=subject_id),
+            self._parent_ranking(query, depth, subject_id),
+        ]
+        return reciprocal_rank_fusion(rankings, k, self.rrf_k)
+
+
 def build_retriever(
     cfg: dict,
     chunks: list[Chunk],
@@ -104,11 +155,47 @@ def build_retriever(
     reranker: PairScorer | None = None,
     enrichment_root: Path | None = None,
     query_rewriter=None,
+    documents: list[SourceDocument] | None = None,
 ):
     """Returns (retriever, info) where info records model versions and embedding work.
     ``embedder``/``reranker``/``query_rewriter`` overrides are for tests. ``enrichment_root``
-    holds the context sentences of a dense config with an ``enrichment`` block (enrichment.py)."""
+    holds the context sentences of a dense config with an ``enrichment`` block (enrichment.py).
+    ``documents`` (the canonical documents behind ``chunks``) are needed by ``parent_child``."""
     kind = cfg["type"]
+    if kind == "parent_child":
+        if documents is None:
+            raise ValueError("parent_child retrieval needs the canonical documents")
+        ch = cfg["children"]
+        children = [
+            child
+            for doc in sorted(documents, key=lambda d: d.source_id)
+            for child in child_chunks(doc, chunks, ch["version"], ch["min_words"], ch["max_words"])
+        ]
+        child_version = f"{chunking_version}+{ch['version']}"
+        child_index, child_info = build_retriever(
+            cfg["base"], children, cache_root, child_version, embedder
+        )
+        page_index, page_info = None, None
+        if cfg.get("fuse_with_parent"):
+            page_index, page_info = build_retriever(
+                cfg["base"], chunks, cache_root, chunking_version, embedder
+            )
+        retriever = ParentChildRetriever(
+            child_index, chunks, cfg["candidates"], page_index, cfg.get("rrf_k", 60)
+        )
+        info = {
+            "children": {
+                "version": ch["version"],
+                "count": len(children),
+                "median_words": statistics.median(c.token_count for c in children)
+                if children
+                else 0,
+            },
+            "child_index": child_info,
+        }
+        if page_info is not None:
+            info["page_index"] = page_info
+        return retriever, info
     if kind == "bm25":
         return BM25Index(chunks, k1=cfg["k1"], b=cfg["b"]), {}
     if kind == "dense":
