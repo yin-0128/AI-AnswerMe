@@ -435,3 +435,69 @@ def judge_faithfulness(
         "claims": claims,
         "unsupported": [c for c in claims if c["verdict"] != "supported"],
     }
+
+
+# --- tuning pool (judge-design.md §5) ------------------------------------------------------
+
+
+def _norm_answer(text: str) -> str:
+    return " ".join((text or "").split())
+
+
+def pool_items(runs: list[tuple[str, list[dict], dict]]) -> list[dict]:
+    """Distinct answered items from Claude-scored runs: ``(run name, rows, scores)``.
+
+    One item per distinct (record, answer text); C/P/W only (X and T are scored by code;
+    records whose correct answer is a decline are left out). An answer text that was given
+    different codes in different runs is left out as ambiguous."""
+    seen: dict[tuple[str, str], dict] = {}
+    conflicted: set[tuple[str, str]] = set()
+    for name, rows, scores in runs:
+        for row in rows:
+            code = scores.get(row["record_id"])
+            if row.get("expected_abstain") or code not in ("C", "P", "W"):
+                continue
+            key = (row["record_id"], _norm_answer(row.get("answer")))
+            if key in seen and seen[key]["code"] != code:
+                conflicted.add(key)
+            seen.setdefault(
+                key,
+                {"record_id": row["record_id"], "code": code, "row": {**row, "source_run": name}},
+            )
+    return [item for key, item in sorted(seen.items()) if key not in conflicted]
+
+
+def build_pool(
+    runs: list[tuple[str, list[dict], dict]], quota: dict[str, int], seed: int
+) -> list[dict]:
+    """``quota[code]`` items per code, at most one answer per record, repeatable from
+    ``seed``. Codes are filled in turn, so no code takes all the records it shares."""
+    import random
+
+    rng = random.Random(seed)
+    buckets = {}
+    for code in sorted(quota):
+        bucket = [i for i in pool_items(runs) if i["code"] == code]
+        rng.shuffle(bucket)
+        buckets[code] = bucket
+    chosen: list[dict] = []
+    used: set[str] = set()
+    counts = dict.fromkeys(quota, 0)
+    progress = True
+    while progress and any(counts[c] < quota[c] for c in quota):
+        progress = False
+        for code in sorted(quota):
+            if counts[code] >= quota[code]:
+                continue
+            while buckets[code]:
+                item = buckets[code].pop(0)
+                if item["record_id"] not in used:
+                    used.add(item["record_id"])
+                    chosen.append(item)
+                    counts[code] += 1
+                    progress = True
+                    break
+    short = {c: quota[c] - counts[c] for c in quota if counts[c] < quota[c]}
+    if short:
+        raise ValueError(f"not enough distinct records for the quota; short by {short}")
+    return sorted(chosen, key=lambda i: i["record_id"])

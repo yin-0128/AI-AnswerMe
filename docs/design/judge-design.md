@@ -151,7 +151,13 @@ If the rule is missed:
   - **Excerpts:** rebuilt from `data/processed` with the run's chunking. Old reports are matched by evidence location: all 1,800 evidence items of the dev baseline resolve, and 16 split slides give all their parts (recorded as `joined`). Reports from now on also store each excerpt's `chunk_id`, for an exact match.
   - **Scores:** faithfulness and citation support are computed in code.
   - **Script:** `scripts/judge_generation_run.py --part faithfulness`.
-- **Not yet run on real answers:** tuning on the 86-record pool waits until Ollama is free.
+- **Tuning pool `judge-pool-v1` built (2026-12-13)** with `scripts/make_judge_pool.py` (seed 13). It is private, in `reports/generation/judge-pool-v1{,.scores}.json`.
+  - Sources: the 10 Claude-scored development runs on the 86 original records (2026-12-08..10).
+  - Contents: 60 answers, 20 each of C, P and W, at most one answer per record. X, T, decline records and answers with conflicting codes are left out.
+  - By subject: OS 25, TCP/IP 21, OOSAD 14. By type: calculation 16, explanation 13, diagram 11, comparison 7, short answer 7, other 6.
+  - Checked: none of its records are among the 139 Check-set records.
+  - The pool file is report-shaped, so `judge_generation_run.py` judges it directly.
+- **Not yet run on real answers:** tuning waits until Ollama is free.
 
 ## 9. Decisions for the owner
 

@@ -1010,3 +1010,13 @@
   - the claim split gives a median of 5 claims per answer;
   - every one of the 1,800 evidence items in the dev baseline resolves to its slide text, and 16 split slides are joined.
 - **Checks:** 10 new tests; 408 pass; Ruff clean. Not yet run with the model.
+
+## 2026-12-13 — Judge tuning pool built (judge-design.md §5)
+
+- **Code:** `judge.pool_items` and `build_pool` (distinct answered items, C/P/W only, at most one answer per record, codes filled in turn from a seed), plus `scripts/make_judge_pool.py`, which accepts development runs only and checks for one chunking version.
+- **`judge-pool-v1`** (private, in reports/):
+  - 60 answers (20 C, 20 P, 20 W) from the 10 Claude-scored dev runs on the 86 original records, seed 13;
+  - OS 25, TCP/IP 21, OOSAD 14; 16 calculation answers;
+  - no record overlaps the 139-record Check set.
+- **Checks:** 2 new tests; 410 pass; Ruff clean.
+- **Next:** tune `judge-correct-0.1` and `judge-faith-0.1` on the pool once Ollama is free, after the route-1.3-pc run, its scoring and the probe check.

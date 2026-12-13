@@ -229,3 +229,51 @@ def test_compare_counts_only_answers_both_readers_judged():
     assert result["judge_higher"] == 1 and result["judge_lower"] == 1
     assert result["failed"] == 1
     assert [d["record_id"] for d in result["disagreements"]] == ["B", "C"]
+
+
+# --- tuning pool (judge-design.md §5) ------------------------------------------------------
+
+
+def _run(name, answers, codes):
+    rows = [
+        _row(record_id=rid, answer=text, expected_abstain=(rid == "ABST"))
+        for rid, text in answers.items()
+    ]
+    return (name, rows, codes)
+
+
+def test_pool_has_one_answer_per_record_and_the_quota_per_code():
+    from ai_answerme.evaluation.judge import build_pool
+
+    runs = [
+        _run(
+            "r1",
+            {"A": "a1", "B": "b1", "C": "c1", "D": "d1", "ABST": "x"},
+            {"A": "C", "B": "P", "C": "W", "D": "T", "ABST": "C"},
+        ),
+        _run(
+            "r2",
+            {"A": "a2", "B": "b1", "C": "c2", "E": "e2"},
+            {"A": "W", "B": "P", "C": "C", "E": "X"},
+        ),
+    ]
+    pool = build_pool(runs, {"C": 1, "P": 1, "W": 1}, seed=7)
+    ids = [p["record_id"] for p in pool]
+    assert len(ids) == len(set(ids)) == 3  # one answer per record
+    assert sorted(p["code"] for p in pool) == ["C", "P", "W"]
+    assert {p["record_id"] for p in pool} <= {"A", "B", "C"}  # no T, X or abstention record
+    assert all(p["row"]["source_run"] in ("r1", "r2") for p in pool)
+    assert pool == build_pool(runs, {"C": 1, "P": 1, "W": 1}, seed=7)  # repeatable
+
+
+def test_identical_answers_with_conflicting_codes_are_left_out():
+    from ai_answerme.evaluation.judge import build_pool, pool_items
+
+    runs = [
+        _run("r1", {"A": "same text"}, {"A": "C"}),
+        _run("r2", {"A": "same  text"}, {"A": "P"}),  # same answer (whitespace), other code
+        _run("r3", {"B": "b"}, {"B": "W"}),
+    ]
+    assert [i["record_id"] for i in pool_items(runs)] == ["B"]
+    with pytest.raises(ValueError, match="quota"):
+        build_pool(runs, {"C": 1}, seed=1)
