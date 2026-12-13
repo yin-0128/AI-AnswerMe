@@ -57,7 +57,15 @@ streamlit run src/ai_answerme/ui/streamlit_app.py
 # another generation config, e.g. the fast route only:
 streamlit run src/ai_answerme/ui/streamlit_app.py -- --config configs/generation-fast.json
 # or: set AI_ANSWERME_GENERATION_CONFIG=configs/generation-fast.json
+# without per-question traces:
+streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
 ```
+
+- **Traces** (added 2026-12-13, `observability/tracing.py`):
+  - Each question, or failure, is appended to `data/traces/<date>.jsonl` (gitignored). The record holds the question and answer text, the retrieved chunk IDs and scores, the citations, route, versions, timings and tokens.
+  - It never holds slide text, reasoning or tracebacks.
+  - The same record is shown under each answer in the collapsed **Evidence and retrieval details** panel, with its trace ID.
+  - Use `-- --trace-dir <folder>` to move the files and `-- --no-trace` to turn tracing off. The files are private, like `reports/`; delete them when they are no longer needed.
 
 - **`.streamlit/config.toml`** (added 2026-12-11, threat-model.md §1, T12):
   - binds to `127.0.0.1:8501`. Without it, Streamlit listens on every network interface unless `--server.address` is given each time;

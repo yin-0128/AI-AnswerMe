@@ -7,6 +7,10 @@ The generation config comes from ``--config``, else the ``AI_ANSWERME_GENERATION
 environment variable, else ``configs/generation.json``. Streamlit calls the application
 layer directly (application/answering.py, the same path as scripts/ask.py); display rules
 live in ui/presenter.py. Needs Ollama running and the processed corpus in data/processed/.
+
+Each question (or failure) is traced to ``data/traces/<date>.jsonl`` (observability/
+tracing.py); ``-- --no-trace`` turns that off. The "Evidence and retrieval details" panel
+under an answer shows the same record.
 """
 
 from __future__ import annotations
@@ -22,10 +26,24 @@ from pathlib import Path
 import streamlit as st
 
 from ai_answerme.domain.answer import GeneratedAnswer
-from ai_answerme.ui.presenter import AnswerView, SourceView, describe_error, present
+from ai_answerme.observability.tracing import (
+    TraceWriter,
+    answer_trace,
+    error_trace,
+    new_trace_id,
+)
+from ai_answerme.ui.presenter import (
+    AnswerView,
+    RetrievalDetails,
+    SourceView,
+    describe_error,
+    present,
+    retrieval_details,
+)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = PROJECT_ROOT / "configs/generation.json"
+DEFAULT_TRACE_DIR = PROJECT_ROOT / "data/traces"
 CONFIG_ENV = "AI_ANSWERME_GENERATION_CONFIG"
 MAX_QUESTION_CHARS = 4000
 
@@ -42,6 +60,18 @@ def config_path(argv: list[str]) -> Path:
     path = args.config or os.environ.get(CONFIG_ENV) or DEFAULT_CONFIG
     path = Path(path)
     return path if path.is_absolute() else PROJECT_ROOT / path
+
+
+def trace_writer(argv: list[str]) -> TraceWriter | None:
+    """``--no-trace`` turns tracing off; ``--trace-dir`` moves it (default data/traces)."""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--no-trace", action="store_true")
+    parser.add_argument("--trace-dir", type=Path)
+    args, _ = parser.parse_known_args(argv)
+    if args.no_trace:
+        return None
+    path = args.trace_dir or DEFAULT_TRACE_DIR
+    return TraceWriter(path if path.is_absolute() else PROJECT_ROOT / path)
 
 
 def load_subjects() -> dict[str, str]:
@@ -63,8 +93,9 @@ def load_answerer(path: str):
     config = load_config(Path(path))
     docs = load_documents(PROJECT_ROOT / "data/processed")
     build = build_routed_answerer if "routing" in config else build_answerer
-    answerer, _ = build(config, PROJECT_ROOT, docs)
-    return answerer, config["config_version"]
+    answerer, info = build(config, PROJECT_ROOT, docs)
+    retrieval_version = info.get("retrieval_config", {}).get("config_version")
+    return answerer, config["config_version"], retrieval_version
 
 
 def _show_source(source: SourceView) -> None:
@@ -101,7 +132,21 @@ def show_answer(view: AnswerView) -> None:
         st.caption(" · ".join(details))
 
 
-def render(answer_fn: AnswerFn, subjects: dict[str, str], version: str | None = None) -> None:
+def show_details(details: RetrievalDetails) -> None:
+    with st.expander("Evidence and retrieval details"):
+        st.caption("Every slide the search returned, in rank order, and how the answer was made.")
+        st.table(details.rows)
+        for fact in details.facts:
+            st.caption(fact)
+
+
+def render(
+    answer_fn: AnswerFn,
+    subjects: dict[str, str],
+    version: str | None = None,
+    writer: TraceWriter | None = None,
+    retrieval_version: str | None = None,
+) -> None:
     st.title("AI-ANSWERME")
     st.caption(
         "Answers come only from your course lecture notes, with the slides they rely on. "
@@ -130,34 +175,44 @@ def render(answer_fn: AnswerFn, subjects: dict[str, str], version: str | None = 
     if not question or not question.strip():
         st.error("Please type a question.")
         return
+    question = question.strip()
+    trace_id = new_trace_id()
     with st.spinner("Answering… worked problems and diagrams can take several minutes."):
         try:
-            answer = answer_fn(question.strip(), subject, marks)
+            answer = answer_fn(question, subject, marks)
         except Exception as exc:  # shown plainly; full trace goes to the developer log
             log.exception("answering failed")
+            if writer is not None:
+                writer.write(error_trace(question, subject, exc, trace_id=trace_id))
             st.error(describe_error(exc))
             return
+    trace = answer_trace(answer, trace_id=trace_id, retrieval_config_version=retrieval_version)
+    written = writer.write(trace) if writer is not None else False
     show_answer(present(answer))
+    show_details(retrieval_details(answer, trace, trace_id if written else None))
 
 
-def run_app(load: Callable[[], tuple], subjects: dict[str, str]) -> None:
-    """Load the answerer (``load`` returns (answerer, config_version)), then show the page.
+def run_app(
+    load: Callable[[], tuple], subjects: dict[str, str], writer: TraceWriter | None = None
+) -> None:
+    """Load the answerer (``load`` returns (answerer, config_version, retrieval_version)),
+    then show the page.
 
     A failed load (e.g. Ollama down while the search index starts) shows a plain message;
     st.cache_resource does not cache the failure, so reloading the page retries."""
     try:
-        answerer, version = load()
+        answerer, version, retrieval_version = load()
     except Exception as exc:  # shown plainly; full trace goes to the developer log
         log.exception("could not start the assistant")
         st.error(describe_error(exc))
         return
-    render(lambda q, s, m: answerer.answer(q, s, m), subjects, version)
+    render(lambda q, s, m: answerer.answer(q, s, m), subjects, version, writer, retrieval_version)
 
 
 def main() -> None:
     st.set_page_config(page_title="AI-ANSWERME", layout="centered")
     path = config_path(sys.argv[1:])
-    run_app(lambda: load_answerer(str(path)), load_subjects())
+    run_app(lambda: load_answerer(str(path)), load_subjects(), trace_writer(sys.argv[1:]))
 
 
 if __name__ == "__main__":

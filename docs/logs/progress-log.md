@@ -943,3 +943,16 @@
 - **Wiring:** `scripts/ask.py` writes a trace per question by default (`--trace-dir`, `--no-trace`). `data/traces/` is gitignored. The app is unchanged.
 - **Checks:** 8 new tests; 359 pass; Ruff clean. ask.py was not run end to end, because Ollama is busy with the generation run.
 - **Next:** app wiring and an "Evidence and retrieval details" panel (roadmap 5, second part).
+
+## 2026-12-13 — App tracing and the "Evidence and retrieval details" panel (roadmap item 5, second part)
+
+- **App:**
+  - `streamlit_app.py` traces every question, or failure, to `data/traces/` (`--no-trace`, `--trace-dir`).
+  - Under each answer, a collapsed **Evidence and retrieval details** panel shows every retrieved slide in rank order with its score and whether it was cited, then the route and rule, versions (config, prompt, retrieval, model), abstention-check verdict, timings, tokens, cut-off, and the trace ID.
+  - The panel is built from the trace record, so what is shown is what is stored.
+- **Code:**
+  - `presenter.retrieval_details()` is a pure display rule.
+  - `load_answerer` now also returns the retrieval config version.
+  - The app smoke test's expander list now includes the panel, an intended change.
+- **Checks:** 8 new tests (4 presenter, 4 app); 367 pass; Ruff clean. The live app was not started, because Ollama is busy with the generation run.
+- **Docs:** setup-and-deployment §6 covers traces and the flags; the architecture table is updated.

@@ -46,7 +46,7 @@ AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) w
 | `evaluation/` | Dataset loading and validation, retrieval metrics, generation rubric capture, experiment reports | Write to the production corpus |
 | `api/` | FastAPI routes: request validation, then a call to `application` (not built yet; added when a client other than the Streamlit app needs it) | Contain business logic |
 | `ui/` | Streamlit student app (`streamlit_app.py`) and its pure display rules (`presenter.py`). Calls `application` directly in the same process | Contain retrieval, prompt or citation logic |
-| `observability/` | Per-question traces (`tracing.py`, schema `trace-0.1`): one JSON line per question in `data/traces/<date>.jsonl` (gitignored) with retrieved chunk IDs, scores and citations, route, config/prompt/retrieval/model versions, timings and tokens. Written by `scripts/ask.py`; the app does not write them yet | Log secrets, evidence text, stack traces or full documents |
+| `observability/` | Per-question traces (`tracing.py`, schema `trace-0.1`): one JSON line per question in `data/traces/<date>.jsonl` (gitignored) with retrieved chunk IDs, scores and citations, route, config/prompt/retrieval/model versions, timings and tokens. Written by `scripts/ask.py` and the app, which also shows them in its "Evidence and retrieval details" panel | Log secrets, evidence text, stack traces or full documents |
 
 **Dependency direction:** `api` / `ui` → `application` → (`retrieval`, `generation`, `ingestion`, `document_processing`, `evaluation`) → (`storage`, `config`) → `domain`. Nothing depends on `api` or `ui`. `observability` may be used by any module.
 

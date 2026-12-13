@@ -98,3 +98,72 @@ def describe_error(exc: Exception) -> str:
             "Ollama (the desktop app or `ollama serve`), then reload the page."
         )
     return "Something went wrong while answering. The details are in the application log."
+
+
+@dataclass(frozen=True)
+class RetrievalDetails:
+    """The "Evidence and retrieval details" panel: how this answer was produced."""
+
+    rows: list[dict]  # one per retrieved slide, in rank order
+    facts: list[str]  # route, versions, abstention check, timing, tokens, trace ID
+
+
+def _seconds(value: float) -> str:
+    return f"{value:.1f} s"
+
+
+def retrieval_details(
+    answer: GeneratedAnswer, trace: dict, trace_id: str | None = None
+) -> RetrievalDetails:
+    """Built from the answer's trace (observability/tracing.py), so the panel shows what the
+    trace records. ``trace_id`` is shown only when the trace was written to disk."""
+    locations = {e.label: e.location for e in answer.evidence}
+    rows = [
+        {
+            "Label": r["label"],
+            "Slide": locations.get(r["label"], r["chunk_id"]),
+            "Rank": r["rank"],
+            "Score": f"{r['score']:.3f}",
+            "Cited": "yes" if r["cited"] else "",
+        }
+        for r in trace["retrieved"]
+    ]
+    facts: list[str] = []
+    if trace.get("route"):
+        facts.append(f"Route: {trace['route']} (rule: {trace.get('route_rule') or 'default'})")
+    v = trace["versions"]
+    facts.append(
+        f"Versions: config {v['config']} · prompt {v['prompt']} · "
+        f"retrieval {v.get('retrieval') or 'unknown'} · model {v.get('model') or 'unknown'}"
+    )
+    check = trace.get("abstention_check")
+    if check is not None:
+        if check.get("covered"):
+            topic = f" ({check['topic']})" if check.get("topic") else ""
+            facts.append(f"Abstention check: topic found{topic}")
+        else:
+            facts.append(
+                "Abstention check: no excerpt covers the topic, so the model was not asked"
+            )
+    t = trace.get("timing", {})
+    timing = []
+    if t.get("retrieval_ms") is not None:
+        timing.append(f"retrieval {t['retrieval_ms']:.0f} ms")
+    for key, name in (
+        ("check_seconds", "check"),
+        ("ttft_seconds", "first token"),
+        ("total_seconds", "total"),
+    ):
+        if t.get(key) is not None:
+            timing.append(f"{name} {_seconds(t[key])}")
+    if timing:
+        facts.append("Timing: " + " · ".join(timing))
+    tok = trace.get("tokens", {})
+    if any(tok.get(k) is not None for k in ("prompt", "output")):
+        rate = f" · {tok['per_second']} per second" if tok.get("per_second") is not None else ""
+        facts.append(f"Tokens: prompt {tok.get('prompt')} · output {tok.get('output')}{rate}")
+    if trace["answer"]["truncated"]:
+        facts.append("The answer was cut off at the output limit.")
+    if trace_id:
+        facts.append(f"Trace ID: {trace_id}")
+    return RetrievalDetails(rows, facts)
