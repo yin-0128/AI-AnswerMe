@@ -1,0 +1,47 @@
+{
+  "config_version": "retrieval-0.16-hybrid-w",
+  "notes": "Experiment (retrieval-design.md §5j): as retrieval-0.15-hybrid with BM25 at weight 0.5 and dense at 1.0, fixed before the run (not swept): BM25 can promote a slide only when dense also ranks it well.",
+  "chunking": {
+    "version": "chunk-page-0.1",
+    "strategy": "page",
+    "max_words": 300
+  },
+  "retriever": {
+    "type": "hybrid",
+    "rrf_k": 60,
+    "candidates": 50,
+    "components": [
+      {
+        "type": "bm25",
+        "k1": 1.2,
+        "b": 0.75,
+        "weight": 0.5
+      },
+      {
+        "type": "dense",
+        "embedder": {
+          "runtime": "ollama",
+          "model": "qwen3-embedding:0.6b",
+          "base_url": "http://127.0.0.1:11434",
+          "batch_size": 32,
+          "query_instruction": "Given a university exam question, retrieve lecture slides that contain the answer",
+          "query_options": {
+            "num_gpu": 0
+          }
+        }
+      }
+    ]
+  },
+  "query": {
+    "include_parent_context": true
+  },
+  "evaluation": {
+    "ks": [
+      5,
+      10,
+      20
+    ],
+    "ndcg_k": 10,
+    "split": "development"
+  }
+}

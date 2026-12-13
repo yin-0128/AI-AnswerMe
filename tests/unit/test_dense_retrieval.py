@@ -186,3 +186,30 @@ def test_cache_keeps_vectors_of_other_text_sets(tmp_path):
     emb.embedded.clear()
     _, fresh = embed_with_cache(["alpha text", "beta text"], emb, path)
     assert fresh == 0 and emb.embedded == []
+
+
+def test_weighted_rrf_scales_each_ranking():
+    a, b = _chunks()[:2]
+    rankings = [[_hit(a, 1), _hit(b, 2)], [_hit(b, 1), _hit(a, 2)]]
+    # equal weights: a tie, broken by chunk ID; dense weighted 1, BM25 0.5: the first wins
+    fused = reciprocal_rank_fusion(rankings, k=2, rrf_k=60, weights=[1.0, 0.5])
+    assert fused[0].chunk.chunk_id == a.chunk_id
+    assert fused[0].score == pytest.approx(1 / 61 + 0.5 / 62, abs=1e-6)
+    unweighted = reciprocal_rank_fusion(rankings, k=2, rrf_k=60)
+    assert unweighted[0].score == pytest.approx(1 / 61 + 1 / 62, abs=1e-6)
+    with pytest.raises(ValueError, match="weights"):
+        reciprocal_rank_fusion(rankings, k=2, weights=[1.0])
+
+
+def test_hybrid_config_component_weights(tmp_path):
+    cfg = {
+        "type": "hybrid",
+        "candidates": 5,
+        "components": [
+            {"type": "bm25", "k1": 1.2, "b": 0.75, "weight": 0.5},
+            {"type": "dense", "embedder": {"runtime": "ollama", "model": "fake-embed"}},
+        ],
+    }
+    retriever, info = build_retriever(cfg, _chunks(), tmp_path, "c1", FakeEmbedder())
+    assert retriever.weights == [0.5, 1.0]
+    assert info["weights"] == [0.5, 1.0]

@@ -1020,3 +1020,15 @@
   - no record overlaps the 139-record Check set.
 - **Checks:** 2 new tests; 410 pass; Ruff clean.
 - **Next:** tune `judge-correct-0.1` and `judge-faith-0.1` on the pool once Ollama is free, after the route-1.3-pc run, its scoring and the probe check.
+
+## 2026-12-13 — Hybrid re-check planned (retrieval-design.md §5j)
+
+- **Code (test-first):** weighted RRF, through `reciprocal_rank_fusion(weights=…)` and a per-component `"weight"` in hybrid configs (default 1).
+- **Configs:**
+  - `retrieval-0.14-bm25`;
+  - `retrieval-0.15-hybrid` (equal weights, CPU dense queries);
+  - `retrieval-0.16-hybrid-w` (BM25 at 0.5, fixed in advance).
+- **Decision rule** written before the runs: the same thresholds as §5i against §5h. If a hybrid passes, a combined config (parent-child dense plus BM25) is measured next, and only one retrieval change goes to generation at a time.
+- **BM25 alone** (reference, no Ollama needed): MRR 0.403 and recall@10 0.534 against dense 0.648 and 0.742. It beats dense on recall@10 for 8 TCP/IP, 5 OS and 1 OOSAD records, so a hybrid could help TCP/IP.
+- **Next:** the two hybrid runs, once Ollama is free.
+- **Checks:** 2 new tests; 412 pass; Ruff clean.

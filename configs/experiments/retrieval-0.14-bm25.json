@@ -1,0 +1,26 @@
+{
+  "config_version": "retrieval-0.14-bm25",
+  "notes": "Experiment (retrieval-design.md §5j): BM25 alone on the v0.8/v0.9 development split, same query and chunking as retrieval-0.4. Lexical reference for the hybrid re-check.",
+  "chunking": {
+    "version": "chunk-page-0.1",
+    "strategy": "page",
+    "max_words": 300
+  },
+  "retriever": {
+    "type": "bm25",
+    "k1": 1.2,
+    "b": 0.75
+  },
+  "query": {
+    "include_parent_context": true
+  },
+  "evaluation": {
+    "ks": [
+      5,
+      10,
+      20
+    ],
+    "ndcg_k": 10,
+    "split": "development"
+  }
+}

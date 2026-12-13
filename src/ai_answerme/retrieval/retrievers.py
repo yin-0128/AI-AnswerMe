@@ -68,15 +68,22 @@ class DenseIndex:
 
 
 def reciprocal_rank_fusion(
-    rankings: list[list[ScoredChunk]], k: int, rrf_k: int = 60
+    rankings: list[list[ScoredChunk]],
+    k: int,
+    rrf_k: int = 60,
+    weights: list[float] | None = None,
 ) -> list[ScoredChunk]:
-    """RRF: score = sum over rankings of 1 / (rrf_k + rank)."""
+    """RRF: score = sum over rankings of weight / (rrf_k + rank); weights default to 1."""
+    if weights is None:
+        weights = [1.0] * len(rankings)
+    if len(weights) != len(rankings):
+        raise ValueError(f"{len(weights)} weights for {len(rankings)} rankings")
     scores: dict[str, float] = {}
     chunks: dict[str, Chunk] = {}
-    for ranking in rankings:
+    for ranking, weight in zip(rankings, weights, strict=True):
         for hit in ranking:
             cid = hit.chunk.chunk_id
-            scores[cid] = scores.get(cid, 0.0) + 1.0 / (rrf_k + hit.rank)
+            scores[cid] = scores.get(cid, 0.0) + weight / (rrf_k + hit.rank)
             chunks[cid] = hit.chunk
     order = sorted(scores, key=lambda cid: (-scores[cid], cid))
     return [
@@ -86,15 +93,22 @@ def reciprocal_rank_fusion(
 
 
 class HybridRetriever:
-    def __init__(self, components: list, candidates: int, rrf_k: int = 60):
+    def __init__(
+        self,
+        components: list,
+        candidates: int,
+        rrf_k: int = 60,
+        weights: list[float] | None = None,
+    ):
         self.components = components
         self.candidates = candidates
         self.rrf_k = rrf_k
+        self.weights = weights or [1.0] * len(components)
 
     def search(self, query: str, k: int, subject_id: str | None = None) -> list[ScoredChunk]:
         depth = max(k, self.candidates)
         rankings = [c.search(query, depth, subject_id=subject_id) for c in self.components]
-        return reciprocal_rank_fusion(rankings, k, self.rrf_k)
+        return reciprocal_rank_fusion(rankings, k, self.rrf_k, self.weights)
 
 
 class ParentChildRetriever:
@@ -240,7 +254,10 @@ def build_retriever(
             parts.append(retriever)
             if part_info:
                 info[f"component_{i}_{component['type']}"] = part_info
-        return HybridRetriever(parts, cfg["candidates"], cfg.get("rrf_k", 60)), info
+        weights = [float(c.get("weight", 1.0)) for c in cfg["components"]]
+        if any(w != 1.0 for w in weights):
+            info["weights"] = weights
+        return HybridRetriever(parts, cfg["candidates"], cfg.get("rrf_k", 60), weights), info
     if kind == "rewrite":
         # Search with the question and with a model-written line of search terms, fused by
         # RRF (query_rewrite.py). The rewrite is search-only, never evidence.

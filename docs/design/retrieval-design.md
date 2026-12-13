@@ -435,6 +435,51 @@ The sound variant is therefore **parent-child (small-to-big)** retrieval:
 - **Reading:** the gain is concentrated in TCP/IP, the weakest subject, and it is broad there (no TCP/IP record lost recall@10). Overall MRR does not move. Pilot-sized; indicative only.
 - **Next (rule step 4, needs the owner's go-ahead):** one cold development generation run of `route-1.1` with `retrieval-0.12`, about 3–4 hours, compared with the §3j baseline in generation-design.md (56%). Probes must not fall.
 
+## 5j. Hybrid re-check on the larger development set (planned 2026-12-13)
+
+**Why:**
+- Hybrid search (BM25 plus dense, RRF) lost to dense on the 17-record pilot (§5a, §5b). That was 17 records, where one record moves MRR by up to 0.06.
+- §6 item 1 asked for a re-check on more data, with weighted RRF.
+- The development split now has 223 labelled records.
+- TCP/IP command-syntax questions (`ip nat inside source …`, `ipv6 address … eui-64`) are where exact lexical matching should help most. TCP/IP is the weakest subject (§5e, §5h).
+
+**Configs** (`chunk-page-0.1`, same query as `retrieval-0.4`, parent context included; one variable each):
+
+| Config | Retriever |
+|---|---|
+| `retrieval-0.14-bm25` | BM25 alone (k1 1.2, b 0.75). Reference only; not a candidate. |
+| `retrieval-0.15-hybrid` | RRF (k 60, top 50 of each) of BM25 and the `retrieval-0.4` dense retriever (CPU queries), equal weights |
+| `retrieval-0.16-hybrid-w` | The same with BM25 at weight **0.5**, fixed before the run and not swept. BM25 can then promote a slide only when dense also ranks it reasonably. |
+
+- **Code:** `reciprocal_rank_fusion(weights=…)`, with a per-component `"weight"` in a hybrid config (default 1; test-first).
+- **Runtime:** Ollama 0.40.22. The `retrieval-0.4` control on 0.40.22 reproduces §5h exactly (§5i).
+
+**Decision rule, fixed before the run** (development v0.9, 223 records; against §5h, the same thresholds as §5i):
+1. **Gain:** overall MRR ≥ 0.668 or recall@10 ≥ 0.762, or TCP/IP MRR ≥ 0.571 or recall@10 ≥ 0.573.
+2. **No real loss:** overall MRR ≥ 0.648 and recall@10 ≥ 0.742, and no subject's recall@10 more than 0.03 below §5h (OOSAD 0.852, OS 0.796, TCP/IP 0.543).
+3. If both hybrids pass, the one with the higher overall MRR goes forward.
+4. **Interaction with §5i:** `retrieval-0.12-parent-child` has already passed, and its generation run is in progress.
+   - If a hybrid also passes, the next step is one combined config: parent-child dense plus BM25 at the chosen weight. It is measured on development against both, with its rule written before that run.
+   - Only one retrieval change at a time goes to a generation run.
+5. Per-record wins and losses are inspected, TCP/IP command questions especially, as in §5i.
+6. Adoption as the default needs the owner's approval. Validation, test and holdout are not used.
+
+**Order:** BM25 alone needs no Ollama and can run at once. The two hybrid runs embed queries through Ollama, so they wait until the `route-1.3-pc` generation run has finished.
+
+**Reference result, BM25 alone** (`reports/retrieval/20261213-233445-retrieval-0.14-bm25`; no decision rests on it):
+
+| Scope | MRR | Recall@10 | Hit@5 |
+|---|---|---|---|
+| All | 0.403 | 0.534 | 0.592 |
+| OOSAD | 0.421 | 0.555 | 0.607 |
+| OS | 0.457 | 0.609 | 0.663 |
+| TCP/IP | 0.296 | 0.390 | 0.459 |
+
+- BM25 alone is far below dense: MRR 0.403 against 0.648.
+- It still beats dense on recall@10 for some records, which is what a hybrid needs: 8 TCP/IP records, 5 OS and 1 OOSAD. On the others it is worse: 23, 34 and 28 records.
+- The TCP/IP records it wins: MAY2024 Q1B and Q3A-III, MAY2025 Q1B, Q1C, Q3A-I, Q5B-I and Q5B-II, SEPTEMBER2024 Q1B.
+- Whether RRF keeps these wins without the losses is what the two hybrid runs measure.
+
 ## 6. Next experiments (one variable each, development split)
 
 1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.

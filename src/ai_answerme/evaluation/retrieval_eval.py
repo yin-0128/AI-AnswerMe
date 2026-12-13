@@ -207,7 +207,10 @@ def run_retrieval_eval(
 
 def _retriever_summary(cfg: dict) -> str:
     if cfg["type"] == "hybrid":
-        parts = " + ".join(_retriever_summary(c) for c in cfg["components"])
+        parts = " + ".join(
+            _retriever_summary(c) + (f" ×{c['weight']}" if c.get("weight", 1.0) != 1.0 else "")
+            for c in cfg["components"]
+        )
         return f"RRF(k={cfg.get('rrf_k', 60)}, candidates={cfg['candidates']}) of [{parts}]"
     if cfg["type"] == "rerank":
         fuse = f", fused with the base ranking ({cfg['fuse']})" if cfg.get("fuse") else ""
