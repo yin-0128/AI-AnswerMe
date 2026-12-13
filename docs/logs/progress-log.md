@@ -979,3 +979,20 @@
 - **Decision rule:** at least 70% exact agreement with the owner, kappa at least 0.6, and not more lenient.
 - **Owner decision (kow):** the recommended options are approved: the 48 codes as a one-time human check, the thresholds above, qwen3:8b only, and correctness plus faithfulness in v1.
 - **Not implemented yet.** No code changed.
+
+## 2026-12-13 — Answer judge: correctness part built (judge-design.md steps 1–2)
+
+- `OllamaChat` takes an optional `format` (a JSON schema) for structured output. Answer generation does not use it.
+- **`evaluation/judge.py`:**
+  - prompt `judge-correct-0.1`: one verdict per key point (present, partial or absent), equivalent wording accepted, the answer passed as quoted data;
+  - replies are validated against the schema and matched by point number;
+  - the fixed rule derives C/P/W, with the minor-point allowance from evaluation-framework.md §4a;
+  - X, T and `insufficient_evidence` records are skipped;
+  - a bad reply is recorded as a failure, not raised;
+  - `judge_rows` resumes a stopped run, and `compare_with_reader` gives agreement, kappa, the judge-higher and judge-lower counts, and the disagreements.
+- **`scripts/judge_generation_run.py`** writes `<run>.judge.json` (private) after every answer and prints agreement with Claude's scores. It supports `--only-records-in`, `--skip-records-in` and `--limit`.
+- **Checks:** 24 new tests with fake models; 398 pass; Ruff clean. The judge has not run on real answers yet; Ollama is busy with the generation run.
+- **Next:**
+  - tune on the 86-record pool (judge-design.md §5);
+  - the faithfulness part;
+  - then the one-time Check and human-check runs.

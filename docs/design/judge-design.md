@@ -123,7 +123,7 @@ If the rule is missed:
 |---|---|
 | Self-preference: lenient on its own answers | Key-point judging; a leniency check in the rule; another judge model as a fallback (approval needed) |
 | Over-strict on paraphrase, which the semantic-equivalence rule (§12.4) forbids | The prompt states that any academically equivalent wording counts; disagreements are inspected |
-| Calculation answers: right method, wrong numbers | The `partial` verdict and the derivation rule; the numeric hint (`numeric_check.py`) is shown to the judge as context |
+| Calculation answers: right method, wrong numbers | The `partial` verdict and the derivation rule. `judge-correct-0.1` does **not** show the numeric hint (`numeric_check.py`), because its numbers include the key-point weights; it is added in a later version only if calculation agreement is low on the tuning pool |
 | Prompt injection from slide or answer text | Excerpts and answers are passed as quoted data with the same rule as the answer prompt; the JSON schema limits the output |
 | Tuning on the evaluation | The split above; versions frozen before the Check and Human-check runs |
 | Cost | Correctness first; faithfulness on demand |
@@ -135,6 +135,13 @@ If the rule is missed:
 3. Faithfulness: the claim split and the support prompt. Tune on the same pool. Freeze `judge-faith-0.1`.
 4. Check run, then Human-check run. Report against §6 in this doc and the progress log.
 5. If adopted: use it for screening (§1). Every reported score stays a reading.
+
+**Progress:**
+- **Step 1 and the correctness part of step 2 are built (2026-12-13):**
+  - `OllamaChat(format=...)`;
+  - `evaluation/judge.py`: prompt `judge-correct-0.1`, JSON schema, parsing by point number, the derivation rule, skips, `judge_rows` (resumable) and `compare_with_reader`, which reports agreement, kappa, judge higher or lower, and disagreements;
+  - `scripts/judge_generation_run.py`, which writes `<run>.judge.json`.
+- **Not yet run on real answers:** tuning on the 86-record pool waits until Ollama is free.
 
 ## 9. Decisions for the owner
 

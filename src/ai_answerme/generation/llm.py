@@ -58,6 +58,7 @@ class OllamaChat:
         timeout: float = 600.0,
         tools: dict[str, Tool] | None = None,
         max_tool_calls: int = 8,
+        format: dict | str | None = None,
     ):
         self.model = model
         self.base_url = base_url.rstrip("/")
@@ -67,6 +68,9 @@ class OllamaChat:
         self.timeout = timeout
         self.tools = tools or {}
         self.max_tool_calls = max_tool_calls
+        # Structured output: a JSON schema (or "json") that Ollama constrains the reply to.
+        # Used by the answer judge (evaluation/judge.py); answer generation leaves it unset.
+        self.format = format
 
     def _open(self, path: str, payload: dict | None = None):
         data = json.dumps(payload).encode("utf-8") if payload is not None else None
@@ -94,6 +98,8 @@ class OllamaChat:
         }
         if tools:
             payload["tools"] = tools
+        if self.format is not None:
+            payload["format"] = self.format
         if self.keep_alive is not None:
             payload["keep_alive"] = self.keep_alive
         parts: list[str] = []
