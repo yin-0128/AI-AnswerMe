@@ -492,6 +492,52 @@ In each case the check's quote named a neighbouring topic. The retry note then t
 
 **Possible next step (not started):** retry only when the question carries its own data (a "Figure (as described)" block, code, numeric values or earlier parts). It is cheap to try, but needs the same decision rule. Validation has now been seen twice, so any claim needs care.
 
+### 3j. Development baseline on `eval-all-v0.8` (`route-1.1`, 225 records; 2026-12-13)
+
+The reference for later generation experiments: the dev split grew from 86 to 225 records. The run was cold, on Ollama 0.40.21 with qwen3:8b at digest `500a1f067a9f`, corpus `b34c34a1e4e3`, and `retrieval-0.4`. Report: `reports/generation/20261213-032556-route-1.1`.
+
+Scoring (Claude's reading, §4a rules):
+- 81 answers carried their scores over from identical earlier answers;
+- 19 cut-off answers were scored T automatically;
+- 125 were read.
+
+| Group | n | C | P | W | X | T | Score |
+|---|---|---|---|---|---|---|---|
+| **All** | **225** | **102** | **48** | **39** | **17** | **19** | **56%** |
+| OOSAD | 61 | 44 | 13 | 0 | 1 | 3 | 83% |
+| Operating Systems | 101 | 33 | 23 | 24 | 13 | 8 | 44% |
+| TCP/IP | 63 | 25 | 12 | 15 | 3 | 8 | 49% |
+| fast route | 121 | 75 | 19 | 17 | 10 | 0 | 70% |
+| worked route | 104 | 27 | 29 | 22 | 7 | 19 | 40% |
+
+- **By type:** comparison 94%, explanation 76%, short answer 66%, diagram 48%, calculation 33%, other (configurations and commands) 32%.
+- **Other measures:**
+  - citation validity was 1.0;
+  - 89% of answers carried a citation;
+  - context recall was 0.709;
+  - 15 of 222 answerable questions were declined (X), and all 3 `insufficient_evidence` records were declined correctly.
+- **Latency:** p50 10.6 s; the fast route took 5.6 s and the worked route 68 s.
+
+**Retrieval vs answer** (the tables added in §3e):
+
+| Answer slide | n | Score |
+|---|---|---|
+| in S1–S3 | 161 | 62% |
+| in S4+ | 33 | 46% |
+| not in context | 28 | 27% |
+| cited | 138 | 74% |
+| in context but not cited | 56 | 24% |
+| (no labels) | 3 | 100% |
+
+- **Retrieval is responsible for a minority of the errors:**
+  - Only 28 of 222 labelled answers (13%) lacked the answer slide, and they scored 27%.
+  - If those 28 had scored like the in-context answers (about 59%), the overall score would rise by about 4 points.
+- **Most lost marks occur with the answer slide already in context:**
+  - in context but not cited: 56 answers. This group includes 17 of the 19 cut-off answers and 10 of the 17 wrongful declines.
+  - Wrong working on calculations (buddy system, page replacement, VLSM, IPv6 subnets) is the largest group of W answers with the slide in the top 3.
+- **Pattern:** ranks S4 and below score lower (46%) than S1–S3 (62%). This fits the known effect that the model leans on the first excerpts, though the groups also differ in question mix.
+- **Consequence for the experiments:** retrieval changes (§5i of retrieval-design.md) can recover a few points at most. Calculation handling and cut-off answers on the worked route weigh more.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

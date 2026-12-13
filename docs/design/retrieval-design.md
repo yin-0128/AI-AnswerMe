@@ -382,7 +382,7 @@ The development split grew from 86 to 225 records (six more papers; 223 have rel
 - TCP/IP stays far behind the other two subjects (§5e).
 - The exit rules in §5f and §5g used the 86-record figures; new experiments use this table.
 
-## 5i. Chunking study: parent-child (small-to-big) retrieval (planned 2026-12-13)
+## 5i. Chunking study: parent-child (small-to-big) retrieval (2026-12-13)
 
 **Why:** every experiment so far kept one chunking strategy, `chunk-page-0.1` (one chunk per slide). Chunking is the main untried lever (§6 and the 2026-12-12 project review).
 
@@ -412,6 +412,28 @@ The sound variant is therefore **parent-child (small-to-big)** retrieval:
 3. If both configs pass, the one with the higher overall MRR goes forward.
 4. Only then: one cold development generation run of route-1.1 with that retrieval. Its exam score (Claude's reading) must not be lower than the route-1.1 development baseline on v0.8 (being run 2026-12-13), and refused abstention probes must not fall.
 5. Adoption as the default needs the owner's approval. Validation is used only to confirm, once; test and holdout are not used.
+
+**Results** (development, 223 records, 2026-12-13; cold child cache):
+- **Runtime:** the Ollama desktop app updated itself from 0.40.21 to **0.40.22** at 20:35, just before these runs, with the same embedding model digest `ac6da0dfba84`. The children were embedded and all queries ran on 0.40.22.
+- **Control:** `retrieval-0.4` was rerun on 0.40.22 and reproduces §5h to three decimals (overall MRR 0.648, recall@10 0.742; every subject identical). The update therefore does not affect this comparison.
+- **Reports:** `reports/retrieval/20261213-204233-retrieval-0.12-parent-child`, `-204648-retrieval-0.13-parent-child-rrf` and `-204914-retrieval-0.4-dense-cpuq` (the control).
+
+| Config | All MRR | All R@10 | OOSAD R@10 | OS R@10 | TCP/IP MRR | TCP/IP R@10 | Hit@5 |
+|---|---|---|---|---|---|---|---|
+| `retrieval-0.4` (§5h, control) | 0.648 | 0.742 | 0.852 | 0.796 | 0.541 | 0.543 | 0.812 |
+| **`retrieval-0.12-parent-child`** | **0.648** | **0.754** | 0.828 | 0.778 | **0.574** | **0.640** | 0.830 |
+| `retrieval-0.13-parent-child-rrf` | 0.647 | 0.742 | 0.838 | 0.798 | 0.565 | 0.553 | 0.821 |
+
+- **`retrieval-0.12` passes both rules:**
+  - Gain: TCP/IP recall@10 rose by 0.097 and MRR by 0.033.
+  - No real loss: overall MRR is equal and recall@10 rose; OOSAD (−0.024) and OS (−0.018) stay within 0.03.
+- **`retrieval-0.13` fails the gain rule:** fusing with the page ranking cancels most of the TCP/IP gain.
+- **Per record (0.12 against the control):**
+  - TCP/IP recall@10 improved on 13 records and fell on none; MRR improved on 19 and fell on 6. The largest gains are NAT/PAT configuration questions (MAY2025 Q2A-I/II, SEPTEMBER2024 Q2A-I/II, from 0 to 1.0): the command lines match small children better than the whole slide.
+  - OOSAD recall@10 fell on 5 records and improved on none. OS fell on 6 and improved on 2; its MRR improved on 12 and fell on 22. On short, single-topic slides the full page embeds better than its parts.
+- **Cost:** embedding the 3,147 children once took 99 s (GPU). Query p50 was 483 ms against 467 ms, both on the CPU.
+- **Reading:** the gain is concentrated in TCP/IP, the weakest subject, and it is broad there (no TCP/IP record lost recall@10). Overall MRR does not move. Pilot-sized; indicative only.
+- **Next (rule step 4, needs the owner's go-ahead):** one cold development generation run of `route-1.1` with `retrieval-0.12`, about 3–4 hours, compared with the §3j baseline in generation-design.md (56%). Probes must not fall.
 
 ## 6. Next experiments (one variable each, development split)
 

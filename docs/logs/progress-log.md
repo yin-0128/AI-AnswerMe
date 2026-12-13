@@ -920,3 +920,15 @@
   - 75% when the answer cited the answer slide, 24% when the slide was in the context but not cited.
   - Of the 78 answers, 12 lacked the answer slide in the context. 21 had it but did not cite it, including 4 abstentions and 5 cut-off answers.
 - **Next:** the same tables for the development baseline (generation-design.md §3).
+
+## 2026-12-13 — Development generation baseline scored; chunking study run
+
+- **Generation baseline** (`route-1.1`, v0.8 development, 225 records; Ollama 0.40.21; generation-design.md §3j). Claude's reading: 81 carried over, 19 cut-offs scored T, 125 read.
+  - **56%** overall: OOSAD 83%, OS 44%, TCP/IP 49%. Fast route 70%, worked route 40%. Calculation 33%.
+  - Retrieval vs answer: 62% with the answer slide in S1–S3, 46% in S4+, 27% when it was not retrieved (28 answers).
+  - Retrieval accounts for at most about 4 points. Most of the lost marks occur with the slide already in context: wrong calculations, 19 cut-offs, and 15 wrongful declines.
+- **Runtime change, not made by us:** the Ollama desktop app updated itself to **0.40.22** at 20:35, with the same embedding model digest. A rerun of `retrieval-0.4` on 0.40.22 reproduced §5h exactly. The earlier generation runs were on 0.40.21.
+- **Chunking study** (retrieval-design.md §5i, decision rule fixed beforehand):
+  - `retrieval-0.12-parent-child` **passes**: TCP/IP recall@10 rose from 0.543 to 0.640 (13 records better, none worse) and TCP/IP MRR from 0.541 to 0.574. Overall MRR is level at 0.648 and recall@10 rose from 0.742 to 0.754. OOSAD and OS lose 0.024 and 0.018 of recall@10, within the 0.03 limit.
+  - `retrieval-0.13-parent-child-rrf` **fails** the gain rule (TCP/IP MRR 0.565, recall@10 0.553).
+- **Defaults unchanged.** Next under the rule: one cold development generation run with `retrieval-0.12`, about 3–4 h, which needs the owner's go-ahead.
