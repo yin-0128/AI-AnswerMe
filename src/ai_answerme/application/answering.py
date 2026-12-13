@@ -28,7 +28,7 @@ from ai_answerme.generation.citations import (
     strip_reasoning,
 )
 from ai_answerme.generation.context import assemble_context
-from ai_answerme.generation.llm import Generator, OllamaChat, Tool
+from ai_answerme.generation.llm import Generator, OllamaChat, StreamCallback, Tool
 from ai_answerme.generation.prompts import build_messages
 from ai_answerme.generation.query_expansion import expand_query
 from ai_answerme.generation.routing import QuestionRouter, RoutingConfigError
@@ -74,9 +74,14 @@ class QuestionAnswerer:
         subject_id: str | None = None,
         marks: int | float | None = None,
         retrieval_query: str | None = None,
+        on_stream: StreamCallback | None = None,
     ) -> GeneratedAnswer:
         """``retrieval_query`` overrides the text used for search (default: ``question``),
-        e.g. to search without earlier parts that are still shown to the model."""
+        e.g. to search without earlier parts that are still shown to the model.
+
+        ``on_stream`` receives the answer model's output as it is generated (the app's live
+        display). Only the answer model streams; the check and any retry do not. The returned
+        answer is the same with or without it."""
         search = retrieval_query or question
         expansion, expansion_seconds = None, None
         if self.expander is not None:
@@ -109,7 +114,10 @@ class QuestionAnswerer:
                 abstention_check=verdict.as_dict(),
             )
         messages = build_messages(self.config["prompt_version"], question, evidence, marks)
-        result = self.generator.generate(messages)
+        if on_stream is None:
+            result = self.generator.generate(messages)
+        else:
+            result = self.generator.generate(messages, on_stream=on_stream)
         text = strip_reasoning(result.text)
         stats, tool_calls, retry = dict(result.stats), list(result.tool_calls), None
         retry_version = (self.config.get("abstention_check") or {}).get("retry_refusal")
@@ -265,11 +273,12 @@ class RoutedAnswerer:
         subject_id: str | None = None,
         marks: int | float | None = None,
         retrieval_query: str | None = None,
+        on_stream: StreamCallback | None = None,
     ) -> GeneratedAnswer:
         # Route on the search text: the question without earlier parts (routing.py).
         decision = self.router.route(retrieval_query or question)
         answer = self.answerers[decision.route].answer(
-            question, subject_id, marks, retrieval_query=retrieval_query
+            question, subject_id, marks, retrieval_query=retrieval_query, on_stream=on_stream
         )
         return answer.model_copy(update={"route": decision.route, "route_rule": decision.rule})
 

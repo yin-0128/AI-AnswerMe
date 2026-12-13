@@ -20,6 +20,7 @@ import json
 import logging
 import os
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -39,6 +40,7 @@ from ai_answerme.ui.presenter import (
     describe_error,
     present,
     retrieval_details,
+    streaming_view,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
@@ -46,11 +48,46 @@ DEFAULT_CONFIG = PROJECT_ROOT / "configs/generation.json"
 DEFAULT_TRACE_DIR = PROJECT_ROOT / "data/traces"
 CONFIG_ENV = "AI_ANSWERME_GENERATION_CONFIG"
 MAX_QUESTION_CHARS = 4000
+STREAM_REFRESH_SECONDS = 0.15  # redraw the live answer at most this often
 
 log = logging.getLogger("ai_answerme.ui")
 
-# (question, subject_id or None, marks or None) -> answer
-AnswerFn = Callable[[str, "str | None", "float | None"], GeneratedAnswer]
+# (question, subject_id or None, marks or None, on_stream callback or None) -> answer
+AnswerFn = Callable[..., GeneratedAnswer]
+
+
+class LiveAnswer:
+    """Shows the answer while it is generated (``on_stream`` of the answering layer).
+
+    Reasoning text is never shown, only a note that the model is working the problem out.
+    The partial answer goes through presenter.streaming_view (link guard); the final,
+    checked answer replaces it (``clear``)."""
+
+    def __init__(self) -> None:
+        self.status = st.empty()
+        self.live = st.empty()
+        self.text = ""
+        self.thinking = False
+        self.last_draw = 0.0
+
+    def __call__(self, kind: str, piece: str) -> None:
+        if kind == "thinking":
+            if not self.thinking:
+                self.thinking = True
+                self.status.info(
+                    "Working through the problem… the answer appears when the working is done."
+                )
+            return
+        self.text += piece
+        now = time.monotonic()
+        if now - self.last_draw >= STREAM_REFRESH_SECONDS:
+            self.last_draw = now
+            self.status.empty()
+            self.live.markdown(streaming_view(self.text))
+
+    def clear(self) -> None:
+        self.status.empty()
+        self.live.empty()
 
 
 def config_path(argv: list[str]) -> Path:
@@ -178,14 +215,17 @@ def render(
     question = question.strip()
     trace_id = new_trace_id()
     with st.spinner("Answering… worked problems and diagrams can take several minutes."):
+        live = LiveAnswer()
         try:
-            answer = answer_fn(question, subject, marks)
+            answer = answer_fn(question, subject, marks, on_stream=live)
         except Exception as exc:  # shown plainly; full trace goes to the developer log
+            live.clear()
             log.exception("answering failed")
             if writer is not None:
                 writer.write(error_trace(question, subject, exc, trace_id=trace_id))
             st.error(describe_error(exc))
             return
+    live.clear()
     trace = answer_trace(answer, trace_id=trace_id, retrieval_config_version=retrieval_version)
     written = writer.write(trace) if writer is not None else False
     show_answer(present(answer))
@@ -206,7 +246,11 @@ def run_app(
         log.exception("could not start the assistant")
         st.error(describe_error(exc))
         return
-    render(lambda q, s, m: answerer.answer(q, s, m), subjects, version, writer, retrieval_version)
+
+    def answer_fn(q, s, m, on_stream=None):
+        return answerer.answer(q, s, m, on_stream=on_stream)
+
+    render(answer_fn, subjects, version, writer, retrieval_version)
 
 
 def main() -> None:

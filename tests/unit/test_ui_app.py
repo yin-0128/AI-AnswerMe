@@ -19,9 +19,14 @@ def _page(mode: str, trace_dir: str | None = None) -> None:
     from ai_answerme.observability.tracing import TraceWriter
     from ai_answerme.ui.streamlit_app import render
 
-    def fake(question, subject_id, marks):
+    def fake(question, subject_id, marks, on_stream=None):
+        if on_stream is not None:  # stream like the worked route: reasoning, then the answer
+            on_stream("thinking", "secret reasoning")
+            on_stream("answer", "Answer to: ")
         if mode == "down":
             raise GenerationError("Ollama request to http://127.0.0.1:11434 failed")
+        if on_stream is not None:
+            on_stream("answer", f"{question} [S1]")
         item = EvidenceItem(
             label="S1",
             chunk_id="c1",
@@ -64,6 +69,10 @@ def _ask(mode: str, question: str, trace_dir: str | None = None) -> AppTest:
 def test_renders_answer_and_cited_source():
     at = _ask("ok", "What is a PCB?")
     assert any("Answer to: What is a PCB?" in m.value for m in at.markdown)
+    answers = [m.value for m in at.markdown if "Answer to:" in m.value]
+    assert answers == ["Answer to: What is a PCB? [S1]"]  # the live view was replaced
+    assert not any("secret reasoning" in m.value for m in at.markdown)
+    assert not at.info  # the "working through the problem" note is gone
     assert [e.label for e in at.expander] == [
         "[S1] os_notes_02 slide 9",
         "Evidence and retrieval details",
@@ -105,6 +114,7 @@ def test_ollama_down_shows_plain_error():
     assert len(at.error) == 1
     assert "Ollama" in at.error[0].value
     assert "127.0.0.1" not in at.error[0].value
+    assert not any("Answer to:" in m.value for m in at.markdown)  # partial answer cleared
 
 
 def test_empty_question_is_rejected():

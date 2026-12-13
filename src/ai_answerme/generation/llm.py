@@ -35,7 +35,13 @@ class Tool:
     run: Callable[[dict], str]  # arguments -> result text; raises ValueError when refused
 
 
+# Streaming callback for a live display: (kind, text) with kind "thinking" (reasoning, never
+# part of the answer) or "answer". It only observes; the returned result is the same.
+StreamCallback = Callable[[str, str], None]
+
+
 class Generator(Protocol):
+    # OllamaChat.generate also takes ``on_stream``; callers pass it only when they stream.
     def generate(self, messages: list[dict]) -> GenerationResult: ...
 
     def model_info(self) -> dict: ...
@@ -75,7 +81,9 @@ class OllamaChat:
                 f"running and is `{self.model}` pulled?"
             ) from exc
 
-    def _chat(self, messages: list[dict], tools: list[dict] | None) -> dict:
+    def _chat(
+        self, messages: list[dict], tools: list[dict] | None, on_stream: StreamCallback | None
+    ) -> dict:
         """One streamed /api/chat request: text, tool calls, final chunk and timing."""
         payload: dict = {
             "model": self.model,
@@ -106,6 +114,11 @@ class OllamaChat:
                     if piece and ttft is None:
                         ttft = time.perf_counter() - t0
                     parts.append(piece)
+                    if on_stream is not None:
+                        if message.get("thinking"):
+                            on_stream("thinking", message["thinking"])
+                        if piece:
+                            on_stream("answer", piece)
                     calls.extend(message.get("tool_calls") or [])
                     if chunk.get("done"):
                         final = chunk
@@ -139,14 +152,17 @@ class OllamaChat:
                 record["error"] = str(exc) or type(exc).__name__
         return record
 
-    def generate(self, messages: list[dict]) -> GenerationResult:
+    def generate(
+        self, messages: list[dict], on_stream: StreamCallback | None = None
+    ) -> GenerationResult:
         messages = list(messages)
         records: list[dict] = []
         rounds: list[dict] = []
         t0 = time.perf_counter()
         while True:
             offer = self.tools and len(records) < self.max_tool_calls
-            reply = self._chat(messages, [t.schema for t in self.tools.values()] if offer else None)
+            schemas = [t.schema for t in self.tools.values()] if offer else None
+            reply = self._chat(messages, schemas, on_stream)
             rounds.append(reply)
             if not offer or not reply["tool_calls"]:
                 break

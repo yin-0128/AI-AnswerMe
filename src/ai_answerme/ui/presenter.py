@@ -33,6 +33,20 @@ def neutralise_links(text: str) -> tuple[str, bool]:
     return out, out != text
 
 
+_THINK_OPEN = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
+STREAM_CURSOR = " ▌"
+
+
+def streaming_view(partial: str) -> str:
+    """The answer so far, for the live display while it is generated.
+
+    The same link and image guard as the final answer applies (each update re-renders the
+    whole text, so a link counts once it is complete), and an inline reasoning block, even
+    one still open, is hidden. The final answer then replaces this view."""
+    text, _ = neutralise_links(_THINK_OPEN.sub("", partial))
+    return text.lstrip() + STREAM_CURSOR
+
+
 @dataclass(frozen=True)
 class SourceView:
     label: str  # citation label used in the answer text, e.g. "S2"

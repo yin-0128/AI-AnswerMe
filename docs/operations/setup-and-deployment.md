@@ -159,5 +159,5 @@ Environment: NVIDIA GeForce RTX 4060 (8 GB, driver 617.42), AMD Ryzen 5 5600G, 3
   - The app declines when the notes don't cover a question: 5 of 6 test probes, 39 of 44 on development and validation.
   - It sometimes also declines questions whose data is in the question itself (6 of 78 on test).
 - **Diagrams** are described in text only; the app draws no figures.
-- **Speed:** worked problems take 1–5 minutes (§7).
+- **Speed:** worked problems take 1–5 minutes (§7). Since 2026-12-13 the app shows the answer as it is written. On the worked route, a "Working through the problem…" note is shown first, because the model's reasoning, which takes most of the time, is not shown. The checked final answer then replaces the live text.
 - **Scope:** only the three pilot subjects' lecture notes. No textbooks, web or answer schemes (CLAUDE.md §2).

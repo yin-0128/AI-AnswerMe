@@ -956,3 +956,13 @@
   - The app smoke test's expander list now includes the panel, an intended change.
 - **Checks:** 8 new tests (4 presenter, 4 app); 367 pass; Ruff clean. The live app was not started, because Ollama is busy with the generation run.
 - **Docs:** setup-and-deployment §6 covers traces and the flags; the architecture table is updated.
+
+## 2026-12-13 — Streaming answers in the app (roadmap item 6)
+
+- `OllamaChat.generate(on_stream=...)` reports each piece of the Ollama stream as `thinking` or `answer`. The answering layer passes it to the answer model only (not the abstention check or a retry). Without the callback, behaviour is unchanged, so evaluation runs are unaffected.
+- **App:**
+  - The answer appears as it is written, redrawn at most every 0.15 s.
+  - On the worked route, a "Working through the problem…" note shows while the model reasons. The reasoning text itself is never shown.
+  - The checked final answer, with citations, warnings and the details panel, replaces the live text. On an error, the partial text is cleared.
+- **Security (threat model T5):** the live text goes through the same link and image guard as the final answer (`presenter.streaming_view`), and an inline `<think>` block is hidden even while still open.
+- **Checks:** 7 new tests, and the app smoke tests now stream; 374 pass; Ruff clean. The live app has not been checked yet; Ollama is busy with the generation run.

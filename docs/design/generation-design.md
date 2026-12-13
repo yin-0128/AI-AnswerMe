@@ -9,7 +9,7 @@
 | Retrieve | `retrieval/` via `retrieval_config` (default dense, CPU queries) | `retrieval_config` |
 | Assemble evidence | `generation/context.py`. Top chunks in rank order, labelled `S1..Sn` with source and slide/page. Assembly stops at `max_chunks` or `max_words`, so the context is always a ranking prefix. | `context.max_chunks` (8), `context.max_words` (2,400) |
 | Prompt | `generation/prompts.py`. Versioned system prompt, then the user message: excerpts first, then the question with its marks | `prompt_version` |
-| Generate | `generation/llm.py` `OllamaChat`. Streams `/api/chat` with `think` from config, temperature 0, seed 1. Records TTFT, tok/s, tokens and `done_reason`. | `llm.*` |
+| Generate | `generation/llm.py` `OllamaChat`. Streams `/api/chat` with `think` from config, temperature 0, seed 1. Records TTFT, tok/s, tokens and `done_reason`. An optional `on_stream(kind, text)` callback (kind `thinking` or `answer`) lets the app show the answer as it is written; the result is the same with or without it, and only the answer model streams (not the abstention check or a retry). | `llm.*` |
 | Check | `generation/citations.py`. Parses `[S1]`, `[S1, S3]`, `[S1][S2]`. Labels that were not supplied are reported as invalid (fabricated). Detects abstention. Strips any inline `<think>` block. | — |
 | Wire-up | `application/answering.py` (`QuestionAnswerer`, `build_answerer`), `scripts/ask.py` | — |
 
