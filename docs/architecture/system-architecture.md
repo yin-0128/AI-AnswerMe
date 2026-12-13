@@ -36,7 +36,7 @@ AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) w
 | Module (`src/ai_answerme/…`) | Responsibility | Must not |
 |---|---|---|
 | `domain/` | Pydantic models: `SourceDocument`, `Element`, `Chunk`, `Citation`, `Answer`, `EvalRecord`. Pure, no I/O. | Import any other project module |
-| `config/` | Load settings from env and `.env`, plus versioned pipeline configs (parser, chunking, retrieval, prompt) | Hold secrets in code |
+| `config/` | Load settings from env and `.env`. **Not present:** the empty placeholder package was removed on 2026-12-13 (owner decision). Versioned pipeline configs are JSON files under `configs/`, loaded by the module that uses them (for example `application.answering.load_config`) | Hold secrets in code |
 | `ingestion/` | File validation (signature, size, zip limits), hashing, source IDs, ingestion reports | Parse content (delegates to `document_processing`) |
 | `document_processing/` | Format-specific parsers (PDF, PPTX), normalisation, canonical representation, chunking | Know about indexes or models |
 | `storage/` | Read and write canonical docs, chunks, manifests; index persistence | Contain retrieval logic |
@@ -44,7 +44,7 @@ AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) w
 | `generation/` | Context assembly, prompt templates (versioned), LLM client, citation parsing and validation, insufficient-evidence logic | Retrieve directly; it receives chunks |
 | `application/` | Use cases that coordinate modules (`ingest_corpus`, `answer_question`, `run_evaluation`) | Contain parsing or model details |
 | `evaluation/` | Dataset loading and validation, retrieval metrics, generation rubric capture, experiment reports | Write to the production corpus |
-| `api/` | FastAPI routes: request validation, then a call to `application` (not built yet; added when a client other than the Streamlit app needs it) | Contain business logic |
+| `api/` | FastAPI routes: request validation, then a call to `application`. **Not present:** the empty placeholder package was removed on 2026-12-13 (owner decision); it is created when a client other than the Streamlit app needs it (ADR-0001) | Contain business logic |
 | `ui/` | Streamlit student app (`streamlit_app.py`) and its pure display rules (`presenter.py`). Calls `application` directly in the same process | Contain retrieval, prompt or citation logic |
 | `observability/` | Per-question traces (`tracing.py`, schema `trace-0.1`): one JSON line per question in `data/traces/<date>.jsonl` (gitignored) with retrieved chunk IDs, scores and citations, route, config/prompt/retrieval/model versions, timings and tokens. Written by `scripts/ask.py` and the app, which also shows them in its "Evidence and retrieval details" panel | Log secrets, evidence text, stack traces or full documents |
 

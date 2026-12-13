@@ -1032,3 +1032,12 @@
 - **BM25 alone** (reference, no Ollama needed): MRR 0.403 and recall@10 0.534 against dense 0.648 and 0.742. It beats dense on recall@10 for 8 TCP/IP, 5 OS and 1 OOSAD records, so a hybrid could help TCP/IP.
 - **Next:** the two hybrid runs, once Ollama is free.
 - **Checks:** 2 new tests; 412 pass; Ruff clean.
+
+## 2026-12-13 — Small fixes from the project review (fix list items 3–6)
+
+- **Line endings (item 6):** 80 tracked files had CRLF only in their working copies (the index was already LF, `.gitattributes` `eol=lf`). They were converted to LF, and `git add --renormalize .` refreshed the index with no content change. The cause was mostly Python edit scripts writing in text mode on Windows; they now write with `newline=''`.
+- **Empty `api/` package (item 3):** removed on owner approval; nothing imported it. It is created when a second client needs it (ADR-0001). system-architecture.md is updated. The empty `config/` placeholder was then removed too, on owner approval; pipeline configs stay JSON files under `configs/`.
+- **Already done earlier, found while checking:**
+  - `.venv-py310` was deleted on 2026-12-12 (item 5); the runbook's environment row is now updated;
+  - torch 2.14.1 and torchvision 0.29.1 are pinned in `constraints.txt` since 2026-12-12 (item 4).
+- **Checks:** 412 pass; Ruff clean.

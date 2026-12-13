@@ -8,7 +8,7 @@ Install things **when the phase needs them**, not all at once. Each Python packa
 
 | Tool | Status (checked 2026-12-11) | Purpose |
 |---|---|---|
-| Python 3.12+ | Installed (3.12.10, 2026-12-10; 3.10.11 before) | Everything. The old 3.10 venv is kept as `.venv-py310` (ignored by Git and Ruff) until the owner deletes it |
+| Python 3.12+ | Installed (3.12.10, 2026-12-10; 3.10.11 before) | Everything. The old 3.10 venv (`.venv-py310`) was deleted on 2026-12-12 |
 | Git | Installed (2.53) | Version control |
 | GitHub CLI `gh` | Installed (2.93), logged in as `yin-0128` | Run `gh auth setup-git` once so `git push` uses this login (otherwise the Windows credential manager asks to sign in) |
 | Project venv | Created (`.venv`) | `py -3.12 -m venv .venv` → `.venv\Scripts\activate` → the CUDA PyTorch step in §2 → `pip install -c constraints.txt -e .[dev,ui,rerank,bench]`. `constraints.txt` holds the exact versions of the working environment; without it pip picks the newest docling/rapidocr, which parse the notes differently from the stored corpus (see the note below this table) |
