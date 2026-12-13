@@ -3,7 +3,8 @@
     python scripts/ask.py "What is a process control block?" --subject operating_systems
 
 Uses configs/generation.json (and the retrieval config it names). Needs Ollama running and
-the processed corpus in data/processed/.
+the processed corpus in data/processed/. Each question (or failure) is traced to
+data/traces/<date>.jsonl (observability/tracing.py); ``--no-trace`` turns that off.
 """
 
 from __future__ import annotations
@@ -21,6 +22,12 @@ from ai_answerme.application.answering import (  # noqa: E402
     load_config,
 )
 from ai_answerme.evaluation.retrieval_eval import load_documents  # noqa: E402
+from ai_answerme.observability.tracing import (  # noqa: E402
+    TraceWriter,
+    answer_trace,
+    error_trace,
+    new_trace_id,
+)
 
 
 def main() -> int:
@@ -29,15 +36,29 @@ def main() -> int:
     parser.add_argument("--subject", help="subject_id filter, e.g. operating_systems")
     parser.add_argument("--marks", type=float)
     parser.add_argument("--config", type=Path, default=PROJECT_ROOT / "configs/generation.json")
+    parser.add_argument("--trace-dir", type=Path, default=PROJECT_ROOT / "data/traces")
+    parser.add_argument("--no-trace", action="store_true", help="do not write a trace")
     args = parser.parse_args()
 
     config = load_config(args.config)
     docs = load_documents(PROJECT_ROOT / "data/processed")
     if "routing" in config:
-        answerer, _ = build_routed_answerer(config, PROJECT_ROOT, docs)
+        answerer, info = build_routed_answerer(config, PROJECT_ROOT, docs)
     else:
-        answerer, _ = build_answerer(config, PROJECT_ROOT, docs)
-    answer = answerer.answer(args.question, args.subject, args.marks)
+        answerer, info = build_answerer(config, PROJECT_ROOT, docs)
+    writer = None if args.no_trace else TraceWriter(args.trace_dir)
+    trace_id = new_trace_id()
+    try:
+        answer = answerer.answer(args.question, args.subject, args.marks)
+    except Exception as exc:
+        if writer:
+            writer.write(error_trace(args.question, args.subject, exc, trace_id=trace_id))
+        raise
+    if writer:
+        retrieval_version = info.get("retrieval_config", {}).get("config_version")
+        trace = answer_trace(answer, trace_id=trace_id, retrieval_config_version=retrieval_version)
+        if writer.write(trace):
+            print(f"Trace: {trace_id} in {args.trace_dir}")
 
     print(answer.text)
     print("\nSources cited:")

@@ -35,6 +35,8 @@ data/assets/question_images/*
 data/assets/answer_images/*
 data/assets/editable_sources/*
 !data/assets/**/.gitkeep
+# Per-question traces hold questions about private notes (observability/tracing.py)
+data/traces/
 reports/*
 !reports/.gitkeep
 

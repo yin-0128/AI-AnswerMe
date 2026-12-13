@@ -932,3 +932,14 @@
   - `retrieval-0.12-parent-child` **passes**: TCP/IP recall@10 rose from 0.543 to 0.640 (13 records better, none worse) and TCP/IP MRR from 0.541 to 0.574. Overall MRR is level at 0.648 and recall@10 rose from 0.742 to 0.754. OOSAD and OS lose 0.024 and 0.018 of recall@10, within the 0.03 limit.
   - `retrieval-0.13-parent-child-rrf` **fails** the gain rule (TCP/IP MRR 0.565, recall@10 0.553).
 - **Defaults unchanged.** Next under the rule: one cold development generation run with `retrieval-0.12`, about 3–4 h, which needs the owner's go-ahead.
+
+## 2026-12-13 — Per-question tracing (roadmap item 5, first part)
+
+- **Running meanwhile:** the cold development generation run of `route-1.3-pc` (`route-1.1` with `retrieval-0.12-parent-child` on both routes; configs `gen-0.20-pc` and `gen-0.21-think-long-pc`). This is §5i rule step 4, started on the owner's go-ahead at about 21:05 on Ollama 0.40.22 with flash attention and q8_0.
+- **New `observability/tracing.py` (written test first):**
+  - `answer_trace()` and `error_trace()` build one JSON line per question: retrieved chunk IDs, pages, ranks and scores; which were cited; route and rule; config, prompt, retrieval and model versions; timings; tokens; truncation; abstention-check verdict.
+  - `TraceWriter` appends to `data/traces/<date>.jsonl`. A write failure is logged, never raised.
+  - Never stored: evidence text, reasoning, tracebacks. `include_text=False` also drops the question and answer text (a SHA-256 of the question is kept).
+- **Wiring:** `scripts/ask.py` writes a trace per question by default (`--trace-dir`, `--no-trace`). `data/traces/` is gitignored. The app is unchanged.
+- **Checks:** 8 new tests; 359 pass; Ruff clean. ask.py was not run end to end, because Ollama is busy with the generation run.
+- **Next:** app wiring and an "Evidence and retrieval details" panel (roadmap 5, second part).
