@@ -141,6 +141,16 @@ If the rule is missed:
   - `OllamaChat(format=...)`;
   - `evaluation/judge.py`: prompt `judge-correct-0.1`, JSON schema, parsing by point number, the derivation rule, skips, `judge_rows` (resumable) and `compare_with_reader`, which reports agreement, kappa, judge higher or lower, and disagreements;
   - `scripts/judge_generation_run.py`, which writes `<run>.judge.json`.
+- **Faithfulness part built (2026-12-13):**
+  - Prompt `judge-faith-0.1`.
+  - **Claim split by code** (`split_claims`):
+    - sentences and list items, each with its `[S…]` labels;
+    - lead-in lines ending in ":" and fragments under 3 words are dropped, and labels after a full stop join the previous claim;
+    - at most 30 claims.
+    - On the 86-record dev run this gives a median of 5 claims; 3 answers hit the cap, and 5 have none (mostly declines). Whether a model-based split is needed is decided on the tuning pool.
+  - **Excerpts:** rebuilt from `data/processed` with the run's chunking. Old reports are matched by evidence location: all 1,800 evidence items of the dev baseline resolve, and 16 split slides give all their parts (recorded as `joined`). Reports from now on also store each excerpt's `chunk_id`, for an exact match.
+  - **Scores:** faithfulness and citation support are computed in code.
+  - **Script:** `scripts/judge_generation_run.py --part faithfulness`.
 - **Not yet run on real answers:** tuning on the 86-record pool waits until Ollama is free.
 
 ## 9. Decisions for the owner

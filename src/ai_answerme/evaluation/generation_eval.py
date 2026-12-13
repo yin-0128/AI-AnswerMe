@@ -75,6 +75,7 @@ def _record_row(record: dict, answer, question: str) -> dict:
         "evidence": [
             {
                 "label": e.label,
+                "chunk_id": e.chunk_id,
                 "location": e.location,
                 "relevance": chunk_relevance(e.source_id, e.pages, labels),
                 "cited": e.label in answer.cited_labels,

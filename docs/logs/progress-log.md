@@ -996,3 +996,17 @@
   - tune on the 86-record pool (judge-design.md §5);
   - the faithfulness part;
   - then the one-time Check and human-check runs.
+
+## 2026-12-13 — Answer judge: faithfulness part built (judge-design.md §2b)
+
+- **`evaluation/judge.py`:**
+  - prompt `judge-faith-0.1`;
+  - `split_claims` (by code: sentences and list items with their `[S…]` labels; at most 30 claims);
+  - `excerpts_for_row`, which rebuilds the excerpt text the model saw;
+  - `judge_faithfulness`, which computes faithfulness (supported claims / claims) and citation support (cited claims that their excerpts support / cited claims) and lists the unsupported claims.
+- **Shared code:** `judge_rows` now takes a per-row function, so both parts share the resumable loop. The script has `--part correctness|faithfulness`. `answering.source_units()` is shared with the answer path.
+- **Generation reports** now store each evidence item's `chunk_id` (previously only its location).
+- **Offline checks on development reports** (code only, no model):
+  - the claim split gives a median of 5 claims per answer;
+  - every one of the 1,800 evidence items in the dev baseline resolves to its slide text, and 16 split slides are joined.
+- **Checks:** 10 new tests; 408 pass; Ruff clean. Not yet run with the model.

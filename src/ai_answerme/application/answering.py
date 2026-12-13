@@ -41,6 +41,11 @@ _UNIT = {"pptx": "slide", "pdf": "page"}
 TOOLS = {"calculate": Tool(TOOL_SCHEMA, lambda args: calculate(args["expression"]))}
 
 
+def source_units(docs: list[SourceDocument]) -> dict[str, str]:
+    """source_id -> "slide" or "page", the unit used in evidence locations."""
+    return {d.source_id: _UNIT.get(str(d.file_format), "page") for d in docs}
+
+
 def load_config(path: Path) -> dict:
     return json.loads(Path(path).read_text(encoding="utf-8"))
 
@@ -247,7 +252,7 @@ def build_answerer(
         if retry_version is not None and retry_version not in RETRY_NOTES:
             raise ValueError(f"unknown refusal retry version: {retry_version}")
         info["abstention_check"] = check
-    units = {d.source_id: _UNIT.get(str(d.file_format), "page") for d in docs}
+    units = source_units(docs)
     answerer = QuestionAnswerer(
         retriever,
         generator,

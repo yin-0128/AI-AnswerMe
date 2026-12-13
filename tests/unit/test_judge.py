@@ -202,12 +202,13 @@ def test_judge_rows_resumes_and_respects_the_selection():
     rows = [_row(record_id="A"), _row(record_id="B"), _row(record_id="C")]
     judge = FakeJudge(_verdicts("present", "present", "present", "present"))
     done = {"A": {"status": "judged", "code": "W", "prompt_version": VERSION}}
-    out = judge_rows(judge, VERSION, rows, previous=done, select={"A", "B"})
+    one = lambda row: judge_correctness(judge, VERSION, row)  # noqa: E731
+    out = judge_rows(one, VERSION, rows, previous=done, select={"A", "B"})
     assert out["A"]["code"] == "W"  # kept from the previous pass, not judged again
     assert out["B"]["code"] == "C"
     assert "C" not in out  # not selected
     stale = {"A": {"status": "judged", "code": "W", "prompt_version": "judge-correct-0.0"}}
-    assert judge_rows(judge, VERSION, rows, previous=stale, select={"A"})["A"]["code"] == "C"
+    assert judge_rows(one, VERSION, rows, previous=stale, select={"A"})["A"]["code"] == "C"
 
 
 def test_compare_counts_only_answers_both_readers_judged():
