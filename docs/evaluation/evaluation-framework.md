@@ -35,6 +35,8 @@ The first baselines are BM25 (lexical) and one dense embedder, both on slide/pag
 
 It may be used for triage only, after calibration against at least 20 human-rated answers, with the rubric, model and prompt recorded. Human scores are reported separately and remain the authority on academic correctness. A hosted judge model would send course content off-machine, so it requires explicit approval.
 
+A local judge (qwen3:8b; key-point correctness and faithfulness) is designed in [judge-design.md](../design/judge-design.md), with its calibration split and decision rule. The owner approved it on 2026-12-13; it is not yet implemented.
+
 ### 4a. Calibrating answer scores against the owner
 
 Claude's C/P/W/X scores (`evaluation/answer_scores.py`) are a reading, not ground truth. They are checked with a blind sample scored by the owner, using `scripts/calibration_sheet.py` and `evaluation/calibration.py`.

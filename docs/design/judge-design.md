@@ -1,0 +1,152 @@
+# Answer judge design (roadmap item 4)
+
+**Status:** Design approved by the owner (2026-12-13), with the recommended options in §9. Not yet implemented.
+
+## 1. Purpose and limits
+
+The judge is an automated, local reader that scores generated answers. It applies the rubric that Claude and the owner already use, plus a faithfulness check that nobody runs today. It is a **triage aid**, under the rules of CLAUDE.md §12.7 and evaluation-framework.md §4:
+
+- **It never replaces a reported score.** The headline scores stay Claude's reading, with the owner's blind codes as the second reading.
+- **It is calibrated before use,** against at least 20 human-rated answers. The model, prompt and rubric versions are recorded with every judged run.
+- **Disagreements are inspected,** not averaged away.
+- **It runs locally:** qwen3:8b on Ollama. A hosted judge would send course content off the machine, which needs a separate privacy decision (S6).
+
+**What it is for:**
+1. **Screening experiments.** A config can be judged in about half an hour before anyone spends hours reading 225 answers. Only configs that look promising get a full reading.
+2. **Ordering the reading.** Answers the judge marks W, or unfaithful, are read first.
+3. **Faithfulness.** It measures the share of answer claims the supplied slides support. This is CLAUDE.md §12.4's "unsupported claim rate", which today is not measured at all.
+
+## 2. Measures
+
+| Measure | Question it answers | Basis | Status |
+|---|---|---|---|
+| **Answer correctness** | Does the answer contain the key points? | Reference answer and reviewer key points | v1 |
+| **Faithfulness** | Is each claim in the answer supported by the slides the model was shown? | The supplied excerpts (S1..Sn) | v1 |
+| **Citation support** | Does the cited slide support the sentence that cites it? | The cited excerpts | v1, a by-product of faithfulness |
+| Context precision / recall (RAGAS) | Did retrieval bring the right slides? | Labels | **Not judged.** The labelled retrieval metrics (recall@K, MRR) and the retrieval-vs-answer tables already answer this from human labels, which is better than an LLM's guess. |
+
+**Not judged:**
+- X (declined) and T (cut off): code already detects them, and they keep their automatic codes.
+- `insufficient_evidence` records: a decline is correct by definition.
+- Diagrams beyond their text description.
+
+### 2a. Answer correctness: key point by key point
+
+An 8B model is more reliable at narrow, checkable judgements than at an overall grade.
+
+1. For **each key point**, the judge returns `present`, `partial` or `absent`, plus the short answer span it relied on. It is given the question, the marks, the reference answer and the key points.
+2. A **fixed rule in code**, not the model, turns the verdicts into the existing code. It mirrors the adopted rules (evaluation-framework.md §4a):
+   - **C:** every key point `present`, or `partial` only on a minor point (key-point weight at most 1 of 4 or more marks);
+   - **P:** at least one key point `present` or `partial`, short of C. Rule 1, the right method with a wrong result, counts as `partial`;
+   - **W:** no key point `present` or `partial`;
+   - **contradiction:** an answer that states the opposite of a key point ("Yes" where the reference says "No") gets `absent` on that point, with the span recorded.
+3. This yields the same C/P/W scale, so agreement and kappa compare directly with the owner's and Claude's codes (`evaluation/calibration.py`).
+
+**Records without key points:**
+- Some diagram records have no key points. The judge then compares the answer with the reference answer as one point.
+- A record with neither key points nor a reference answer is skipped.
+
+### 2b. Faithfulness and citation support
+
+1. **Claim split:** the answer is split into short factual claims, keeping the `[S…]` labels each claim carries. A separate call is used, or sentence splitting by code if that proves good enough (decided on development data, §5).
+2. **Support check:** each claim is checked against the excerpt or excerpts it cites. A claim without a citation is checked against all supplied excerpts. The verdict is `supported`, `not supported` or `contradicted`.
+3. **Reported per answer:**
+   - **faithfulness** = supported claims / all claims;
+   - **citation support** = cited claims whose cited excerpt supports them / cited claims;
+   - **unsupported claims**, listed with their text.
+4. **Given facts:** facts given in the question count as supported. The answer prompt already treats them as given, and the judge is shown the question.
+
+Worked calculations need care: an arithmetic step is not a claim about the slides. A step counts as supported when the method it uses is in an excerpt or the question. A wrong number is a correctness matter, not a faithfulness one.
+
+## 3. Judge model and runtime
+
+- **Model:** qwen3:8b (the answer model's digest), thinking **off**, temperature 0, seed 1, `num_ctx` 16384.
+  - **Structured output:** Ollama's `format` with a JSON schema per prompt; invalid JSON counts as a judge failure and is reported.
+  - **Small code change:** `OllamaChat` gets an optional `format` parameter.
+- **Self-preference risk:** the judge is the same model that wrote the answers.
+  - Models tend to rate their own outputs higher.
+  - Judging against reviewer key points, rather than "is this a good answer", limits this. The calibration in §5 measures whether the judge is more lenient than the human readers.
+  - A different judge model is the remedy if it is. The installed `llama3` (8B) belongs to the owner and is not used without approval (§9).
+- **Thinking on** would likely judge better, but at minutes per answer. It would be tried only if thinking off misses the target, as a separate measured variant.
+- **Cost estimate, to be measured:**
+  - Correctness: one call per answer, about 5–10 s, so about 20–40 min for 225 answers.
+  - Faithfulness: one or two calls per answer, about 1–2 h.
+  - Neither can run alongside a generation run, because both need the GPU.
+
+## 4. Inputs, outputs and versions
+
+- **Input:** a generation report (`reports/generation/<run>.json`) and the dataset it names, for the question, marks, reference answer, key points and labels.
+- **Output:** `reports/generation/<run>.judge.json`, private like all reports. It holds:
+  - `judge_version`, the prompt versions (`judge-correct-0.1`, `judge-faith-0.1`), the model digest and the Ollama version;
+  - per record: key-point verdicts with spans, the derived code, claims with verdicts, faithfulness, citation support and judge failures.
+- **Code:**
+  - `evaluation/judge.py`: prompts, the derivation rule and the claim split;
+  - `scripts/judge_generation_run.py`: runs the judge and prints the same tables as `score_generation_run.py`, labelled "judge, not a reading";
+  - comparisons reuse `evaluation/calibration.py`.
+
+## 5. Calibration plan: split by question, never tuned on held-out answers
+
+| Step | Data | Answers (approx.) | Use |
+|---|---|---|---|
+| **Tune** | Claude-scored development runs of 2026-12-08..10 on the **86 original dev records** | about 60 distinct answers, stratified by Claude's code | Prompt and rule iteration. Every change is versioned. |
+| **Check** | The 2026-12-13 `route-1.1` baseline on the **139 newer dev records** (questions the judge was never tuned on) | 111 answered (C 61, P 28, W 22; the 28 T and X are excluded), Claude's codes | Run **once** with the frozen judge. Agreement with Claude. |
+| **Human check** | The owner's blind codes: `val-2026-12-10` (24) and `test-2026-12-10` (24) | 48 | Run **once**, after the Check step. Agreement with the owner, the human reference. No changes afterwards. |
+| Faithfulness check | 20 answers from the Check set, claims read by Claude, plus an owner spot-check of 10 if the owner wants | about 100 claims | Claim-level agreement |
+
+- **Integrity:**
+  - The human-check answers include test-split answers. They only measure the judge; they never tune it.
+  - The RAG system is not changed on the basis of anything in this study.
+  - The test split's results (§3h of generation-design.md) are not revised.
+- **What is reported:**
+  - exact agreement and kappa;
+  - the confusion table;
+  - **direction**: lenient vs strict against the reference, which matters for self-preference;
+  - agreement by subject and by route.
+
+## 6. Decision rule (proposed; fixed before the Check run)
+
+The judge may be used for triage (§1) only if, on the **human check (48)**:
+1. exact agreement with the owner is **at least 70%** and Cohen's kappa is **at least 0.6**; for comparison, Claude reached 79–83% and 0.71–0.78; and
+2. it is **not more lenient** than the owner: judge-higher disagreements do not outnumber judge-lower ones by more than 2.
+
+On the **Check set**, agreement with Claude of **at least 70%** is required as a second reading, because Claude is the stricter reader.
+
+**Faithfulness** is used if claim-level agreement with Claude's reading is **at least 80%**.
+
+If the rule is missed:
+- the judge stays a diagnostic only;
+- the disagreements decide the next variant: thinking on, a different judge model with approval, or a narrower rubric.
+
+## 7. Risks
+
+| Risk | Mitigation |
+|---|---|
+| Self-preference: lenient on its own answers | Key-point judging; a leniency check in the rule; another judge model as a fallback (approval needed) |
+| Over-strict on paraphrase, which the semantic-equivalence rule (§12.4) forbids | The prompt states that any academically equivalent wording counts; disagreements are inspected |
+| Calculation answers: right method, wrong numbers | The `partial` verdict and the derivation rule; the numeric hint (`numeric_check.py`) is shown to the judge as context |
+| Prompt injection from slide or answer text | Excerpts and answers are passed as quoted data with the same rule as the answer prompt; the JSON schema limits the output |
+| Tuning on the evaluation | The split above; versions frozen before the Check and Human-check runs |
+| Cost | Correctness first; faithfulness on demand |
+
+## 8. Implementation steps (after approval)
+
+1. `OllamaChat(format=...)`, test-first.
+2. `judge.py` correctness prompt, derivation rule and tests with fake models. Tune on the 86-record pool. Freeze `judge-correct-0.1`.
+3. Faithfulness: the claim split and the support prompt. Tune on the same pool. Freeze `judge-faith-0.1`.
+4. Check run, then Human-check run. Report against §6 in this doc and the progress log.
+5. If adopted: use it for screening (§1). Every reported score stays a reading.
+
+## 9. Decisions for the owner
+
+**Owner decision (kow, 2026-12-13): the recommended option on all four.**
+- The 48 owner-coded answers are used once, as the human check.
+- The thresholds in §6 are adopted: 70%, kappa 0.6, not more lenient than the owner.
+- The judge model is qwen3:8b only; `llama3` is not used.
+- v1 covers correctness and faithfulness.
+
+The options as put to the owner:
+
+1. **Use of the 48 owner-coded answers (24 of them test answers) as the one-time human check.** Recommended: yes. It measures the judge only and changes nothing in the RAG system.
+2. **The thresholds in §6:** 70% / kappa 0.6 / not more lenient. Higher, for example 80%, is safer but may be out of reach for an 8B judge.
+3. **Judge model:** qwen3:8b first (recommended). Using the installed `llama3` as a second judge needs approval.
+4. **Scope of v1:** correctness and faithfulness (recommended), or correctness only first (faster to build and run).

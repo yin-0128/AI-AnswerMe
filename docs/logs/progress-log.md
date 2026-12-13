@@ -966,3 +966,16 @@
   - The checked final answer, with citations, warnings and the details panel, replaces the live text. On an error, the partial text is cleared.
 - **Security (threat model T5):** the live text goes through the same link and image guard as the final answer (`presenter.streaming_view`), and an inline `<think>` block is hidden even while still open.
 - **Checks:** 7 new tests, and the app smoke tests now stream; 374 pass; Ruff clean. The live app has not been checked yet; Ollama is busy with the generation run.
+
+## 2026-12-13 — Answer judge designed (roadmap item 4)
+
+- `docs/design/judge-design.md` describes a local triage judge (qwen3:8b, thinking off, JSON output):
+  - key-point correctness, mapped to C/P/W by a fixed rule;
+  - faithfulness and citation support, checked claim by claim against the supplied excerpts.
+- **Calibration split by question:**
+  - tuned on Claude-scored answers to the 86 original dev records;
+  - checked once on the 111 answered records among the 139 newer dev records;
+  - then checked once against the owner's 48 blind codes.
+- **Decision rule:** at least 70% exact agreement with the owner, kappa at least 0.6, and not more lenient.
+- **Owner decision (kow):** the recommended options are approved: the 48 codes as a one-time human check, the thresholds above, qwen3:8b only, and correctness plus faithfulness in v1.
+- **Not implemented yet.** No code changed.
