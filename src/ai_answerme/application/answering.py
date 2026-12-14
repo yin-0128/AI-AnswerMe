@@ -197,6 +197,7 @@ def build_answerer(
             embedder,
             enrichment_root=project_root / "data/processed/enrichment",
             documents=docs,
+            processed_root=project_root / "data/processed",
         )
     else:
         retriever_info = {"shared": True}

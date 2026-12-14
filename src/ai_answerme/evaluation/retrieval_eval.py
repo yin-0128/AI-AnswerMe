@@ -124,6 +124,7 @@ def run_retrieval_eval(
         embedder,
         enrichment_root=paths.processed_root / "enrichment",
         documents=docs,
+        processed_root=paths.processed_root,
     )
     index_seconds = time.perf_counter() - t0
 
@@ -164,6 +165,8 @@ def run_retrieval_eval(
                 "query": query,
                 # Search-only rewrite (retriever type "rewrite"); None for other retrievers.
                 "rewritten_query": getattr(index, "last_rewrite", None),
+                # Glossary terms added to the search (retriever type "glossary", §5k).
+                "glossary": getattr(index, "last_glossary", None),
                 "metrics": metrics,
                 "required_pages": sorted(f"{s}#p{p}" for s, p in required),
                 "unreachable_required_pages": sorted(
@@ -300,6 +303,11 @@ def write_report(result: dict, reports_dir: Path, show_top: int = 5) -> Path:
         lines.append(f"- Query: {row['query'][:200]!r}")
         if row.get("rewritten_query"):
             lines.append(f"- Search terms (rewrite, search only): {row['rewritten_query']!r}")
+        if row.get("glossary"):
+            g = row["glossary"]
+            lines.append(
+                f"- Glossary (search only): {', '.join(g['entries'])} added {g['added']!r}"
+            )
         lines.append(f"- Required: {', '.join(row['required_pages'])}")
         if row["unreachable_required_pages"]:
             lines.append(

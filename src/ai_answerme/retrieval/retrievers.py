@@ -170,12 +170,43 @@ def build_retriever(
     enrichment_root: Path | None = None,
     query_rewriter=None,
     documents: list[SourceDocument] | None = None,
+    processed_root: Path | None = None,
 ):
     """Returns (retriever, info) where info records model versions and embedding work.
     ``embedder``/``reranker``/``query_rewriter`` overrides are for tests. ``enrichment_root``
     holds the context sentences of a dense config with an ``enrichment`` block (enrichment.py).
-    ``documents`` (the canonical documents behind ``chunks``) are needed by ``parent_child``."""
+    ``documents`` (the canonical documents behind ``chunks``) are needed by ``parent_child``.
+    ``processed_root`` holds the private glossary file of a ``glossary`` config (§5k)."""
     kind = cfg["type"]
+    if kind == "glossary":
+        from ai_answerme.retrieval.glossary import GlossaryError, GlossaryRetriever, load_glossary
+
+        if processed_root is None:
+            raise GlossaryError("a glossary config needs processed_root (the glossary file)")
+        g = cfg["glossary"]
+        glossary = load_glossary(processed_root / g["file"], g["version"], chunks)
+        base, base_info = build_retriever(
+            cfg["base"],
+            chunks,
+            cache_root,
+            chunking_version,
+            embedder,
+            reranker,
+            enrichment_root,
+            query_rewriter,
+            documents,
+            processed_root,
+        )
+        info = {
+            "base": base_info,
+            "glossary": {
+                "version": glossary.version,
+                "file": g["file"],
+                "sha256": glossary.sha256,
+                "entries": len(glossary.entries),
+            },
+        }
+        return GlossaryRetriever(base, glossary), info
     if kind == "parent_child":
         if documents is None:
             raise ValueError("parent_child retrieval needs the canonical documents")
