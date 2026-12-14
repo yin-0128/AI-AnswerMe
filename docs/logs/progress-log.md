@@ -1041,3 +1041,14 @@
   - `.venv-py310` was deleted on 2026-12-12 (item 5); the runbook's environment row is now updated;
   - torch 2.14.1 and torchvision 0.29.1 are pinned in `constraints.txt` since 2026-12-12 (item 4).
 - **Checks:** 412 pass; Ruff clean.
+
+## 2026-12-14 — Parent-child retrieval in generation: route-1.3-pc scored and probes checked (retrieval-design.md §5i, rule step 4)
+
+- **Run:** `route-1.3-pc` (`route-1.1` with `retrieval-0.12`), development `eval-all-v0.8`, 225 records, cold, Ollama 0.40.22. Report `20261214-005518-route-1.3-pc`.
+- **Scoring (Claude's reading, not blind to the run):** 24 carried over, 17 cut off (T), 184 read.
+  - **58%** against the route-1.1 baseline's 56% (C106 P48 W37 X17 T17).
+  - TCP/IP 49% → 59%; OOSAD 83% → 84%; OS 44% → 42%.
+  - Per record: 26 better and 21 worse.
+- **Abstention probes (development):** 26 of 29 refused, the same as route-1.1.
+- **7-state analysis:** the OS questions on the process models are flat (6 points in both runs). The 7-state diagram slide never uses the term "7-state", so it ranks 16th–19th with either retriever. A labelled alias or a glossary is a possible fix, not started.
+- **Status:** §5i rule steps 1–4 pass. Adopting `retrieval-0.12` as the default is the owner's decision (step 5); validation would be used once to confirm.

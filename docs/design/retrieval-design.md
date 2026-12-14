@@ -433,7 +433,38 @@ The sound variant is therefore **parent-child (small-to-big)** retrieval:
   - OOSAD recall@10 fell on 5 records and improved on none. OS fell on 6 and improved on 2; its MRR improved on 12 and fell on 22. On short, single-topic slides the full page embeds better than its parts.
 - **Cost:** embedding the 3,147 children once took 99 s (GPU). Query p50 was 483 ms against 467 ms, both on the CPU.
 - **Reading:** the gain is concentrated in TCP/IP, the weakest subject, and it is broad there (no TCP/IP record lost recall@10). Overall MRR does not move. Pilot-sized; indicative only.
-- **Next (rule step 4, needs the owner's go-ahead):** one cold development generation run of `route-1.1` with `retrieval-0.12`, about 3–4 hours, compared with the §3j baseline in generation-design.md (56%). Probes must not fall.
+
+**Rule step 4: generation with `retrieval-0.12`** (`route-1.3-pc` = `route-1.1` with `retrieval-0.12` on both routes; development, `eval-all-v0.8`, 225 records; cold; Ollama 0.40.22; qwen3:8b `500a1f067a9f`; run 2026-12-13 21:00 – 2026-12-14 00:55). Report: `reports/generation/20261214-005518-route-1.3-pc`.
+
+Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run):
+- 24 answers carried over from identical earlier answers;
+- 17 cut-off answers were scored T automatically;
+- 184 were read on 2026-12-14.
+
+| Group | n | `route-1.1` (§3j) | `route-1.3-pc` |
+|---|---|---|---|
+| **All** | **225** | **56%** (C102 P48 W39 X17 T19) | **58%** (C106 P48 W37 X17 T17) |
+| OOSAD | 61 | 83% | 84% |
+| Operating Systems | 101 | 44% | 42% |
+| TCP/IP | 63 | 49% | **59%** |
+| calculation | 59 | 33% | 36% |
+| fast / worked route | 121 / 104 | 70% / 40% | 69% / 44% |
+| answer slide not in context | | 28 records, 27% | 24 records, 38% |
+
+- **Other measures:** context recall 0.709 → 0.734; answers with a citation 89% → 91%; citation validity 0.997 (1 invalid citation); cut-off answers 19 → 17.
+- **Per record:** 26 better and 21 worse (TCP/IP 11 better and 3 worse; OS 10 better and 14 worse; OOSAD 5 and 4).
+- **Where OS lost:** mostly the 7-state process-model questions (MAY2023 and MAY2024 Q1). The model finds the 5-state slides and declines, so X stays at 17 overall, but more of the X are in OS (13 → 15).
+- **Reading:**
+  - The exam score is not lower (+2 points, within noise for 225 records).
+  - The gain is in TCP/IP, where the retrieval gain was.
+  - Pilot-sized; one reader, who also drafted the references.
+- **Abstention probes** (development, 29 probes, cold, 2026-12-14; report `reports/abstention/20261214-174102-route-1.3-pc-probes`): **26 of 29 refused**, the same as `route-1.1` (26). The 3 missed are near-miss probes (OS 1, TCP/IP 2); OOSAD, off-course and other-subject probes were all refused.
+- **Rule status:** steps 1–4 pass. Step 5 (adoption as the default) is the owner's decision; if adopted, validation is used once to confirm.
+
+**The 7-state questions** (analysis 2026-12-14; 20 OS records on the 5- and 7-state models):
+- **No net loss here:** these records score 6 points in both runs. Most of the changes are W → X: answers that were wrong before are now declined, which scores the same. Two real losses (MAY2023 Q1B-I C → X, DECEMBER2024 Q1C P → X) are offset by two gains (DECEMBER2024 Q1B-V W → C, MAY2024 Q1B-II P → C). The small OS drop comes from other topics.
+- **A vocabulary gap that neither retriever closes:** the slide with the 7-state diagram (`os_notes_02` slide 32) never says "7-state" or "seven". Its title is "Two Suspend States" and its caption is "Process State Transition Diagram with Suspend States". The term "7-state model" appears only on the exercise slides (36–37). So for "Draw and label the diagram of 7-State process model", slide 32 ranks 16th with `retrieval-0.4` and 19th with `retrieval-0.12`, outside the 8 slides the model sees, while the exercise slides and the 5-state slides fill the top. The model then sees only 5-state material and declines.
+- **Possible fix, not started:** add the missing name as labelled, derived metadata (for example "Seven-State Process Model" on slide 32), or as a reviewed course glossary used for query expansion. Either is a corpus or retrieval change, so it needs the owner's approval and its own measured run.
 
 ## 5j. Hybrid re-check on the larger development set (planned 2026-12-13)
 

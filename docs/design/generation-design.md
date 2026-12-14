@@ -494,6 +494,8 @@ In each case the check's quote named a neighbouring topic. The retry note then t
 
 ### 3j. Development baseline on `eval-all-v0.8` (`route-1.1`, 225 records; 2026-12-13)
 
+(The first comparison against this baseline, `route-1.3-pc` with parent-child retrieval, scored 58% against 56%; see retrieval-design.md §5i, rule step 4.)
+
 The reference for later generation experiments: the dev split grew from 86 to 225 records. The run was cold, on Ollama 0.40.21 with qwen3:8b at digest `500a1f067a9f`, corpus `b34c34a1e4e3`, and `retrieval-0.4`. Report: `reports/generation/20261213-032556-route-1.1`.
 
 Scoring (Claude's reading, §4a rules):
