@@ -1,11 +1,11 @@
 {
-  "config_version": "route-1.1",
-  "notes": "Default since 2026-12-10 (owner): route-1.0 (fast gen-0.6 / worked gen-0.15-think-long routing) plus the pre-answer abstention check check-0.2 (generation-design.md §3g). Same settings as configs/experiments/route-1.1-check.json.",
+  "config_version": "route-1.3-pc",
+  "notes": "Default since 2026-12-14 (owner, retrieval-design.md §5i step 5, confirmed on validation 2026-12-14: 56.1% vs 55.5%, probes 13/15): route-1.1 routing and check-0.2 with parent-child retrieval retrieval-0.12-parent-child on both routes (fast gen-0.20-pc, worked gen-0.21-think-long-pc). Same settings as configs/experiments/route-1.3-pc.json. Previous default: route-1.1 (configs/experiments/route-1.1-check.json).",
   "routing": {
     "default": "fast",
     "routes": {
-      "fast": "configs/generation-fast.json",
-      "worked": "configs/experiments/gen-0.15-think-long.json"
+      "fast": "configs/experiments/gen-0.20-pc.json",
+      "worked": "configs/experiments/gen-0.21-think-long-pc.json"
     },
     "rules": [
       {

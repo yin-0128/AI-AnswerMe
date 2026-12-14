@@ -1052,3 +1052,11 @@
 - **Abstention probes (development):** 26 of 29 refused, the same as route-1.1.
 - **7-state analysis:** the OS questions on the process models are flat (6 points in both runs). The 7-state diagram slide never uses the term "7-state", so it ranks 16th–19th with either retriever. A labelled alias or a glossary is a possible fix, not started.
 - **Status:** §5i rule steps 1–4 pass. Adopting `retrieval-0.12` as the default is the owner's decision (step 5); validation would be used once to confirm.
+
+## 2026-12-14 — route-1.3-pc becomes the default; validation confirmation passed (retrieval-design.md §5i)
+
+- **Owner decision:** adopt `retrieval-0.12-parent-child` in the default generation config (`configs/generation.json` = `route-1.3-pc`), subject to one validation check fixed in advance.
+- **Validation run:** 82 records, cold. Exam score (Claude's reading) **56.1%** against route-1.1's 55.5%; probes 13/15 refused against 13/15. Both conditions pass, so the default stays.
+- **Caveat:** no gain on validation; TCP/IP flat (54% → 52%), OOSAD up, OS down slightly; 14 records better, 11 worse. Validation has now been used for four decisions.
+- **Also today:** course glossary code (`retrieval/glossary.py`, §5k) committed; glossary-0.1 (39 entries, private) approved by the owner; the development retrieval check `retrieval-0.17-pc-glossary` is running.
+

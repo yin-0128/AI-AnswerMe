@@ -1,6 +1,6 @@
 # Retrieval Design
 
-**Status:** Phase 3. BM25 baseline, dense and hybrid experiments run (2026-12-07). **Default: dense** `retrieval-0.4-dense-cpuq`: `retrieval-0.2-dense` with question embeddings computed on the CPU so `qwen3:8b` keeps the GPU (owner decision 2026-12-07; ADR-0004); no vector database (ADR-0005 accepted).
+**Status:** Phase 3. BM25 baseline, dense and hybrid experiments run (2026-12-07). **Default since 2026-12-14: parent-child** `retrieval-0.12-parent-child` (§5i; owner decision, confirmed on validation 2026-12-14): small child chunks are searched with the same dense embedder and each page is returned as its best child. Previous default: dense `retrieval-0.4-dense-cpuq` (`configs/retrieval.json`), with question embeddings computed on the CPU so `qwen3:8b` keeps the GPU (owner decision 2026-12-07; ADR-0004). No vector database (ADR-0005 accepted).
 
 ## 1. Pipeline
 
@@ -460,11 +460,26 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
   - Pilot-sized; one reader, who also drafted the references.
 - **Abstention probes** (development, 29 probes, cold, 2026-12-14; report `reports/abstention/20261214-174102-route-1.3-pc-probes`): **26 of 29 refused**, the same as `route-1.1` (26). The 3 missed are near-miss probes (OS 1, TCP/IP 2); OOSAD, off-course and other-subject probes were all refused.
 - **Rule status:** steps 1–4 pass. Step 5 (adoption as the default) is the owner's decision; if adopted, validation is used once to confirm.
+- **Owner decision (2026-12-14): adopted**, subject to one validation confirmation. The confirmation rule, fixed before the run:
+  - `route-1.3-pc` cold on validation (`eval-all-v0.8`, 82 records, the same records as §3i of generation-design.md);
+  - its exam score (Claude's reading) must not be below route-1.1's 56% on validation;
+  - validation probes refused must be at least route-1.1's 13 of 15.
+  - If either fails, the default goes back to `route-1.1`.
+- **Validation confirmation (2026-12-14): passed, narrowly.**
+  - Run: `route-1.3-pc` cold on validation, 82 records, Ollama 0.40.22.
+  - Reports: `reports/generation/20261214-201526-route-1.3-pc` and `reports/abstention/20261214-201708-route-1.3-pc-probes`.
+  - Scoring (Claude's reading, not blind to the run): 7 carried over, 7 cut off (T), 68 read.
+  - Exam score: **56.1%** (C36 P20 W15 X4 T7) against route-1.1's 55.5% (C36 P19 W15 X7 T5; the route-0.2 validation answers, which check-0.2 left unchanged). Both round to 56%.
+  - By subject, route-1.1 → route-1.3-pc: OOSAD 73% → 80%, OS 46% → 44%, TCP/IP 54% → 52%.
+  - Per record: 14 better and 11 worse. Fewer declines (X 7 → 4) but more answers cut off at the token limit (T 5 → 7).
+  - Probes: **13 of 15 refused**, equal to route-1.1. The 2 misses are TCP/IP (one near-miss, one other-subject).
+  - **Reading:** the rule is met and the default stays `route-1.3-pc`. Validation shows no gain, though. The development gain was in TCP/IP (49% → 59%), and TCP/IP on validation is flat (one paper, 24 records). So the evidence for parent-child retrieval is "no worse on held-out data, better recall on development", not a measured improvement in answers.
+  - Validation has now been used for four adoption decisions. Later claims need new papers (§6 of the project review plan).
 
 **The 7-state questions** (analysis 2026-12-14; 20 OS records on the 5- and 7-state models):
 - **No net loss here:** these records score 6 points in both runs. Most of the changes are W → X: answers that were wrong before are now declined, which scores the same. Two real losses (MAY2023 Q1B-I C → X, DECEMBER2024 Q1C P → X) are offset by two gains (DECEMBER2024 Q1B-V W → C, MAY2024 Q1B-II P → C). The small OS drop comes from other topics.
 - **A vocabulary gap that neither retriever closes:** the slide with the 7-state diagram (`os_notes_02` slide 32) never says "7-state" or "seven". Its title is "Two Suspend States" and its caption is "Process State Transition Diagram with Suspend States". The term "7-state model" appears only on the exercise slides (36–37). So for "Draw and label the diagram of 7-State process model", slide 32 ranks 16th with `retrieval-0.4` and 19th with `retrieval-0.12`, outside the 8 slides the model sees, while the exercise slides and the 5-state slides fill the top. The model then sees only 5-state material and declines.
-- **Possible fix, not started:** add the missing name as labelled, derived metadata (for example "Seven-State Process Model" on slide 32), or as a reviewed course glossary used for query expansion. Either is a corpus or retrieval change, so it needs the owner's approval and its own measured run.
+- **Possible fix, not started:** add the missing name as labelled, derived metadata (for example "Seven-State Process Model" on slide 32), or as a reviewed course glossary used for query expansion. Either is a corpus or retrieval change, so it needs the owner's approval and its own measured run. Planned in §5k.
 
 ## 5j. Hybrid re-check on the larger development set (planned 2026-12-13)
 
@@ -510,6 +525,77 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
 - It still beats dense on recall@10 for some records, which is what a hybrid needs: 8 TCP/IP records, 5 OS and 1 OOSAD. On the others it is worse: 23, 34 and 28 records.
 - The TCP/IP records it wins: MAY2024 Q1B and Q3A-III, MAY2025 Q1B, Q1C, Q3A-I, Q5B-I and Q5B-II, SEPTEMBER2024 Q1B.
 - Whether RRF keeps these wins without the losses is what the two hybrid runs measure.
+
+## 5k. Course glossary for search (planned 2026-12-14; not started)
+
+**Owner decisions (2026-12-14):** plan approved, including the 40-entry cap; the glossary file stays private (`data/processed/glossary/`, not committed, SHA-256 in every report); kow reviews every entry before any run.
+
+**Why:**
+- The 7-state analysis (§5i) found a pure vocabulary gap. Exam questions say "7-State process model", but the slide with the diagram (`os_notes_02` slide 32) is titled "Two Suspend States" and never uses that name. It ranks 16th–19th with both `retrieval-0.4` and `retrieval-0.12`, outside the 8 slides the answer model sees.
+- Two earlier fixes for gaps like this failed:
+  - **LLM query expansion** (`expand-0.1`, generation-design.md §3c) gave no gain. Without thinking, qwen3:8b does not know the 7-state model and invents states such as "Ready (blocked)", so the expansion points search the wrong way.
+  - **LLM query rewriting** (§5f, §5g) lost on development.
+- A **fixed, human-reviewed glossary** of alternative names avoids that failure mode. Nothing is generated at question time, every entry is checked once by the owner, and the same question always gives the same search.
+
+**What a glossary entry is** (draft format, `glossary-0.1`):
+- `id` and `subject_id`.
+- `terms`: names that mean the same thing in this course, for example `["7-state process model", "seven-state process model", "two suspend states", "process state transition diagram with suspend states"]`.
+- `grounding`: the slide location(s) where at least one of the terms appears word for word. Every entry must have one; an alias that nothing in the notes uses is not allowed.
+- `origin`: `notes` (found by the sweep of the notes below) or `dev-gap` (found from a development question), with the record IDs in the second case.
+- `reviewed_by` and the date: the owner (kow) checks every entry before any run.
+
+**How the draft is built** (to keep it from being tuned to a few failed questions):
+1. **From the notes, without looking at questions:**
+   - acronyms the slides spell out (for example CFS and Completely Fair Scheduler, PAT and NAT overload, VLSM, EUI-64, DFD, ERD);
+   - figure captions and slide titles that name the same model in different words.
+2. **From development questions only:** a scan for question terms that never occur on the record's labelled slides, kept only where the notes support the mapping (the 7-state case is one).
+3. Validation and test questions are not read for this.
+4. A size cap fixed now: **at most 40 entries**.
+5. The entry list is frozen before the retrieval run. A later edit is a new version (`glossary-0.2`) with its own run.
+
+**How it is used: two options, the first one tried first:**
+
+| | A. Query-side (proposed first) | B. Slide-side |
+|---|---|---|
+| Mechanism | If the search query contains a term of an entry (case-insensitive, whole words), the entry's other terms are appended to the **search query only** | The entry's terms are added as a marked "also known as" line to the **embedded text** of its grounding slides |
+| Shown to the answer model or cited | No (search only, like the earlier query expansion) | No: the embedded text changes, but the evidence shown and cited stays the original slide text |
+| Re-embedding | None | The page and child caches for the touched slides; a new chunk/index version |
+| Effect on other questions | **None**: a question with no glossary term searches exactly as before | Every question can rank the labelled slides differently |
+| Rollback | Remove the config key | Re-embed |
+
+- **A is proposed first** because its effect is contained: records whose question contains no glossary term must give identical rankings, which is also a built-in correctness check. B is tried only if A fails and the gap is clearly on the slide side.
+- **Config:** `retrieval-0.17-pc-glossary` = `retrieval-0.12-parent-child` plus `"query_glossary": {"version": "glossary-0.1", "path": …}`. The report records which entries fired for each record. Code is test-first: term matching (whole words, case, punctuation such as "7-state" and "7 state"), the append, and no change when no term matches.
+- **Where the file lives:** the entries are short and name general course terms, but they are derived from the private notes. The proposal is to keep it under `data/processed/glossary/` (not committed) and to record its SHA-256 in every report, as with the datasets. Owner decision.
+
+**Decision rule, fixed before any run** (development v0.9, 223 records; against `retrieval-0.12-parent-child`, the new default):
+1. **Untouched records unchanged:** every record where no entry fires has an identical ranking (a correctness check, not a result).
+2. **Gain on the touched records:** recall@10 over the touched records rises by at least 0.05, and more touched records improve than worsen on recall@10.
+3. **No real loss:** overall MRR at least 0.648 and recall@10 at least 0.754; no subject's recall@10 below its `retrieval-0.12` value (OOSAD 0.828, OS 0.778, TCP/IP 0.640).
+4. **Only then, generation:** one cold development run of `route-1.3-pc` with the glossary.
+   - Answers that do not change carry their scores; the changed ones are read (Claude's reading).
+   - The exam score must not be below `route-1.3-pc`'s 58% on development.
+   - Development probes refused must stay at least 26 of 29. This matters here: an alias could pull a near-miss probe onto an on-topic slide and get it answered.
+5. Adoption needs the owner's approval. Validation would then be used once to confirm. That would be its second use after the §5i confirmation, so any claim from it needs care.
+
+**Cost:**
+- Code: about 1–2 hours with tests.
+- Glossary draft: about 1 hour (Claude), plus the owner's review.
+- Retrieval run: about 5 minutes. Generation run: about 4 hours.
+
+**Open decisions for the owner:**
+- Approve the plan and the 40-entry cap.
+- Whether the glossary file stays private (proposed) or is committed.
+- Who reviews the entries (proposed: kow, once, before the run).
+
+**Built (2026-12-14):**
+- **Code:** `retrieval/glossary.py` (`normalise`, `Glossary.expand`, `load_glossary`, `GlossaryRetriever`) and retriever type `glossary` in `build_retriever`, with `processed_root` for the private file. The retrieval report records, per record, the entries that fired and the terms added. 21 tests.
+- **Loading enforces the rules:** it refuses an unreviewed entry, an entry with fewer than two terms, an empty or ungrounded `grounding` (no term found word for word on those slides), an unknown `origin`, a `dev-gap` entry without `prompted_by`, a duplicate id, more than 40 entries, or a version mismatch.
+- **`glossary-0.1`:** 39 entries, frozen.
+  - 8 `dev-gap` entries, each listing the records that prompted it: the 7-state model, IPv6 auto-config / EUI-64, route summarization, usable addresses, protocol data unit, behavioral state machine, ERD, default route.
+  - 31 `notes` acronyms the slides spell out: OOSAD 13, OS 9, TCP/IP 9.
+  - Reviewed and approved by kow on 2026-12-14. SHA-256 `eaefcd3465d8…`.
+- **Config:** `configs/experiments/retrieval-0.17-pc-glossary.json`.
+- **Next:** the development retrieval run against the rule above, once the §5i validation run has freed Ollama.
 
 ## 6. Next experiments (one variable each, development split)
 

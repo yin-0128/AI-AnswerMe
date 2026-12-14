@@ -77,7 +77,8 @@ streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
   - Started from another folder, Streamlit would not read the file: always start from the project root.
 
 - **Config:** `--config`, else `AI_ANSWERME_GENERATION_CONFIG`, else `configs/generation.json`. The page shows the config version in use.
-  - The default is `route-1.1`: the routing config `route-1.0` (same settings as `route-0.2`, adopted 2026-12-10 after the validation run, [generation-design.md](../design/generation-design.md) §3f) plus the abstention check `check-0.2` (§3g), adopted the same day.
+  - The default since 2026-12-14 is `route-1.3-pc`: `route-1.1` with parent-child retrieval `retrieval-0.12-parent-child` on both routes ([retrieval-design.md](../design/retrieval-design.md) §5i; confirmed on validation 2026-12-14). Its fast route is `configs/experiments/gen-0.20-pc.json` and its worked route `configs/experiments/gen-0.21-think-long-pc.json`. The first question after a fresh start embeds the 3,147 child chunks once if their cache is missing (about 100 s on the GPU).
+  - The previous default was `route-1.1`: the routing config `route-1.0` (same settings as `route-0.2`, adopted 2026-12-10 after the validation run, [generation-design.md](../design/generation-design.md) §3f) plus the abstention check `check-0.2` (§3g), adopted the same day.
   - The check adds about 1.5 s per question. When the notes do not mention the question's topic, the app says so instead of answering.
   - The fast-only config `configs/generation-fast.json` has no abstention check.
   - Its fast route is `configs/generation-fast.json` (`gen-0.6`).

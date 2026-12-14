@@ -1,6 +1,6 @@
 {
   "config_version": "retrieval-0.4-dense-cpuq",
-  "notes": "DEFAULT (owner decision 2026-12-07): dense Qwen3-Embedding-0.6B via Ollama, CPU queries so qwen3:8b keeps the GPU (ADR-0004), exact numpy search (ADR-0005); query = parent context + figure text + part. Earlier parts are not searched (retrieval-0.5 measured worse); gen-0.6 shows them to the answer model. Bump config_version for any change.",
+  "notes": "Former default (owner decision 2026-12-07; superseded 2026-12-14 by retrieval-0.12-parent-child, configs/experiments/, retrieval-design.md §5i). Still used by configs/generation-fast.json and the route-1.1 configs: dense Qwen3-Embedding-0.6B via Ollama, CPU queries so qwen3:8b keeps the GPU (ADR-0004), exact numpy search (ADR-0005); query = parent context + figure text + part. Earlier parts are not searched (retrieval-0.5 measured worse); gen-0.6 shows them to the answer model. Bump config_version for any change.",
   "chunking": {
     "version": "chunk-page-0.1",
     "strategy": "page",
