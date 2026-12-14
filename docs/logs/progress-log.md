@@ -1060,3 +1060,10 @@
 - **Caveat:** no gain on validation; TCP/IP flat (54% → 52%), OOSAD up, OS down slightly; 14 records better, 11 worse. Validation has now been used for four decisions.
 - **Also today:** course glossary code (`retrieval/glossary.py`, §5k) committed; glossary-0.1 (39 entries, private) approved by the owner; the development retrieval check `retrieval-0.17-pc-glossary` is running.
 
+## 2026-12-14 — Course glossary retrieval check (retrieval-design.md §5k): rule not met
+
+- **Run:** `retrieval-0.17-pc-glossary` (glossary-0.1, 39 entries) on development v0.9, 223 records.
+- **Result:** MRR 0.648 → 0.688 and recall@10 0.754 → 0.781 overall. The 60 touched records gain +0.101 recall@10 (19 better, 10 worse). The 163 untouched records are identical.
+- **Rule step 3 fails:** OOSAD recall@10 0.8275 → 0.8234, caused by the `oosad-dfd` entry (2 records worse, none better). No generation run.
+- **Fix found by the run:** writing a retrieval report for a glossary config raised KeyError 'k1'. Regression test added; fixed in `retrieval_eval.py` (commit 8d4b8ea).
+

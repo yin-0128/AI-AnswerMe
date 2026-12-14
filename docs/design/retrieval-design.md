@@ -526,7 +526,7 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
 - The TCP/IP records it wins: MAY2024 Q1B and Q3A-III, MAY2025 Q1B, Q1C, Q3A-I, Q5B-I and Q5B-II, SEPTEMBER2024 Q1B.
 - Whether RRF keeps these wins without the losses is what the two hybrid runs measure.
 
-## 5k. Course glossary for search (planned 2026-12-14; not started)
+## 5k. Course glossary for search (planned and run 2026-12-14; rule not met)
 
 **Owner decisions (2026-12-14):** plan approved, including the 40-entry cap; the glossary file stays private (`data/processed/glossary/`, not committed, SHA-256 in every report); kow reviews every entry before any run.
 
@@ -596,6 +596,23 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
   - Reviewed and approved by kow on 2026-12-14. SHA-256 `eaefcd3465d8…`.
 - **Config:** `configs/experiments/retrieval-0.17-pc-glossary.json`.
 - **Next:** the development retrieval run against the rule above, once the §5i validation run has freed Ollama.
+
+**Development retrieval run (2026-12-14):** `reports/retrieval/20261214-202239-retrieval-0.17-pc-glossary`, development v0.9, 223 records, against `20261213-204233-retrieval-0.12-parent-child`.
+
+| Rule step | Result | Met? |
+|---|---|---|
+| 1. Untouched records unchanged | 163 untouched, 0 with a different ranking | yes |
+| 2. Gain on touched records | 60 touched: recall@10 0.482 → 0.583 (+0.101); 19 better, 10 worse | yes |
+| 3. Overall MRR / recall@10 | 0.648 → **0.688** / 0.754 → **0.781** | yes |
+| 3. Subject recall@10 | OS 0.779 → 0.812, TCP/IP 0.640 → 0.687, **OOSAD 0.8275 → 0.8234** | **no** (OOSAD) |
+
+- **Rule not met**, by a small OOSAD loss. Under the rule, no generation run follows.
+- **Where it comes from:** entry `oosad-dfd` fires on 4 records and worsens 2 (MAY2025 Q3C and Q5G, recall@10 1.00 → 0.50) with none better. The added DFD terms pull other DFD slides above a required one.
+- **Where it helps:**
+  - `os-seven-state` fires on 20 records: 11 better and 2 worse. MAY2023 Q1A and MAY2024 Q1A reach the 7-state slide in the top 10 (0 → 1.00).
+  - `tcpip-pdu` 3 better, 0 worse; `tcpip-ipv6-autoconfig` 2 better, 2 worse; `tcpip-vlsm` 1 better, 2 worse.
+- **Gains by subject:** MRR OS 0.684 → 0.732, TCP/IP 0.574 → 0.623, OOSAD 0.664 → 0.680.
+- **No change follows from this run.** A changed glossary (for example, without `oosad-dfd`) would be a new version, `glossary-0.2`, chosen after seeing these development results. It needs the owner's review and its own run against the same rule.
 
 ## 6. Next experiments (one variable each, development split)
 
