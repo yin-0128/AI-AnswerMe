@@ -526,7 +526,7 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
 - The TCP/IP records it wins: MAY2024 Q1B and Q3A-III, MAY2025 Q1B, Q1C, Q3A-I, Q5B-I and Q5B-II, SEPTEMBER2024 Q1B.
 - Whether RRF keeps these wins without the losses is what the two hybrid runs measure.
 
-## 5k. Course glossary for search (planned and run 2026-12-14; rule not met)
+## 5k. Course glossary for search (planned and run 2026-12-14; glossary-0.1 rule not met, glossary-0.2 retrieval steps met)
 
 **Owner decisions (2026-12-14):** plan approved, including the 40-entry cap; the glossary file stays private (`data/processed/glossary/`, not committed, SHA-256 in every report); kow reviews every entry before any run.
 
@@ -613,6 +613,18 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
   - `tcpip-pdu` 3 better, 0 worse; `tcpip-ipv6-autoconfig` 2 better, 2 worse; `tcpip-vlsm` 1 better, 2 worse.
 - **Gains by subject:** MRR OS 0.684 → 0.732, TCP/IP 0.574 → 0.623, OOSAD 0.664 → 0.680.
 - **No change follows from this run.** A changed glossary (for example, without `oosad-dfd`) would be a new version, `glossary-0.2`, chosen after seeing these development results. It needs the owner's review and its own run against the same rule.
+
+**`glossary-0.2` (2026-12-14):** `glossary-0.1` without `oosad-dfd`, on the owner's instruction after the run above; the other 38 entries are unchanged. SHA-256 `722ec34eebca…`. Config `configs/experiments/retrieval-0.18-pc-glossary2.json`. Report `reports/retrieval/20261214-203223-retrieval-0.18-pc-glossary2`.
+
+| Rule step | Result | Met? |
+|---|---|---|
+| 1. Untouched records unchanged | 167 untouched, 0 with a different ranking | yes |
+| 2. Gain on touched records | 56 touched: recall@10 0.445 → 0.571 (+0.126); 19 better, 8 worse | yes |
+| 3. Overall MRR / recall@10 | 0.648 → **0.688** / 0.754 → **0.786** | yes |
+| 3. Subject recall@10 | OOSAD 0.828 → 0.840, OS 0.779 → 0.812, TCP/IP 0.640 → 0.687 | yes |
+
+- Steps 1–3 pass. The choice to drop `oosad-dfd` was made after seeing development results, so this gain is partly fitted to development; the generation run and a held-out check carry the real weight.
+- **Next:** step 4, the development generation run, after the owner's go-ahead (it runs for hours).
 
 ## 6. Next experiments (one variable each, development split)
 
