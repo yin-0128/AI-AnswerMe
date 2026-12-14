@@ -239,6 +239,11 @@ def _retriever_summary(cfg: dict) -> str:
             f"({ch['min_words']}-{ch['max_words']} words, top {cfg['candidates']}), "
             f"returning pages{fuse}"
         )
+    if cfg["type"] == "glossary":
+        return (
+            f"[{_retriever_summary(cfg['base'])}] with course glossary "
+            f"{cfg['glossary']['version']} (search-only query expansion)"
+        )
     if cfg["type"] == "dense":
         ctx = (
             f" + context sentences {cfg['enrichment']['version']}" if cfg.get("enrichment") else ""

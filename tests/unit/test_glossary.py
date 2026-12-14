@@ -199,3 +199,17 @@ def test_build_retriever_needs_the_processed_root_for_a_glossary(tmp_path):
     }
     with pytest.raises(GlossaryError, match="processed_root"):
         build_retriever(cfg, GROUNDED, tmp_path, "chunk-page-0.1")
+
+
+def test_report_summary_names_the_glossary_and_its_base():
+    # Regression: writing a retrieval report for a glossary config raised KeyError 'k1'.
+    from ai_answerme.evaluation.retrieval_eval import _retriever_summary
+
+    cfg = {
+        "type": "glossary",
+        "glossary": {"version": "glossary-0.1", "file": "glossary/glossary-0.1.json"},
+        "base": {"type": "dense", "embedder": {"model": "e"}},
+    }
+    text = _retriever_summary(cfg)
+    assert "glossary-0.1" in text
+    assert "dense e" in text
