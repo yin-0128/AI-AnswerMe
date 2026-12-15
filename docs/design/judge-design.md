@@ -1,6 +1,6 @@
 # Answer judge design (roadmap item 4)
 
-**Status:** Design approved by the owner (2026-12-13), with the recommended options in §9. Not yet implemented.
+**Status:** Design approved by the owner (2026-12-13), with the recommended options in §9. Built; correctness checked once on 2026-12-15 (§8): `judge-correct-0.2` misses the §6 rule on the human check, so the judge stays a **diagnostic only**.
 
 ## 1. Purpose and limits
 
@@ -190,3 +190,26 @@ The options as put to the owner:
 2. **The thresholds in §6:** 70% / kappa 0.6 / not more lenient. Higher, for example 80%, is safer but may be out of reach for an 8B judge.
 3. **Judge model:** qwen3:8b first (recommended). Using the installed `llama3` as a second judge needs approval.
 4. **Scope of v1:** correctness and faithfulness (recommended), or correctness only first (faster to build and run).
+
+## 10. One-time checks of the frozen judge (2026-12-15)
+
+**Owner decision (2026-12-15):** freeze `judge-correct-0.2` (thinking off, the best on the tuning pool) and run the one-time checks of §5. Nothing is tuned afterwards.
+
+| Check | Answers | Exact | Kappa | Judge higher / lower | Rule (§6) |
+|---|---|---|---|---|---|
+| **Check set** vs Claude: `route-1.1` development baseline, the 139 newer records | 109 judged (the 28 X and T scored by code; 2 others skipped) | **84%** | **0.74** | 9 / 8 | ≥ 70%: **met** |
+| **Human check** vs the owner: `val-2026-12-10` and `test-2026-12-10` | 39 judged (9 X scored by code, all X for the owner too) | **59%** | **0.37** | 7 / 9 | ≥ 70% and kappa ≥ 0.6: **not met**; not more lenient: met |
+| — validation sample | 20 | 75% | 0.60 | 2 / 3 | |
+| — test sample | 19 | 42% | 0.14 | 5 / 6 | |
+| Same 39 answers vs Claude (for comparison) | 39 | 69% | 0.53 | 9 / 3 | |
+
+- Counting the 9 declined answers as agreements (code and owner both give X), agreement with the owner would be 32 of 48 = 67%. That is still below 70%.
+- **Decision under §6:** the rule is missed, so the judge stays a diagnostic. It is not used to screen experiments or order the reading. Faithfulness (§2b) is not run, since correctness already fails.
+- **Reading:**
+  - On the check set, at the natural mix of codes (mostly C), the judge agrees with Claude 84% of the time. That is close to Claude's own agreement with the owner (79–83%). The tuning pool (64%) was harder by design: 20 W, 20 P, 20 C, at most one answer per record.
+  - Against the owner it is poor, especially on the test sample (42%). Most disagreements are on the P/W line in both directions: the owner gives P where the judge gives W (8 answers), and the judge gives P or C where the owner gives W or P (6).
+  - The judge is neither more lenient nor stricter overall. It disagrees on which partial answers deserve credit.
+  - Small samples (20 and 19 answers) mean these figures are uncertain, in both directions.
+- **Not done, by the integrity rule of §5:** no change to the judge after these checks, and no second human-check run. Any new variant (§6: a narrower rubric; a different model needs the owner's approval) would need a new human-coded sample, for example from new papers.
+- **Reports** (private): `reports/generation/20261213-032556-route-1.1.judge.json` and the `.judge.json` files of the three calibration runs.
+

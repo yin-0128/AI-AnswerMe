@@ -1080,3 +1080,12 @@
 - `retrieval-0.16-hybrid-w` (BM25 at 0.5): MRR 0.567, recall@10 0.716. TCP/IP recall@10 rises 0.543 → 0.593, but MRR falls in every subject and OOSAD recall@10 falls 0.852 → 0.735. Fails step 2.
 - No combined config and no generation run follow. Dense retrieval (parent-child) stays the default.
 
+## 2026-12-15 — Answer judge tuned and checked once (judge-design.md §8, §10): diagnostic only
+
+- **Tuning** on `judge-pool-v1` (60 answers, Claude's codes): 0.1 51% → **0.2 64%** (kappa 0.46) → 0.3 58% (quoted evidence) → 0.4 65% (0.2 with thinking on, 5× slower). 0.2 frozen.
+- **Code:** a retry with feedback for unusable judge replies; the quoted-evidence check (0.3 only); `--think`. 440 tests pass.
+- **One-time checks with 0.2:**
+  - check set vs Claude: 84%, kappa 0.74 (rule met);
+  - human check vs the owner: **59%, kappa 0.37** (rule 70% / 0.6 not met).
+- **Decision:** the judge stays a diagnostic. Every reported score stays a human or Claude reading.
+
