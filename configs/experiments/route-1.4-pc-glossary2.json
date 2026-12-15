@@ -1,0 +1,47 @@
+{
+  "config_version": "route-1.4-pc-glossary2",
+  "notes": "Experiment (retrieval-design.md §5k rule step 4): route-1.3-pc (default) with retrieval-0.18-pc-glossary2 on both routes (gen-0.22-pc-glossary2 fast, gen-0.23-think-long-pc-glossary2 worked). Same rules and abstention check.",
+  "routing": {
+    "default": "fast",
+    "routes": {
+      "fast": "configs/experiments/gen-0.22-pc-glossary2.json",
+      "worked": "configs/experiments/gen-0.23-think-long-pc-glossary2.json"
+    },
+    "rules": [
+      {
+        "route": "worked",
+        "name": "calculate",
+        "pattern": "\\bcalculat\\w*|\\bcompute\\b|\\bdetermine\\b|\\bworkings?\\b|\\bshow (the|all|your) (steps|calculations?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "value",
+        "pattern": "\\bwhat (is|are) the\\b[^.?]{0,40}\\b(times?|runtimes?|size|values?|address(es)?|offsets?)\\b"
+      },
+      {
+        "route": "worked",
+        "name": "draw",
+        "pattern": "\\b(re)?draw\\b|\\bsketch\\b|\\b(create|construct|design|illustrate)\\b[^.?]{0,60}\\bdiagram\\b|\\bdiagram\\b[^.?]{0,40}\\billustrate\\b"
+      },
+      {
+        "route": "worked",
+        "name": "configure",
+        "pattern": "\\bconfigur\\w*|\\bcommands?\\b|\\bwrite\\b[^.?]{0,30}\\bpseudo-?code\\b"
+      },
+      {
+        "route": "worked",
+        "name": "apply",
+        "pattern": "\\bapply\\b|\\btranslate\\b"
+      }
+    ]
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  },
+  "abstention_check": {
+    "prompt_version": "check-0.2"
+  }
+}

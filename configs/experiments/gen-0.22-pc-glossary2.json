@@ -1,0 +1,29 @@
+{
+  "config_version": "gen-0.22-pc-glossary2",
+  "notes": "Experiment (retrieval-design.md §5k rule step 4): gen-0.20-pc with retrieval-0.18-pc-glossary2 (parent-child plus course glossary glossary-0.2). Only the retrieval config differs. Bump config_version for any change.",
+  "retrieval_config": "configs/experiments/retrieval-0.18-pc-glossary2.json",
+  "context": {
+    "max_chunks": 8,
+    "max_words": 2400
+  },
+  "prompt_version": "answer-0.1",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": false,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 8192,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 1200
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  }
+}

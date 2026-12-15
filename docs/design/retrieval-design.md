@@ -526,7 +526,7 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
 - The TCP/IP records it wins: MAY2024 Q1B and Q3A-III, MAY2025 Q1B, Q1C, Q3A-I, Q5B-I and Q5B-II, SEPTEMBER2024 Q1B.
 - Whether RRF keeps these wins without the losses is what the two hybrid runs measure.
 
-## 5k. Course glossary for search (planned and run 2026-12-14; glossary-0.1 rule not met, glossary-0.2 retrieval steps met)
+## 5k. Course glossary for search (planned and run 2026-12-14/15; glossary-0.1 rule not met, glossary-0.2 rule steps 1–4 met)
 
 **Owner decisions (2026-12-14):** plan approved, including the 40-entry cap; the glossary file stays private (`data/processed/glossary/`, not committed, SHA-256 in every report); kow reviews every entry before any run.
 
@@ -625,6 +625,26 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
 
 - Steps 1–3 pass. The choice to drop `oosad-dfd` was made after seeing development results, so this gain is partly fitted to development; the generation run and a held-out check carry the real weight.
 - **Next:** step 4, the development generation run, after the owner's go-ahead (it runs for hours).
+
+**Step 4, generation (`route-1.4-pc-glossary2`, 2026-12-14/15):**
+- Config `configs/experiments/route-1.4-pc-glossary2.json`: `route-1.3-pc` with `retrieval-0.18-pc-glossary2` on both routes (`gen-0.22-pc-glossary2` fast, `gen-0.23-think-long-pc-glossary2` worked).
+- **Only the 56 touched records were run** (owner decision, to save about 3 hours). The other 167 have identical retrieval, so their `route-1.3-pc` answers and scores are carried over, as step 4 allows. The subset file is private (`data/evaluation/subsets/dev-v0.9-glossary2-touched.jsonl`).
+- Cold, Ollama 0.40.22. Report `reports/generation/20261214-235110-route-1.4-pc-glossary2`.
+- Scoring (Claude's reading, not blind to the run): 2 carried over (identical text), 8 cut off (T), 46 read.
+
+| Development, 225 records | `route-1.3-pc` | `route-1.4-pc-glossary2` |
+|---|---|---|
+| **All** | 57.8% (C106 P48 W37 X17 T17) | **58.9%** (C107 P51 W37 X10 T20) |
+| OOSAD (61) | 83.6% | 86.1% |
+| OS (101) | 41.6% | 44.6% |
+| TCP/IP (63) | 58.7% | 55.6% |
+| The 56 touched records | 36.6% | 41.1% |
+
+- Per record on the 56 touched: 14 better, 10 worse. False declines X fall 12 → 5, mostly on the 7-state questions (MAY2023 and MAY2024 Q1). Cut-offs T rise 5 → 8.
+- **TCP/IP falls by 3 points.** Two of the three TCP/IP losses (SEPTEMBER2024 Q1B C → W, Q2A-I C → P) have unchanged recall@10. The slides reach the model in a different order, and the model gets the calculation or the wildcard wrong. The third (MAY2025 Q5A-I P → X) lost a relevant slide through `tcpip-arp`.
+- **Probes (development, 29, cold):** `reports/abstention/20261215-172240-route-1.4-pc-glossary2-probes`: **26 of 29 refused**, the same as `route-1.3-pc`. Misses: OS 1, TCP/IP 2, all near-miss.
+- **Rule status:** steps 1–4 pass (58.9% ≥ 57.8%; probes 26 ≥ 26). The gain is about 1 point on 225 records, within noise. It comes from OS and OOSAD, while TCP/IP drops. Step 5, adoption, is the owner's decision. Validation has already been used for four decisions (§5i), so a fifth confirmation there is weak evidence.
+- **Owner decision (2026-12-15): not adopted yet.** The default stays `route-1.3-pc`. The gain is within noise and TCP/IP falls. Revisit with new exam papers as a fresh held-out set. Code, configs and the private glossary-0.2 stay in place.
 
 ## 6. Next experiments (one variable each, development split)
 

@@ -1067,3 +1067,10 @@
 - **Rule step 3 fails:** OOSAD recall@10 0.8275 → 0.8234, caused by the `oosad-dfd` entry (2 records worse, none better). No generation run.
 - **Fix found by the run:** writing a retrieval report for a glossary config raised KeyError 'k1'. Regression test added; fixed in `retrieval_eval.py` (commit 8d4b8ea).
 
+## 2026-12-15 — glossary-0.2 (retrieval-design.md §5k): rule steps 1–4 met
+
+- **glossary-0.2** = glossary-0.1 without `oosad-dfd`, removed on owner instruction. Retrieval on development: MRR 0.648 → 0.688, recall@10 0.754 → 0.786, every subject at or above `retrieval-0.12`.
+- **Generation** (`route-1.4-pc-glossary2`): only the 56 touched records were run, and the other 167 carry over. **58.9%** against route-1.3-pc's 57.8% (Claude's reading). OOSAD 84% → 86%, OS 42% → 45%, TCP/IP 59% → 56%. False declines 17 → 10.
+- **Probes:** 26/29 refused, unchanged.
+- **Status:** rule met. The gain is small and mixed by subject. **Owner decision: not adopted yet**; the default stays route-1.3-pc. Revisit with new exam papers.
+
