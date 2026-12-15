@@ -1100,3 +1100,9 @@
 - **App behaviour:** every answer showed "Configuration: route-1.3-pc" and its route, with 9 evidence expanders, no errors, and a trace line in `data/traces/`.
 - **The wrong answer:** the model copied the average seek length (27.5) from a slide's worked example and gave the arrival order as the service order. The SSTF order is 90, 58, 55, 39, 38, 18, 150, 160, 184. This is the known weakness of calculation answers (26–36% on development and validation), not an app fault.
 
+## 2026-12-15 — Holdout confirmation planned (retrieval-design.md §5l; owner decision)
+
+- **Plan:** the unused holdout split (166 records, 11 older papers) confirms the two open decisions once each: parent-child search (the default) and glossary-0.2.
+- **Owner decision:** search comparison first, then `route-1.3-pc` on all 166 records, then the glossary version on the touched records only. `route-1.1` is not run on the holdout.
+- **Rules:** fixed in §5l and committed before any holdout run.
+

@@ -661,6 +661,35 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
 - **Rule status:** steps 1–4 pass (58.9% ≥ 57.8%; probes 26 ≥ 26). The gain is about 1 point on 225 records, within noise. It comes from OS and OOSAD, while TCP/IP drops. Step 5, adoption, is the owner's decision. Validation has already been used for four decisions (§5i), so a fifth confirmation there is weak evidence.
 - **Owner decision (2026-12-15): not adopted yet.** The default stays `route-1.3-pc`. The gain is within noise and TCP/IP falls. Revisit with new exam papers as a fresh held-out set. Code, configs and the private glossary-0.2 stay in place.
 
+## 5l. Holdout confirmation of parent-child search and glossary-0.2 (protocol fixed 2026-12-15, before any holdout run)
+
+**Why:** two decisions rest on weak evidence.
+- `route-1.3-pc` (parent-child, the default) beat `route-1.1` on development (58% vs 56%), but on validation only 56.1% vs 55.5% (§5i).
+- `glossary-0.2` met its development rule (58.9% vs 57.8%), but TCP/IP fell, and the owner chose "not adopted yet" (§5k).
+
+The **holdout split** (dataset-governance.md) exists to confirm changes that development has already chosen, once per change, under a protocol fixed before the run. It has not been used before.
+- **Holdout v0.9:** 166 records (OS 82, TCP/IP 52, OOSAD 32). 159 have slide labels; 7 are insufficient_evidence. 61 are calculation records.
+
+**Owner decision (2026-12-15):** search comparison first; then `route-1.3-pc` on the whole holdout; then `route-1.4-pc-glossary2` only on the records whose search results the glossary changes. `route-1.1` is not run on the holdout.
+
+**Decision rules, fixed before any holdout run** (eval-all-v0.9 holdout; answers scored by Claude's reading):
+- **A. Search** (159 labelled records; `retrieval-0.4-dense-cpuq`, `retrieval-0.12-parent-child`, `retrieval-0.18-pc-glossary2`):
+  - **A1. Parent-child confirmed** if its overall MRR and recall@10 are each at least `retrieval-0.4`'s minus 0.02. This is a no-loss check, because parent-child is already adopted; the gain is reported.
+  - **A2. Glossary search step passes** if all of these hold:
+    - untouched records have identical rankings to `retrieval-0.12`;
+    - over the touched records, recall@10 rises, and more records improve than worsen;
+    - overall MRR and recall@10 are not below `retrieval-0.12`'s;
+    - no subject's recall@10 is more than 0.03 below `retrieval-0.12`'s.
+- **B. Answers** (cold, Ollama 0.40.22):
+  - **B1. `route-1.3-pc`** on all 166 records. Reported as the default's first held-out score. There is no pass mark, because the adoption is already made. Comparison with `route-1.1`'s test score (55%) is noted as different papers.
+  - **B2. `route-1.4-pc-glossary2`**, only if A2 passes, on the touched holdout records only. Untouched records carry over their B1 answers and scores, because their retrieval is identical. The glossary is recommended for adoption only if:
+    - the combined score is at least `route-1.3-pc`'s on the holdout; and
+    - TCP/IP is not lower by more than 5 points (the development concern).
+  - **Probes:** the development result (26 of 29 refused) stands, because no glossary entry fires on any probe. There are no holdout probes.
+- **Afterwards:** adoption stays the owner's decision. The holdout is not used again for these two changes, and nothing is tuned on it.
+
+**Results:** not yet run.
+
 ## 6. Next experiments (one variable each, development split)
 
 1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.
