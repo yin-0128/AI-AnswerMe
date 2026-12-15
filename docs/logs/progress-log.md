@@ -1074,3 +1074,9 @@
 - **Probes:** 26/29 refused, unchanged.
 - **Status:** rule met. The gain is small and mixed by subject. **Owner decision: not adopted yet**; the default stays route-1.3-pc. Revisit with new exam papers.
 
+## 2026-12-15 — Hybrid re-check (retrieval-design.md §5j): not adopted
+
+- `retrieval-0.15-hybrid` (equal weights): MRR 0.648 → 0.544, recall@10 0.742 → 0.670. Fails both rule steps.
+- `retrieval-0.16-hybrid-w` (BM25 at 0.5): MRR 0.567, recall@10 0.716. TCP/IP recall@10 rises 0.543 → 0.593, but MRR falls in every subject and OOSAD recall@10 falls 0.852 → 0.735. Fails step 2.
+- No combined config and no generation run follow. Dense retrieval (parent-child) stays the default.
+

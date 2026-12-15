@@ -481,7 +481,7 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
 - **A vocabulary gap that neither retriever closes:** the slide with the 7-state diagram (`os_notes_02` slide 32) never says "7-state" or "seven". Its title is "Two Suspend States" and its caption is "Process State Transition Diagram with Suspend States". The term "7-state model" appears only on the exercise slides (36–37). So for "Draw and label the diagram of 7-State process model", slide 32 ranks 16th with `retrieval-0.4` and 19th with `retrieval-0.12`, outside the 8 slides the model sees, while the exercise slides and the 5-state slides fill the top. The model then sees only 5-state material and declines.
 - **Possible fix, not started:** add the missing name as labelled, derived metadata (for example "Seven-State Process Model" on slide 32), or as a reviewed course glossary used for query expansion. Either is a corpus or retrieval change, so it needs the owner's approval and its own measured run. Planned in §5k.
 
-## 5j. Hybrid re-check on the larger development set (planned 2026-12-13)
+## 5j. Hybrid re-check on the larger development set (planned 2026-12-13; run 2026-12-15, not adopted)
 
 **Why:**
 - Hybrid search (BM25 plus dense, RRF) lost to dense on the 17-record pilot (§5a, §5b). That was 17 records, where one record moves MRR by up to 0.06.
@@ -525,6 +525,21 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
 - It still beats dense on recall@10 for some records, which is what a hybrid needs: 8 TCP/IP records, 5 OS and 1 OOSAD. On the others it is worse: 23, 34 and 28 records.
 - The TCP/IP records it wins: MAY2024 Q1B and Q3A-III, MAY2025 Q1B, Q1C, Q3A-I, Q5B-I and Q5B-II, SEPTEMBER2024 Q1B.
 - Whether RRF keeps these wins without the losses is what the two hybrid runs measure.
+
+**Hybrid results** (2026-12-15, development v0.9, 223 records, Ollama 0.40.22; against §5h `retrieval-0.4`):
+- Reports: `reports/retrieval/20261215-172626-retrieval-0.15-hybrid` and `reports/retrieval/20261215-172817-retrieval-0.16-hybrid-w`.
+
+| Scope | Dense §5h MRR / R@10 | 0.15 equal weights | 0.16 BM25 at 0.5 |
+|---|---|---|---|
+| All | 0.648 / 0.742 | 0.544 / 0.670 | 0.567 / 0.716 |
+| OOSAD | 0.663 / 0.852 | 0.593 / 0.697 | 0.633 / 0.735 |
+| OS | 0.703 / 0.796 | 0.574 / 0.757 | 0.597 / 0.778 |
+| TCP/IP | 0.541 / 0.543 | 0.443 / 0.501 | 0.451 / **0.593** |
+
+- **Rule:** `retrieval-0.15` meets neither step. `retrieval-0.16` meets step 1 only through TCP/IP recall@10 (0.593 ≥ 0.573), and fails step 2 (overall MRR 0.567, recall@10 0.716, OOSAD 0.735). **Neither goes forward**, and no combined config is built.
+- **Per record (recall@10, better / worse):** 0.15: OOSAD 1/17, OS 8/14, TCP/IP 10/18. 0.16: OOSAD 1/13, OS 10/10, TCP/IP 12/11.
+- **Reading:** on 223 records the pilot's result holds. BM25 on these slides mostly promotes pages that share surface words (titles, repeated terms on exercise slides) and pushes down the slide the dense retriever ranked first, so MRR falls in every subject. Even at half weight, the TCP/IP recall gain comes with lower MRR there. The lexical wins listed above are real but too few, and RRF cannot keep them without the losses.
+- **Not tried, not planned:** lower BM25 weights or BM25 only for TCP/IP. Either would be chosen after seeing these results, and the parent-child and glossary changes already reach most of the TCP/IP gap that BM25 targeted.
 
 ## 5k. Course glossary for search (planned and run 2026-12-14/15; glossary-0.1 rule not met, glossary-0.2 rule steps 1–4 met)
 
