@@ -191,6 +191,38 @@ def test_invalid_judge_output_is_recorded_as_a_failure_not_raised():
 
 def test_prompt_versions_are_registered():
     assert VERSION in CORRECTNESS_PROMPTS
+    assert "judge-correct-0.2" in CORRECTNESS_PROMPTS
+    assert "judge-correct-0.3" in CORRECTNESS_PROMPTS
+
+
+class SequenceJudge(FakeJudge):
+    """Returns the given replies in turn."""
+
+    def __init__(self, *replies: str):
+        super().__init__(replies[0])
+        self.replies, self.calls = list(replies), 0
+
+    def generate(self, messages):
+        self.messages = messages
+        reply = self.replies[min(self.calls, len(self.replies) - 1)]
+        self.calls += 1
+        return GenerationResult(reply, {"total_seconds": 1.0})
+
+
+def test_an_unusable_reply_is_retried_once_and_the_retry_recorded():
+    judge = SequenceJudge("garbage", _verdicts("present", "present", "present", "present"))
+    result = judge_correctness(judge, VERSION, _row())
+    assert judge.calls == 2
+    assert result["status"] == "judged" and result["code"] == "C"
+    assert result["retried"] == "judge reply is not JSON: Expecting value: line 1 column 1 (char 0)"
+    assert result["seconds"] == 2.0
+
+
+def test_a_second_unusable_reply_is_a_failure():
+    judge = SequenceJudge("garbage", "still garbage")
+    result = judge_correctness(judge, VERSION, _row())
+    assert judge.calls == 2
+    assert result["status"] == "failed" and result["code"] is None
 
 
 # --- a whole run and the comparison with a reader -----------------------------------------
@@ -277,3 +309,43 @@ def test_identical_answers_with_conflicting_codes_are_left_out():
     assert [i["record_id"] for i in pool_items(runs)] == ["B"]
     with pytest.raises(ValueError, match="quota"):
         build_pool(runs, {"C": 1}, seed=1)
+
+
+def test_the_retry_tells_the_judge_what_was_wrong():
+    judge = SequenceJudge("garbage", _verdicts("present", "present", "present", "present"))
+    judge_correctness(judge, VERSION, _row())
+    assert judge.messages[-2] == {"role": "assistant", "content": "garbage"}
+    assert judge.messages[-1]["role"] == "user"
+    assert "not JSON" in judge.messages[-1]["content"]
+    assert "exactly 4 entries" in judge.messages[-1]["content"]
+
+
+def _quoted(*pairs):
+    return json.dumps(
+        {
+            "points": [
+                {"point": i + 1, "verdict": v, "evidence": e} for i, (v, e) in enumerate(pairs)
+            ]
+        }
+    )
+
+
+def test_from_0_3_a_credited_point_needs_evidence_quoted_from_the_answer():
+    answer = "There are 2^20 pages, so  the User page table is 2 MB [S1]."
+    reply = _quoted(
+        ("present", "there are 2^20 pages"),  # case and spacing differ: still a quote
+        ("present", "the user page table is 2 MB"),  # whitespace inside differs
+        ("present", "256 root entries"),  # not in the answer
+        ("absent", ""),
+    )
+    result = judge_correctness(FakeJudge(reply), "judge-correct-0.3", _row(answer=answer))
+    verdicts = [p["verdict"] for p in result["points"]]
+    assert verdicts == ["present", "present", "absent", "absent"]
+    assert result["points"][2]["unquoted"] is True
+    assert result["code"] == "P"
+
+
+def test_before_0_3_unquoted_evidence_is_not_checked():
+    reply = _quoted(("present", "x"), ("present", "y"), ("present", "z"), ("present", "w"))
+    result = judge_correctness(FakeJudge(reply), VERSION, _row())
+    assert result["code"] == "C"

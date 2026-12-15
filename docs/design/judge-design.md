@@ -157,7 +157,22 @@ If the rule is missed:
   - By subject: OS 25, TCP/IP 21, OOSAD 14. By type: calculation 16, explanation 13, diagram 11, comparison 7, short answer 7, other 6.
   - Checked: none of its records are among the 139 Check-set records.
   - The pool file is report-shaped, so `judge_generation_run.py` judges it directly.
-- **Not yet run on real answers:** tuning waits until Ollama is free.
+- **First tuning run (2026-12-15), `judge-correct-0.1` on `judge-pool-v1`:** `reports/generation/judge-pool-v1.judge.json` (private), about 5 minutes.
+  - Against Claude's codes: 57 judged, **exact agreement 51%, kappa 0.26**. Judge higher 22, lower 6. 3 judge failures (wrong or missing point numbers in the JSON).
+  - **Main pattern: too lenient.** 17 of the 22 higher are W → P: the judge marks a key point `partial` for an answer that only names the topic or uses a wrong method. 5 are P → C.
+  - Far below the §6 thresholds (70%, kappa 0.6, not more lenient). Next: a stricter `partial` definition in `judge-correct-0.2` (partial only with the right method or part of the content stated), and a retry or clearer numbering for the failures. Tuned on this pool only.
+- **Tuning iterations (2026-12-15), all on `judge-pool-v1` only.** Results are kept as `reports/generation/judge-pool-v1.judge-correct-0.{1,2}.json`, and the 0.3 run in `judge-pool-v1.judge.json`.
+
+| Prompt | Change | Exact | Kappa | Judge higher / lower | Failed |
+|---|---|---|---|---|---|
+| `judge-correct-0.1` | as designed | 51% | 0.26 | 22 / 6 | 3 |
+| `judge-correct-0.2` | strict `partial`: only correct content counts; a wrong value or wrong method is `absent`; exact point numbering | **64%** | **0.46** | 15 / 6 | 2 |
+| `judge-correct-0.3` | 0.2 plus evidence copied word for word from the answer, checked in code (unquoted credit becomes `absent`); retry with feedback | 58% | 0.38 | 11 / 14 | 0 |
+
+  - **Retry:** from this tuning on, an unusable reply is retried once with a message saying what was wrong, and the retry is recorded. At temperature 0 an identical request gives the identical reply, so a plain retry did not help (0.2 still failed twice); the feedback retry left no failures in 0.3.
+  - **Why 0.3 is worse:** the judge often copies its "evidence" from the key point or the reference answer, not from the answer, even when told to quote the answer. The quote check then removes credit from correct answers (37 points, many on answers Claude coded C). The check measures the judge's copying habit, not the answer.
+  - **Remaining 0.2 disagreements:** mostly calculation and configuration answers, where the judge credits a point the answer states with a wrong value (for example 155.1.152.62 for 155.1.154.62) or credits the method when the method is misapplied.
+  - **Status:** best is `judge-correct-0.2` at 64% and kappa 0.46, below the §6 bar (70%, 0.6). Following the bounded-correction rule (CLAUDE.md §17.3), tuning stopped after two correction attempts, for the owner to choose the next variant (§6: thinking on, another judge model with approval, or a narrower rubric). The Check and Human-check sets have not been used.
 
 ## 9. Decisions for the owner
 
