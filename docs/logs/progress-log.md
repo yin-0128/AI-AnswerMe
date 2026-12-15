@@ -1089,3 +1089,14 @@
   - human check vs the owner: **59%, kappa 0.37** (rule 70% / 0.6 not met).
 - **Decision:** the judge stays a diagnostic. Every reported score stays a human or Claude reading.
 
+## 2026-12-15 — Live app check with the route-1.3-pc default
+
+- **Server:** `streamlit run src/ai_answerme/ui/streamlit_app.py` started on 127.0.0.1:8501 and the health check returned 200. Stopped afterwards.
+- **Four questions** through the app (Streamlit AppTest), Ollama 0.40.22:
+  - OOSAD, aggregation vs generalization: fast, 4.5 s, correct.
+  - OS, process control block: fast, 5.1 s, correct.
+  - TCP/IP, `ip nat inside` / `outside`: worked (the "commands" rule), 14.7 s, correct.
+  - OS, SSTF calculation: worked, 73.2 s, **wrong**.
+- **App behaviour:** every answer showed "Configuration: route-1.3-pc" and its route, with 9 evidence expanders, no errors, and a trace line in `data/traces/`.
+- **The wrong answer:** the model copied the average seek length (27.5) from a slide's worked example and gave the arrival order as the service order. The SSTF order is 90, 58, 55, 39, 38, 18, 150, 160, 184. This is the known weakness of calculation answers (26–36% on development and validation), not an app fault.
+
