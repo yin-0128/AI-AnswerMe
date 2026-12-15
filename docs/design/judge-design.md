@@ -168,10 +168,12 @@ If the rule is missed:
 | `judge-correct-0.1` | as designed | 51% | 0.26 | 22 / 6 | 3 |
 | `judge-correct-0.2` | strict `partial`: only correct content counts; a wrong value or wrong method is `absent`; exact point numbering | **64%** | **0.46** | 15 / 6 | 2 |
 | `judge-correct-0.3` | 0.2 plus evidence copied word for word from the answer, checked in code (unquoted credit becomes `absent`); retry with feedback | 58% | 0.38 | 11 / 14 | 0 |
+| `judge-correct-0.4` | the 0.2 text with **thinking on** (`--think`, `num_predict` 8000); owner approved 2026-12-15 | 65% | 0.48 | 14 / 7 | 0 |
 
   - **Retry:** from this tuning on, an unusable reply is retried once with a message saying what was wrong, and the retry is recorded. At temperature 0 an identical request gives the identical reply, so a plain retry did not help (0.2 still failed twice); the feedback retry left no failures in 0.3.
   - **Why 0.3 is worse:** the judge often copies its "evidence" from the key point or the reference answer, not from the answer, even when told to quote the answer. The quote check then removes credit from correct answers (37 points, many on answers Claude coded C). The check measures the judge's copying habit, not the answer.
   - **Remaining 0.2 disagreements:** mostly calculation and configuration answers, where the judge credits a point the answer states with a wrong value (for example 155.1.152.62 for 155.1.154.62) or credits the method when the method is misapplied.
+  - **Thinking on (0.4):** 27 minutes for the 60 answers against about 5 for 0.2, for one more point of agreement. The W/P boundary is unchanged (11 answers Claude coded W are judged P). By type, agreement is diagram 9/11, comparison 5/7, explanation 9/13, calculation 10/16, other 3/6, short answer 3/7. No type is clearly reliable, so a narrower scope does not rescue it.
   - **Status:** best is `judge-correct-0.2` at 64% and kappa 0.46, below the §6 bar (70%, 0.6). Following the bounded-correction rule (CLAUDE.md §17.3), tuning stopped after two correction attempts, for the owner to choose the next variant (§6: thinking on, another judge model with approval, or a narrower rubric). The Check and Human-check sets have not been used.
 
 ## 9. Decisions for the owner

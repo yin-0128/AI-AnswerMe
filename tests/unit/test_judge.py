@@ -349,3 +349,11 @@ def test_before_0_3_unquoted_evidence_is_not_checked():
     reply = _quoted(("present", "x"), ("present", "y"), ("present", "z"), ("present", "w"))
     result = judge_correctness(FakeJudge(reply), VERSION, _row())
     assert result["code"] == "C"
+
+
+def test_0_4_is_the_0_2_prompt_without_the_quote_check():
+    # judge-correct-0.4 is run with thinking on (judge-design.md §8); only the mode differs.
+    assert CORRECTNESS_PROMPTS["judge-correct-0.4"] == CORRECTNESS_PROMPTS["judge-correct-0.2"]
+    reply = _quoted(("present", "x"), ("present", "y"), ("present", "z"), ("present", "w"))
+    result = judge_correctness(FakeJudge(reply), "judge-correct-0.4", _row())
+    assert result["code"] == "C"

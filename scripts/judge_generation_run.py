@@ -44,6 +44,7 @@ from ai_answerme.generation.llm import OllamaChat  # noqa: E402
 from ai_answerme.retrieval.chunking import chunk_corpus  # noqa: E402
 
 JUDGE_OPTIONS = {"num_ctx": 16384, "temperature": 0, "seed": 1, "num_predict": 1500}
+THINK_NUM_PREDICT = 8000  # room for the reasoning before the JSON reply
 PARTS = {
     "correctness": (CORRECTNESS_PROMPTS, CORRECTNESS_SCHEMA, "judge-correct-0.1"),
     "faithfulness": (FAITHFULNESS_PROMPTS, FAITHFULNESS_SCHEMA, "judge-faith-0.1"),
@@ -77,6 +78,9 @@ def main() -> int:
     parser.add_argument("--only-records-in", type=Path, help="judge only these records")
     parser.add_argument("--skip-records-in", type=Path, help="do not judge these records")
     parser.add_argument("--limit", type=int, help="judge at most N records (a trial run)")
+    parser.add_argument(
+        "--think", action="store_true", help="let the judge model think before replying (slower)"
+    )
     args = parser.parse_args()
 
     prompts, schema, default_version = PARTS[args.part]
@@ -99,10 +103,12 @@ def main() -> int:
     doc.setdefault("note", "Answer judge (triage only; not a reading). judge-design.md")
     doc.setdefault("report", args.run.name)
     doc.setdefault("parts", {})
-    judge = OllamaChat(args.model, args.base_url, JUDGE_OPTIONS, think=False, format=schema)
+    options = {**JUDGE_OPTIONS, "num_predict": THINK_NUM_PREDICT} if args.think else JUDGE_OPTIONS
+    judge = OllamaChat(args.model, args.base_url, options, think=args.think, format=schema)
     part = doc["parts"].setdefault(args.part, {"results": {}})
     part.update({"prompt_version": version, "model_info": judge.model_info()})
-    part["options"] = JUDGE_OPTIONS
+    part["options"] = options
+    part["think"] = args.think
 
     if args.part == "correctness":
 

@@ -29,9 +29,9 @@ WHOLE_REFERENCE = "The reference answer as a whole"
 # weights total at most MINOR_WEIGHT, on a question worth at least MINOR_MIN_MARKS.
 MINOR_WEIGHT = 1.0
 
-# From judge-correct-0.3, a present or partial verdict counts only if its evidence is quoted
-# from the answer (judge-design.md §8, tuning): otherwise it is turned into absent.
-QUOTED_EVIDENCE_FROM = "judge-correct-0.3"
+# With these prompt versions a present or partial verdict counts only if its evidence is
+# quoted from the answer (judge-design.md §8, tuning): otherwise it is turned into absent.
+QUOTED_EVIDENCE_VERSIONS = {"judge-correct-0.3"}
 MINOR_MIN_MARKS = 4.0
 
 CORRECTNESS_PROMPTS = {
@@ -129,6 +129,10 @@ Reply with JSON only: {"points": [{"point": <number>, "verdict": "present" | "pa
 exactly one entry for each key point, numbered 1 to N in the order given, where N is the
 number of key points.""",
 }
+
+# judge-correct-0.4: the 0.2 text, run with thinking on (judge-design.md §8). A separate
+# version so its results never mix with the thinking-off 0.2 results.
+CORRECTNESS_PROMPTS["judge-correct-0.4"] = CORRECTNESS_PROMPTS["judge-correct-0.2"]
 
 CORRECTNESS_SCHEMA = {
     "type": "object",
@@ -265,10 +269,6 @@ def _quoted_in(evidence: str, answer: str) -> bool:
     return bool(parts) and all(x in haystack for x in parts)
 
 
-def _version_number(version: str) -> tuple[int, ...]:
-    return tuple(int(x) for x in re.findall(r"\d+", version))
-
-
 def _check_quotes(verdicts: list[dict], answer: str) -> None:
     for item in verdicts:
         if item["verdict"] != "absent" and not _quoted_in(item["evidence"], answer):
@@ -308,7 +308,7 @@ def judge_correctness(generator: Generator, version: str, row: dict) -> dict:
             verdicts = parse_correctness(retry.text, len(points))
         except JudgeError as exc:
             return {**base, "status": "failed", "error": str(exc), "code": None}
-    if _version_number(version) >= _version_number(QUOTED_EVIDENCE_FROM):
+    if version in QUOTED_EVIDENCE_VERSIONS:
         _check_quotes(verdicts, row.get("answer") or "")
     for item, (point, weight) in zip(verdicts, parsed, strict=True):
         item["key_point"], item["weight"] = point, weight
