@@ -97,6 +97,7 @@ def answer_trace(
                 "truncated": timing.get("done_reason") == "length",
                 "tool_calls": len(answer.tool_calls),
                 "refusal_retry": answer.refusal_retry is not None,
+                "cutoff_rescue": answer.cutoff_rescue is not None,
             },
             "abstention_check": check,
             "timing": timing,

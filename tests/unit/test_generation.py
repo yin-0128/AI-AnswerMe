@@ -317,6 +317,28 @@ def test_generation_eval_shows_earlier_parts_to_model_only(tmp_path):
     assert retriever.calls[1][0] == "Stem.\nWaits."
 
 
+def test_selected_records_keep_their_earlier_parts(tmp_path):
+    # Running only some records must not change their questions: earlier parts come from the
+    # whole dataset file, not from the selection (calculation-improvement-design.md, E1).
+    def rec(rid, sub, text):
+        r = _record(rid)
+        r["exam"] = {"paper_id": "P"}
+        r["question"].update(parent_number="Q1", subquestion_number=sub, parent_context="Stem.")
+        r["question"]["text"] = text
+        return r
+
+    dataset = _dataset(tmp_path, [rec("R1", "b(i)", "Created."), rec("R2", "b(ii)", "Waits.")])
+    answerer = QuestionAnswerer(FakeRetriever([_chunk(1)]), FakeGenerator("A [S1]"), CONFIG, {})
+    cfg = {**CONFIG, "question": {"include_previous_parts": True}}
+    info = {"retrieval_config": {"query": {"include_parent_context": True}}}
+    result = run_generation_eval(cfg, answerer, dataset, info=info, record_ids={"R2"})
+    assert [r["record_id"] for r in result["per_record"]] == ["R2"]
+    assert "(b(i)) Created." in result["per_record"][0]["question"]
+    assert result["record_filter"] == ["R2"]
+    with pytest.raises(ValueError, match="R9"):
+        run_generation_eval(cfg, answerer, dataset, info=info, record_ids={"R2", "R9"})
+
+
 def test_oracle_context_puts_labelled_pages_first(tmp_path):
     from ai_answerme.evaluation.oracle import OracleRetriever
 

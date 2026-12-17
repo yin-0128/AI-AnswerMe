@@ -1,0 +1,36 @@
+{
+  "config_version": "gen-0.28-think-long-pc-rescue",
+  "notes": "Experiment E1 (calculation-improvement-design.md): gen-0.21-think-long-pc plus rescue_on_length (rescue-0.1): an answer cut off on the output limit is finished by one more call, thinking off, from the last 20000 characters of its working. Bump config_version for any change.",
+  "retrieval_config": "configs/experiments/retrieval-0.12-parent-child.json",
+  "context": {
+    "max_chunks": 8,
+    "max_words": 2400
+  },
+  "prompt_version": "answer-0.1",
+  "llm": {
+    "runtime": "ollama",
+    "model": "qwen3:8b",
+    "base_url": "http://127.0.0.1:11434",
+    "think": true,
+    "keep_alive": "30m",
+    "options": {
+      "num_ctx": 16384,
+      "temperature": 0,
+      "seed": 1,
+      "num_predict": 11000
+    }
+  },
+  "evaluation": {
+    "split": "development"
+  },
+  "question": {
+    "include_previous_parts": true
+  },
+  "rescue_on_length": {
+    "prompt_version": "rescue-0.1",
+    "max_working_chars": 20000,
+    "options": {
+      "num_predict": 3000
+    }
+  }
+}

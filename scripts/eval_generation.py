@@ -45,6 +45,12 @@ def main() -> int:
         help="diagnostic: give the model the labelled relevant pages instead of retrieved ones",
     )
     parser.add_argument(
+        "--records",
+        type=Path,
+        help="file of record IDs (one per line): run only those records of the split; earlier "
+        "parts still come from the whole dataset",
+    )
+    parser.add_argument(
         "--cold",
         action="store_true",
         help="load the answer model fresh for each question (repeatable answers; slower)",
@@ -74,7 +80,13 @@ def main() -> int:
         retrieval_cfg = info["retrieval_config"]
         chunks = chunk_corpus(docs, retrieval_cfg["chunking"])
         answerer.retriever = OracleRetriever(answerer.retriever, chunks)
-    result = run_generation_eval(config, answerer, dataset, args.split, args.allow_test, info)
+    record_ids = None
+    if args.records:
+        lines = args.records.read_text(encoding="utf-8").splitlines()
+        record_ids = {line.strip() for line in lines if line.strip()}
+    result = run_generation_eval(
+        config, answerer, dataset, args.split, args.allow_test, info, record_ids
+    )
     path = write_report(result, PROJECT_ROOT / "reports/generation")
     print(f"Dataset: {dataset.name}")
     for key, value in result["summary"].items():

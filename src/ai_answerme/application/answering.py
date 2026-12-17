@@ -31,6 +31,7 @@ from ai_answerme.generation.context import assemble_context
 from ai_answerme.generation.llm import Generator, OllamaChat, StreamCallback, Tool
 from ai_answerme.generation.prompts import build_messages
 from ai_answerme.generation.query_expansion import expand_query
+from ai_answerme.generation.rescue import RESCUE_NOTES, rescue_messages
 from ai_answerme.generation.routing import QuestionRouter, RoutingConfigError
 from ai_answerme.retrieval.chunking import chunk_corpus
 from ai_answerme.retrieval.retrievers import build_retriever
@@ -67,6 +68,7 @@ class QuestionAnswerer:
     retrieval_config_version: str | None = None
     expander: Generator | None = None  # writes a search-only passage (config query_expansion)
     checker: AbstentionChecker | None = None  # pre-answer check (config abstention_check)
+    rescuer: Generator | None = None  # finishes cut-off answers (config rescue_on_length)
 
     def _evidence(self, search: str, subject_id: str | None) -> list[EvidenceItem]:
         ctx = self.config["context"]
@@ -146,6 +148,36 @@ class QuestionAnswerer:
             stats["total_seconds"] = round(first_total + (stats.get("total_seconds") or 0.0), 3)
             tool_calls += list(retried.tool_calls)
             text = strip_reasoning(retried.text)
+        rescue = None
+        rescue_cfg = self.config.get("rescue_on_length")
+        if (
+            rescue_cfg
+            and self.rescuer is not None
+            and retry is None
+            and stats.get("done_reason") == "length"
+        ):
+            # Cut off on the output limit: finish from the end of the working (rescue.py).
+            rescue_msgs, kept, trimmed = rescue_messages(
+                rescue_cfg["prompt_version"],
+                messages,
+                result.thinking,
+                text,
+                rescue_cfg.get("max_working_chars", 24000),
+            )
+            finished = self.rescuer.generate(rescue_msgs)
+            rescue = {
+                "prompt_version": rescue_cfg["prompt_version"],
+                "first_done_reason": stats.get("done_reason"),
+                "first_answer": text,
+                "first_timing": stats,
+                "working_chars": kept,
+                "working_trimmed": trimmed,
+            }
+            first_total = stats.get("total_seconds") or 0.0
+            stats = dict(finished.stats)
+            stats["rescue_seconds"] = stats.get("total_seconds")
+            stats["total_seconds"] = round(first_total + (stats.get("total_seconds") or 0.0), 3)
+            text = strip_reasoning(finished.text)
         cited, invalid = parse_citations(text, {e.label for e in evidence})
         return GeneratedAnswer(
             question=question,
@@ -170,6 +202,7 @@ class QuestionAnswerer:
             },
             abstention_check=verdict.as_dict() if verdict else None,
             refusal_retry=retry,
+            cutoff_rescue=rescue,
         )
 
 
@@ -183,6 +216,7 @@ def build_answerer(
     retriever=None,
     llm_overrides: dict | None = None,
     checker_generator: Generator | None = None,
+    rescue_generator: Generator | None = None,
 ) -> tuple[QuestionAnswerer, dict]:
     """Returns (answerer, info). ``generator``/``embedder``/``expander``/``checker_generator``
     overrides are for tests; ``retriever`` reuses an already built retriever (routed)."""
@@ -253,6 +287,25 @@ def build_answerer(
         if retry_version is not None and retry_version not in RETRY_NOTES:
             raise ValueError(f"unknown refusal retry version: {retry_version}")
         info["abstention_check"] = check
+    rescuer = None
+    rescue_cfg = config.get("rescue_on_length")
+    if rescue_cfg:
+        if rescue_cfg.get("prompt_version") not in RESCUE_NOTES:
+            raise ValueError(f"unknown rescue note version: {rescue_cfg.get('prompt_version')}")
+        rescuer = rescue_generator
+        if rescuer is None:
+            llm = llm_config(config, llm_overrides)
+            # Same model and num_ctx as the answer model (no reload), thinking off.
+            options = {k: v for k, v in (llm.get("options") or {}).items() if k != "num_predict"}
+            options.update(rescue_cfg.get("options") or {"num_predict": 3000})
+            rescuer = OllamaChat(
+                llm["model"],
+                llm.get("base_url", "http://127.0.0.1:11434"),
+                options,
+                False,
+                llm.get("keep_alive"),
+            )
+        info["rescue_on_length"] = rescue_cfg
     units = source_units(docs)
     answerer = QuestionAnswerer(
         retriever,
@@ -262,6 +315,7 @@ def build_answerer(
         retrieval_cfg.get("config_version"),
         expander if qe else None,
         checker,
+        rescuer,
     )
     return answerer, info
 

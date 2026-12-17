@@ -96,6 +96,7 @@ def _record_row(record: dict, answer, question: str) -> dict:
         "route_rule": answer.route_rule,
         "abstention_check": answer.abstention_check,
         "refusal_retry": answer.refusal_retry,
+        "cutoff_rescue": answer.cutoff_rescue,
         "reference_answer": (record.get("reference_answer") or {}).get("text"),
         "key_points": [k["point"] for k in record["key_points"]],
     }
@@ -196,7 +197,10 @@ def run_generation_eval(
     split: str | None = None,
     allow_test: bool = False,
     info: dict | None = None,
+    record_ids: set[str] | None = None,
 ) -> dict:
+    """``record_ids`` runs only those records of the split. Earlier parts still come from the
+    whole dataset file, so the selected questions are the same as in a full run."""
     split = split or config["evaluation"]["split"]
     if split in HELD_OUT_SPLITS and not allow_test:
         raise HeldOutSplitError(
@@ -211,6 +215,11 @@ def run_generation_eval(
     search_earlier = query_cfg.get("include_previous_parts", False)  # retrieval config
     model_earlier = config.get("question", {}).get("include_previous_parts", search_earlier)
     records = [r for r in records if r["dataset_split"] == split]
+    if record_ids is not None:
+        missing = sorted(set(record_ids) - {r["record_id"] for r in records})
+        if missing:
+            raise ValueError(f"records not in the {split} split: {missing}")
+        records = [r for r in records if r["record_id"] in record_ids]
     rows = []
     oracle = isinstance(getattr(answerer, "retriever", None), OracleRetriever)
     for record in records:
@@ -231,6 +240,7 @@ def run_generation_eval(
         "config": config,
         "split": split,
         "oracle_context": oracle,
+        **({"record_filter": sorted(record_ids)} if record_ids is not None else {}),
         "dataset": {"path": dataset.name, "sha256": _sha256(dataset)},
         "info": info or {},
         "environment": {"python": platform.python_version(), "platform": platform.platform()},

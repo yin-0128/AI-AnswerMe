@@ -27,6 +27,9 @@ class GenerationResult:
     text: str
     stats: dict = field(default_factory=dict)
     tool_calls: list[dict] = field(default_factory=list)  # {name, arguments, result, error}
+    # Reasoning text when thinking is on. Never part of the answer; kept so a cut-off answer
+    # can be finished from its working (generation/rescue.py).
+    thinking: str = ""
 
 
 @dataclass(frozen=True)
@@ -103,6 +106,7 @@ class OllamaChat:
         if self.keep_alive is not None:
             payload["keep_alive"] = self.keep_alive
         parts: list[str] = []
+        thoughts: list[str] = []
         calls: list[dict] = []
         final: dict = {}
         ttft = None
@@ -120,6 +124,8 @@ class OllamaChat:
                     if piece and ttft is None:
                         ttft = time.perf_counter() - t0
                     parts.append(piece)
+                    if message.get("thinking"):
+                        thoughts.append(message["thinking"])
                     if on_stream is not None:
                         if message.get("thinking"):
                             on_stream("thinking", message["thinking"])
@@ -132,6 +138,7 @@ class OllamaChat:
             raise GenerationError(f"Ollama stream failed: {exc}") from exc
         return {
             "text": "".join(parts),
+            "thinking": "".join(thoughts),
             "tool_calls": calls,
             "final": final,
             "ttft": ttft,
@@ -206,7 +213,8 @@ class OllamaChat:
         }
         if self.tools:
             stats["model_requests"] = len(rounds)
-        return GenerationResult(rounds[-1]["text"], stats, records)
+        thinking = "".join(r["thinking"] for r in rounds)
+        return GenerationResult(rounds[-1]["text"], stats, records, thinking)
 
     def unload(self) -> None:
         """Ask Ollama to unload the model now (cold-model evaluation: the next request loads

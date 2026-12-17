@@ -47,6 +47,9 @@ class GeneratedAnswer(_Strict):
     # Retry after a refusal the check contradicted (config abstention_check.retry_refusal):
     # {note_version, first_answer, first_timing}; None when no retry was made.
     refusal_retry: dict | None = None
+    # {prompt_version, first_done_reason, first_answer, first_timing, working_chars,
+    # working_trimmed}; None unless a cut-off answer was finished (generation/rescue.py).
+    cutoff_rescue: dict | None = None
 
     @property
     def cited_evidence(self) -> list[EvidenceItem]:

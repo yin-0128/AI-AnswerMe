@@ -1136,3 +1136,20 @@
   - qwen3.5:9b declined 30 answerable questions: it treats data given in the question as outside the excerpts.
   - deepseek-r1:8b keeps reasoning with thinking off. 4 fast-route answers came back empty, and 21 answers were cut off in all.
 - **Outcome:** qwen3:8b stays the answer model, and neither candidate gets a full development run. The two models (6.6 GB and 5.2 GB) are still installed in Ollama.
+
+## 2026-12-18 — Calculation plan E1: cut-off rescue not adopted (calculation-improvement-design.md)
+
+- **Housekeeping:** the owner asked to remove both screen models, and `qwen3.5:9b` and `deepseek-r1:8b` are now deleted from Ollama. The calculation plan (E1 cut-off rescue, E2 question-data-first prompt) was committed with both rules fixed before any run.
+- **Code:**
+  - `OllamaChat` now keeps the thinking text.
+  - Optional one-call rescue `rescue_on_length` (prompt `rescue-0.1`) when a worked answer is cut off. It is recorded as `cutoff_rescue` in the report and trace, and flagged in the UI.
+  - `eval_generation.py --records` runs a list of record IDs while keeping earlier-part prompts built from the whole dataset file.
+  - The 60-record model screen (§3l) used a subset file, so a few multi-part prompts there may differ from the baseline. That does not change its conclusion: both models were about 20 points lower.
+  - 448 tests pass; Ruff is clean.
+- **Run:** `route-1.7-pc-rescue` on the 17 cut-off development records plus 3 controls, cold.
+- **Result (Claude's reading):**
+  - The rescued answers score 21.9% (0 C, 7 P, 6 W, 3 X over 16), below the 40% rule, so E1 is **not adopted**.
+  - Controls identical: passes.
+  - Worked p95 latency 290 s → 298 s: passes.
+  - The rescued answers often contradict or discard the working. 3 became false abstentions.
+- **Next:** E2 (prompt `answer-0.7`, development worked route, about 2.5–3 h) against the unchanged `route-1.3-pc` baseline.

@@ -1,6 +1,6 @@
 # Calculation improvement design (proposal for owner review, 2026-12-17)
 
-> **Status:** proposal. Nothing is built or run yet. It follows calculation-aid-design.md (the calculator tool, not adopted) and the answer-model screen (generation-design.md §3l: no better model fits the 8 GB GPU). All development and judging use the development split. The holdout is used up, and the test results are not revised.
+> **Status:** approved 2026-12-17. E1 was run on 2026-12-18 and not adopted (see E1 Result). E2 is next. It follows calculation-aid-design.md (the calculator tool, not adopted) and the answer-model screen (generation-design.md §3l: no better model fits the 8 GB GPU). All development and judging use the development split. The holdout is used up, and the test results are not revised.
 
 ## 1. Problem
 
@@ -69,6 +69,22 @@ Not pursued, for the reasons in calculation-aid-design.md §3:
 - the rescued answers score at least 40% (C + P/2 over the rescued records), against 0% now;
 - any non-rescued answer that the run repeats is identical to before (a determinism check on at least 3 records);
 - worked-route p95 latency grows by no more than the rescue call itself (about 30 s).
+
+**Result (2026-12-18; run `20261218-000141-route-1.7-pc-rescue`, Claude's reading): not adopted.**
+- **Run:** 20 development records, cold, Ollama 0.40.22, and eval-all-v0.8 with the new `--records` option. The option keeps earlier-part prompts the same as in the full-dataset baseline. The run covered the 17 cut-off records plus 3 non-cut-off controls.
+- **Rescue reach:** 16 records were rescued. The 17th cut-off record (UCCN2243_MAY2024-Q5A-III) is on the fast route, which has no rescue, so it stays T. Every rescue call ended normally ("stop"). Each first attempt was word for word the same as the baseline answer. The working was always trimmed to its last 20,000 characters.
+- **Score of the rescued answers:** 21.9% (0 C, 7 P, 6 W, 3 X over 16), against 0% before. The rule needs at least 40%, so it **fails**.
+  - Calculations (11 rescued): 0 C, 6 P, 3 W, 2 X.
+- **Determinism:** the 3 controls were identical to the baseline, so this **passes**.
+- **Latency:** worked-route p95 went from 290 s to 298 s. Each rescue call took a median of 16 s (maximum 54 s). This **passes**.
+- **What went wrong:**
+  - The answer written from the working often discards or contradicts it:
+    - C-SCAN in the wrong direction;
+    - a segment address split as 4 + 12 bits when the question gives 7 + 9;
+    - "Y is 24" in the opening line, then "Y = 3".
+  - In 3 cases the rescue declared INSUFFICIENT EVIDENCE: a segment number misread, and two answerable questions (MAY2023 Q1D-II, MAY2024 Q3A-IV).
+  - Cut-off records are the hardest questions. The model's working on them is usually already wrong when it runs out of space, so finishing it does not reach the marks.
+- **Effect if adopted anyway:** +3.5 points' worth of answers out of 104 worked-route records, about +1.7 points on the worked route, but with 3 new false abstentions. That is below the bar the rule set, so E1 stays off. The code stays in place, switched off by default, for later experiments: `rescue_on_length` is set only in `gen-0.28`.
 
 ### E2. Question data first (prompt `answer-0.7` on the worked route only)
 
