@@ -540,6 +540,79 @@ Scoring (Claude's reading, §4a rules):
 - **Pattern:** ranks S4 and below score lower (46%) than S1–S3 (62%). This fits the known effect that the model leans on the first excerpts, though the groups also differ in question mix.
 - **Consequence for the experiments:** retrieval changes (§5i of retrieval-design.md) can recover a few points at most. Calculation handling and cut-off answers on the worked route weigh more.
 
+### 3k. Holdout score of the default (`route-1.3-pc`, `eval-all-v0.9`, holdout, 166 records; 2026-12-16)
+
+The first held-out score of the parent-child default (protocol: retrieval-design.md §5l, step B1).
+
+**Run:**
+- 11 older papers, not used before. 61 of the 166 records (37%) are calculations, against 27% on development.
+- Cold run on Ollama 0.40.22, qwen3:8b; 3 h 39 min.
+- Report: `reports/generation/20261216-011307-route-1.3-pc`.
+
+**Scoring** (Claude's reading, §4a rules):
+- nothing carried over, because the papers are new;
+- 18 cut-off answers were scored T automatically;
+- 148 were read.
+
+| Group | n | C | P | W | X | T | Score |
+|---|---|---|---|---|---|---|---|
+| **All** | **166** | **62** | **49** | **31** | **6** | **18** | **52.1%** |
+| OOSAD | 32 | 15 | 11 | 4 | 0 | 2 | 64% |
+| Operating Systems | 82 | 33 | 19 | 19 | 4 | 7 | 52% |
+| TCP/IP | 52 | 14 | 19 | 8 | 2 | 9 | 45% |
+| fast route | 65 | 31 | 14 | 17 | 2 | 1 | 58% |
+| worked route | 101 | 31 | 35 | 14 | 4 | 17 | 48% |
+
+- **By type:**
+  - definition 100% (5 records);
+  - short answer 68%;
+  - comparison 67% (3 records);
+  - explanation 54%;
+  - diagram 53%;
+  - other (configurations and commands) 44%;
+  - calculation 43%.
+- **Retrieval vs answer:**
+  - answer slide in S1–S3: 62% (104 records);
+  - in S4+: 40%;
+  - not in context: 35% (26 records);
+  - cited: 68%.
+- **Other measures:**
+  - citation validity 0.996: one answer cited an invalid source;
+  - 87% of answers carried a citation;
+  - context recall 0.645;
+  - p50 34 s: fast route 6.6 s, worked route 82 s.
+
+**Abstention:**
+- 2 of the 7 `insufficient_evidence` records were declined. The other 5 were answered from loosely related slides and were scored W.
+- This is weaker than on test and development, where every `insufficient_evidence` record was declined.
+- 6 answerable questions were declined (X). The detector counts 8; the other 2 began with the marker but then answered, and were scored on their content.
+
+**Where marks are lost:**
+- **Cut-off answers:** 18 (11%), 17 of them on the worked route and 14 on calculations. Development (`route-1.1`) had 19 of 225 (8%).
+- **Calculations:** the same failure kinds as on development:
+  - buddy-system splits;
+  - two-level page-table sizes taken from a slide example rather than the question;
+  - segment offsets;
+  - route summarization given as the whole /21 or /20 block;
+  - IPv6 /100–/106 prefixes treated as /64.
+- **7-state single transitions:** 1 of 3 correct.
+
+**Comparison** (different papers, so this is context, not a test):
+
+| Run | Score |
+|---|---|
+| `route-1.3-pc`, development | 58% |
+| `route-1.3-pc`, validation | 56.1% |
+| `route-1.1`, test | 55.1% |
+| **`route-1.3-pc`, holdout** | **52.1%** |
+
+The holdout is more calculation-heavy, which is the weakest type. The lower score fits that mix and is not evidence of a regression.
+
+**After the run:**
+- No change is made from these results.
+- The holdout is used up for the parent-child and glossary decisions.
+- A future calculation-handling design must be developed and judged on development data. This score is its held-out reference.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:

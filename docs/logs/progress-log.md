@@ -1106,3 +1106,15 @@
 - **Owner decision:** search comparison first, then `route-1.3-pc` on all 166 records, then the glossary version on the touched records only. `route-1.1` is not run on the holdout.
 - **Rules:** fixed in §5l and committed before any holdout run.
 
+
+## 2026-12-16 — Holdout confirmation done (retrieval-design.md §5l; generation-design.md §3k)
+
+- **Search (A):**
+  - **A1 met:** parent-child search is confirmed. Recall@10 went from 0.662 to 0.688; TCP/IP rose from 0.480 to 0.567.
+  - **A2 not met:** glossary-0.2 is not confirmed. On the 41 records it changes, 6 got better and 6 worse, and MRR fell. So the glossary answers (B2) were not run.
+- **Answers (B1):** `route-1.3-pc` on all 166 holdout records, cold, 3 h 39 min. The held-out score is **52.1%** (Claude's reading).
+  - By subject: OOSAD 64%, OS 52%, TCP/IP 45%.
+  - Calculations: 43%. 18 answers were cut off.
+  - The holdout has more calculations (37% of records) than the other splits. Earlier scores on other splits: development 58%, validation 56.1%, test (`route-1.1`) 55.1%.
+  - Abstention: 2 of 7 insufficient_evidence records were declined; 6 answerable questions were declined (X).
+- **Outcome:** parent-child search stays the default. glossary-0.2 is not recommended. The holdout is used up for these two decisions, and no change is made from it.

@@ -688,7 +688,30 @@ The **holdout split** (dataset-governance.md) exists to confirm changes that dev
   - **Probes:** the development result (26 of 29 refused) stands, because no glossary entry fires on any probe. There are no holdout probes.
 - **Afterwards:** adoption stays the owner's decision. The holdout is not used again for these two changes, and nothing is tuned on it.
 
-**Results:** not yet run.
+**Search results (2026-12-15):** holdout, 166 records, eval-all-v0.9.
+- Reports: `reports/retrieval/20261215-212934-retrieval-0.4-dense-cpuq`, `20261215-213144-retrieval-0.12-parent-child` and `20261215-213357-retrieval-0.18-pc-glossary2`.
+
+| Holdout | MRR | Recall@10 | OOSAD R@10 | OS R@10 | TCP/IP R@10 |
+|---|---|---|---|---|---|
+| `retrieval-0.4` dense | 0.558 | 0.662 | 0.593 | 0.804 | 0.480 |
+| **`retrieval-0.12` parent-child** | 0.565 | **0.688** | 0.582 | 0.806 | **0.567** |
+| `retrieval-0.18` glossary-0.2 | 0.558 | 0.699 | 0.582 | 0.821 | 0.580 |
+
+- **A1 met: parent-child confirmed.** No loss; recall@10 +0.026 overall and +0.087 in TCP/IP. Per record (recall@10, better / worse): TCP/IP 13 / 1, OS 3 / 2, OOSAD 0 / 2. This is the development pattern: the gain is in TCP/IP.
+- **A2 not met: glossary-0.2 is not confirmed.**
+  - 41 records touched; the 125 untouched are identical.
+  - On the touched records, recall@10 rises 0.495 → 0.541, but 6 records improve and 6 worsen (condition 2 needs more improving).
+  - Overall MRR falls 0.565 → 0.558 (condition 3).
+  - `tcpip-vlsm` fires on 12 records (1 better, 3 worse). `os-seven-state` helps (3 of 3 better).
+- **Consequence under the protocol:** B2 (glossary answers) is not run. The glossary is not recommended for adoption; the default stays `route-1.3-pc`.
+
+**Answers (B1, 2026-12-16):** `route-1.3-pc` on the 166 holdout records, cold, Ollama 0.40.22.
+- Report: `reports/generation/20261216-011307-route-1.3-pc`.
+- Runtime: 3 h 39 min.
+- **Held-out score of the default: 52.1%** (Claude's reading; 62 C, 49 P, 31 W, 6 X, 18 T).
+- Breakdown and comparison: generation-design.md §3k.
+- There is no pass mark for B1 (see above). B2 was not run (A2 failed).
+- **Outcome:** parent-child search stays the default, confirmed by A1. glossary-0.2 is not recommended. The holdout is now used up for these two decisions.
 
 ## 6. Next experiments (one variable each, development split)
 
