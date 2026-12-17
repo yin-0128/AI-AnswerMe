@@ -1118,3 +1118,21 @@
   - The holdout has more calculations (37% of records) than the other splits. Earlier scores on other splits: development 58%, validation 56.1%, test (`route-1.1`) 55.1%.
   - Abstention: 2 of 7 insufficient_evidence records were declined; 6 answerable questions were declined (X).
 - **Outcome:** parent-child search stays the default. glossary-0.2 is not recommended. The holdout is used up for these two decisions, and no change is made from it.
+
+## 2026-12-17 — Answer-model screen: qwen3.5:9b and deepseek-r1:8b (generation-design.md §3l)
+
+- **Why:** calculations are the weakest question type (33% on development, 43% on the holdout). Larger models do not fit the RTX 4060 (8 GB):
+  - DeepSeek V4/V4.1 Flash: the smallest GGUF is 82.5 GB, and a hosted API would send private material out;
+  - Qwen3.5-35B-A3B: about 21 GB.
+- **Screen:** the owner approved pulling `qwen3.5:9b` and `deepseek-r1:8b`. The protocol was fixed before the runs. Each run used 60 development records (40 calculations), cold, with only the model changed from `route-1.3-pc`.
+- **Results (Claude's reading):** both fail the rule (at least 50.0% overall, and calculations not below 38.8%).
+
+  | Model | Score | Calculations |
+  |---|---|---|
+  | qwen3:8b (baseline) | 45.0% | 38.8% |
+  | qwen3.5:9b | 24.2% | 11.3% |
+  | deepseek-r1:8b | 20.8% | 10.0% |
+
+  - qwen3.5:9b declined 30 answerable questions: it treats data given in the question as outside the excerpts.
+  - deepseek-r1:8b keeps reasoning with thinking off. 4 fast-route answers came back empty, and 21 answers were cut off in all.
+- **Outcome:** qwen3:8b stays the answer model, and neither candidate gets a full development run. The two models (6.6 GB and 5.2 GB) are still installed in Ollama.

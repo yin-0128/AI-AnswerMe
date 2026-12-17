@@ -613,6 +613,73 @@ The holdout is more calculation-heavy, which is the weakest type. The lower scor
 - The holdout is used up for the parent-child and glossary decisions.
 - A future calculation-handling design must be developed and judged on development data. This score is its held-out reference.
 
+### 3l. Answer-model screen: qwen3.5:9b and deepseek-r1:8b (protocol fixed 2026-12-17, before the runs)
+
+**Why:** calculations are the weakest type: 33% on development and 43% on holdout. Two newer local models that fit the 8 GB card may reason better:
+- `qwen3.5:9b`;
+- `deepseek-r1:8b`, the DeepSeek-R1-0528 distil on Qwen3-8B.
+
+Larger models do not fit this hardware:
+- DeepSeek V4 Flash: the smallest download is 82.5 GB.
+- Qwen3.5-35B-A3B: about 21 GB.
+
+The owner approved downloading both models and running this screen (2026-12-17).
+
+**Screen set:**
+- `data/evaluation/subsets/dev-v0.9-model-screen-60.jsonl`, development split only (private).
+- 40 calculation and 20 other records, drawn with seed 20261217: OS 25, TCP/IP 25, OOSAD 10.
+
+**Baseline:**
+- `route-1.3-pc` on development (`reports/generation/20261214-005518-route-1.3-pc`), Ollama 0.40.22, the same runtime as the screen.
+- On these 60 records it scores **45.0%**: 18 C, 18 P, 11 W, 3 X, 10 T.
+- On the 40 calculations it scores 38.8%: 9 C, 13 P, 9 W, 1 X, 8 T.
+
+**Candidates:**
+- `route-1.5-pc-qwen35` and `route-1.6-pc-dsr1`.
+- Each is `route-1.3-pc` with only the answer model changed. The same model also runs the abstention check.
+- Runs are cold, and answers are scored by Claude's reading under the §4a rules.
+
+**Decision rule:**
+- A candidate **passes the screen** if both hold:
+  - its score on the 60 records is at least 50.0% (baseline + 5 points);
+  - its calculation score is not below the baseline's on the same 40 records.
+- A model that passes earns a full development run (225 records), followed by a validation check, before any adoption.
+- Adoption and pulling further models stay the owner's decision. qwen3:8b stays the default meanwhile.
+
+**Results (2026-12-17, Claude's reading). Both candidates fail the screen.**
+
+| On the 60 screen records | qwen3:8b (baseline) | qwen3.5:9b | deepseek-r1:8b |
+|---|---|---|---|
+| Report | `20261214-005518-route-1.3-pc` | `20261217-152458-route-1.5-pc-qwen35` | `20261217-175019-route-1.6-pc-dsr1` |
+| Score | **45.0%** | **24.2%** | **20.8%** |
+| Calculations (40) | 38.8% | 11.3% | 10.0% |
+| C / P / W / X / T | 18 / 18 / 11 / 3 / 10 | 12 / 5 / 2 / 30 / 11 | 10 / 5 / 7 / 17 / 21 |
+| Fast route (15) | n/a | 60% | 47% |
+| Run time (cold, 60 records) | 1 h 46 min | about 3 h | 2 h 26 min |
+
+**qwen3.5:9b: mostly false abstentions.**
+- It declined 30 of 60 answerable questions ("INSUFFICIENT EVIDENCE").
+- It applies the prompt's rule to use only the excerpts very literally. It treats numbers and tables given in the question as off-limits, for example:
+  - the CFS nice-to-weight appendix;
+  - the Ethernet MTU;
+  - the base network of a VLSM question.
+- When it does answer, it is mostly right (2 W in 60).
+- It also runs only partly on the GPU (6.45 GB at a 16k context on 8 GB of VRAM), at about 35 tok/s. It writes long reasoning (median 6,061 output tokens), and 11 answers were cut off.
+
+**deepseek-r1:8b: ignores the thinking-off setting, and its calculations are weaker.**
+- The fast route sends `think: false`, but the model still reasons:
+  - it spent 500–1,200 output tokens on answers of 50–650 characters;
+  - 4 of 15 fast-route answers hit the 1,200-token limit and came back empty.
+- 21 answers were cut off in all, including 14 of 25 TCP/IP records. It also had 17 false abstentions.
+- When it answers calculations it makes more errors than qwen3:8b:
+  - it aborts every process in both deadlock-recovery questions;
+  - it uses a 4 KB page in a two-level paging question set with 8 KB pages;
+  - it uses the example MTU of 1,000 bytes instead of Ethernet's 1,500.
+
+**Outcome:**
+- Neither model earns a full development run. qwen3:8b stays the answer model.
+- A prompt written specifically for qwen3.5:9b might reduce its abstentions. That would be a new experiment with its own development rule, not a re-run of this screen.
+
 ## 4. Next steps
 
 - **Retrieval:** improve context recall. Candidates:
