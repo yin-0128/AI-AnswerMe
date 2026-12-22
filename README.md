@@ -1,37 +1,186 @@
-# AI-ANSWERME
+<div align="center">
 
-Course-material-grounded, evaluation-driven educational RAG application for university study materials.
+# AI-AnswerMe
 
-## Initial Pilot Subjects
+**A study assistant that answers from your own lecture notes, shows you the slide, and says so when the notes don't cover it.**
 
-| Subject ID | Course Code | Display Title |
-|---|---|---|
-| `tcpip_internetworking` | UCCN2243 | TCP/IP Internetworking, Internetwork Principles & Practices |
-| `oosad` | UCCD2003 | Object-Oriented System Analysis and Design (OOSAD) |
-| `operating_systems` | UCCD2103 | Operating Systems |
+[![CI](https://github.com/yin-0128/AI-AnswerMe/actions/workflows/ci.yml/badge.svg)](https://github.com/yin-0128/AI-AnswerMe/actions/workflows/ci.yml)
+![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
+![Runs locally with Ollama](https://img.shields.io/badge/runs-100%25%20locally-2ea44f)
+![Status: working pilot](https://img.shields.io/badge/status-working%20pilot-orange)
 
-Course materials are private and are **not** included in this repository.
+[Why](#why-this-exists) · [How it works](#how-it-works) · [Results](#how-good-is-it) · [Quick start](#quick-start) · [What didn't work](#what-didnt-work) · [Docs](#documentation)
 
-## Development Setup
+<img src="docs/images/app-demo.png" width="620" alt="The app answering an Operating Systems question. Each point ends with a label such as S1, and the slides behind the labels are listed under Sources cited.">
 
-```bash
-py -3.12 -m venv .venv
-.venv\Scripts\activate        # Windows (use source .venv/bin/activate on Linux/macOS)
-pip install -c constraints.txt -e ".[dev,ui]"
-ruff check . && pytest
+<sub>The real interface with made-up notes. The course slides are private and are not in this repository.</sub>
+
+</div>
+
+## Why this exists
+
+Ask a general chatbot an exam question and you usually get a confident answer. What you can't tell is whether it matches *your* syllabus, uses *your* lecturer's method, or is simply wrong.
+
+AI-AnswerMe works like an open-book exam. For every question, it has to find the right slides first, answer only from them, and point to the ones it used. If the slides don't cover the topic, the right answer is "the notes don't say".
+
+It currently covers three university subjects, using 41 lecture files (about 2,170 slides and pages):
+
+| Subject | Course code |
+|---|---|
+| Operating Systems | UCCD2103 |
+| Object-Oriented System Analysis and Design | UCCD2003 |
+| TCP/IP Internetworking | UCCN2243 |
+
+Everything runs on one ordinary gaming PC with an 8 GB graphics card. No question or slide leaves the machine.
+
+## How it works
+
+This technique is called **retrieval-augmented generation (RAG)**: search first, then let a language model write the answer from what the search found.
+
+```mermaid
+flowchart TD
+    Q([Your question]) --> S[Search the lecture notes]
+    S --> C{Do the slides<br/>cover the topic?}
+    C -- No --> N([The notes don't cover this])
+    C -- Yes --> R{What kind of<br/>question is it?}
+    R -- Explain, define, compare --> F[Fast route<br/>answers directly]
+    R -- Calculate, draw, configure --> W[Worked route<br/>reasons step by step first]
+    F --> V[Check every citation]
+    W --> V
+    V --> A([Answer with slide references])
 ```
 
-`constraints.txt` pins the exact versions the stored corpus was parsed with. For GPU ingestion, a new machine and the student app (`streamlit run src/ai_answerme/ui/streamlit_app.py`, from the project root), see the runbook in [setup-and-deployment.md](docs/operations/setup-and-deployment.md) §6. Measured speed and memory are in §7, and known limitations in §8.
+1. **Search small, read big.** Slides are split into short passages, because a short passage is easier to match to a question. The model is then given the whole slide, so it doesn't lose the context.
+2. **Check before answering.** A quick first call asks whether the slides mention the topic at all. If not, the app declines instead of guessing.
+3. **Match the effort to the question.** An explanation takes about 7 seconds. A calculation gets a slower route where the model works the problem through first, typically in a minute or two.
+4. **Check the citations.** Labels like `[S1]` must point to a slide the model was actually given. Any that don't are flagged to the student.
 
-Private course materials go in `data/raw/` (ignored by Git). See [docs/development/development-workflow.md](docs/development/development-workflow.md) and [docs/operations/setup-and-deployment.md](docs/operations/setup-and-deployment.md) (what to install per phase, backups).
+<details>
+<summary><b>What it is built with</b></summary>
 
-## Project Structure
+| Part | Choice |
+|---|---|
+| Answer model | `qwen3:8b` (4-bit) on [Ollama](https://ollama.com) |
+| Search model | `qwen3-embedding:0.6b`, with exact search in NumPy (no vector database needed at this size) |
+| Reading the files | [Docling](https://github.com/docling-project/docling) for PDF, `python-pptx` for slides, RapidOCR for text inside pictures |
+| App | [Streamlit](https://streamlit.io) |
+| Quality checks | pytest, Ruff and pip-audit on every push |
 
-See [CLAUDE.md](CLAUDE.md) for the master engineering guide, data policies, and phased roadmap.
+The reasons behind the main choices are in the [architecture decision records](docs/architecture/architecture-decision-records/).
 
-- `docs/` — Architecture, design, data schemas, evaluation, security, development, operations, and progress/fix logs
-- `src/ai_answerme/` — Modular monolith application package
-- `scripts/` — CLI utilities (e.g., DOCX-to-JSONL converter, ingestion/evaluation scripts)
-- `data/` — Raw materials (ignored by Git), processed canonical representations, indexes, evaluation datasets, and visual assets
-- `tests/` — Unit, integration, regression tests, and synthetic test fixtures
-- `reports/` — Ingestion, conversion, validation, and experiment benchmark reports
+</details>
+
+## How good is it?
+
+**It scores 52% on past exam questions it had never been tuned on.** That is useful for revision, but not good enough to trust without checking the slides.
+
+The test was 166 questions from 11 past papers, kept aside until the design was settled. A correct answer earns 1 point and a partly correct one earns half.
+
+| Question type | Score | | Subject | Score |
+|---|---|---|---|---|
+| Short answer | 68% | | Object-Oriented Analysis and Design | 64% |
+| Explanation | 54% | | Operating Systems | 52% |
+| Diagram (described in words) | 53% | | TCP/IP Internetworking | 45% |
+| Calculation | 43% | | | |
+
+**Where it is weak:**
+
+- **Calculations** are the hardest type, and made up 37% of this test. The model often picks the right method, then slips on a number or runs out of space.
+- **Knowing when to decline** is uneven. During development it declined 39 of 44 questions written to fall outside the notes. On this test it declined only 2 of the 7 questions the notes don't cover.
+
+**How the scores were made:** the reference answers were drafted by an AI from the slides and accepted by the project owner. An AI reader (Claude) scored the answers. On an earlier test, the owner scored 24 answers without seeing those scores, and the two agreed on 83% of them. Treat the numbers as a careful pilot, not an official mark.
+
+Full breakdown: [generation design §3k](docs/design/generation-design.md).
+
+## What didn't work
+
+Most ideas that sound like improvements weren't. Each one below was measured against the version in use, in most cases with the pass mark written down *before* the run. None became the default.
+
+| Idea | What happened |
+|---|---|
+| Add keyword search to meaning-based search | Search got worse in all three subjects: the best slide was ranked lower |
+| Re-rank the results with a second model | Helped one subject, hurt another |
+| Rewrite the question before searching | Helped TCP/IP, hurt Operating Systems |
+| Give the model a calculator | It used the calculator in only a handful of answers, and scores fell |
+| Swap in a newer 8–9B model | Two were tried: 24% and 21%, against 45% for the current one |
+| Finish answers that ran out of space | The rescued answers scored 22%; the pass mark was 40% |
+
+One idea did pass: *search small, read big*. On the unseen papers, it raised the share of relevant slides found in the top 10 results from 66% to 69%, and from 48% to 57% for TCP/IP.
+
+The details are in the [retrieval](docs/design/retrieval-design.md) and [generation](docs/design/generation-design.md) design notes.
+
+## Quick start
+
+> [!NOTE]
+> The lecture notes and exam papers are private, so a fresh clone has nothing to search. You can run the tests straight away. To use the app, add your own notes.
+
+**1. Install and run the tests** (no notes, models or GPU needed)
+
+```bash
+git clone https://github.com/yin-0128/AI-AnswerMe.git
+cd AI-AnswerMe
+py -3.12 -m venv .venv
+.venv\Scripts\activate            # Linux/macOS: python3.12 -m venv .venv && source .venv/bin/activate
+pip install -c constraints.txt -e ".[dev,ui]"
+pytest
+```
+
+**2. Get the models** (needs [Ollama](https://ollama.com))
+
+```bash
+ollama pull qwen3:8b
+ollama pull qwen3-embedding:0.6b
+```
+
+**3. Add notes and ask something**
+
+Put PDF or PowerPoint files in `data/raw/lecture_notes/<subject_id>/`. The subject IDs are `operating_systems`, `oosad` and `tcpip_internetworking`. Then:
+
+```bash
+python scripts/ingest_corpus.py                       # read the files
+streamlit run src/ai_answerme/ui/streamlit_app.py     # open http://127.0.0.1:8501
+```
+
+Or ask from the terminal:
+
+```bash
+python scripts/ask.py "What is a process control block?" --subject operating_systems
+```
+
+It has only been tested on Windows 11 with an 8 GB NVIDIA card. Two Ollama settings and the GPU build of PyTorch make a large difference to speed, so follow the [setup guide](docs/operations/setup-and-deployment.md) for a full install.
+
+## Find your way around
+
+```text
+src/ai_answerme/
+├── ingestion/             checks each file before it is opened
+├── document_processing/   turns slides and PDFs into structured text
+├── retrieval/             finds the right slides
+├── generation/            prompts, routing, citations, the decline check
+├── application/           joins the steps into one answer
+├── evaluation/            datasets, metrics and scoring
+└── ui/                    the Streamlit app
+configs/                   every experiment as a versioned file
+scripts/                   command-line tools
+tests/                     run on made-up data only
+docs/                      design notes, decisions and logs
+```
+
+## Documentation
+
+| If you want to know… | Read |
+|---|---|
+| What problem this solves, and what it leaves out | [Problem statement](docs/architecture/problem-statement.md) |
+| How the pieces fit together | [System architecture](docs/architecture/system-architecture.md) |
+| How quality is measured fairly | [Evaluation framework](docs/evaluation/evaluation-framework.md) and [dataset rules](docs/evaluation/dataset-governance.md) |
+| How untrusted files are handled | [Threat model](docs/security/threat-model.md) |
+| How the project got here, day by day | [Progress log](docs/logs/progress-log.md) and [fix log](docs/logs/fix-log.md) |
+| How to work on the code | [Development workflow](docs/development/development-workflow.md) and [CLAUDE.md](CLAUDE.md), the engineering guide |
+
+## What's next
+
+Calculations are the current focus. The plan, with its pass marks, is in the [calculation improvement design](docs/design/calculation-improvement-design.md).
+
+---
+
+<sub>AI-AnswerMe is a study aid, not a marking scheme: always check the cited slides. No licence has been chosen yet, so please ask before reusing the code.</sub>
