@@ -1167,4 +1167,4 @@
 - **Result (Claude's reading):** baseline 58.7%, E2 57.6%; calculations 55.3% vs 47.4%; TCP/IP 61.9% vs 52.4%; X 0 vs 2; T 3 vs 5. Four of the five conditions fail, so E2 is not confirmed. Details: calculation-improvement-design.md, "E2 validation result".
 - **Decision (owner):** E2 is not adopted. `route-1.3-pc` stays the default.
 - **Runtime effect:** the unchanged default moved from 51.1% to 58.7% on these records after the update. This is one run of each, so it is not evidence that the new version is better, but scores from different Ollama versions should not be compared.
-- **Next:** search quality is the largest remaining source of lost marks (no experiment approved yet).
+- **Next:** search-improvement-design.md proposes a larger search model (S1) and 12 slides instead of 8 (S2). The owner approved the plan, the model download and the search test; the answer runs are asked for separately.
