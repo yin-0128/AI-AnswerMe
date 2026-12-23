@@ -1,6 +1,6 @@
 # Search improvement plan (proposal for owner review, 2026-12-23)
 
-> **Status:** plan, rules and the model download approved 2026-12-23 (steps 1 and 2). The long answer runs (step 3) need separate approval. It follows the two calculation experiments that were not adopted (calculation-improvement-design.md). All choices are made on the development split; validation is used once, to confirm; the holdout is used up.
+> **Status:** plan, rules and the model download approved 2026-12-23 (steps 1 and 2). **S1 was tested the same day and failed its search rule** (see S1 result), so it stops. S2 is on hold until the perfect-search test (§4a) is read. It follows the two calculation experiments that were not adopted (calculation-improvement-design.md). All choices are made on the development split; validation is used once, to confirm; the holdout is used up.
 
 ## 1. Problem
 
@@ -60,12 +60,51 @@ The search model itself, `qwen3-embedding:0.6b`, has never been changed.
 
 If any condition fails, S1 stops there and no answers are generated.
 
+### S1 result (2026-12-23): search rule not met, stopped
+
+`qwen3-embedding:4b` (Q4_K_M, 2.5 GB, digest `df5bd2e3c74c`), Ollama 0.40.25, development, 223 records, `eval-all-v0.9`. Reports: `reports/retrieval/20261223-140613-retrieval-0.12-parent-child` (control, with 8 added to the depths) and `20261223-142402-retrieval-0.19-pc-emb4b`.
+
+| | 0.6B (control) | 4B | Change |
+|---|---|---|---|
+| recall@8 | 0.733 | 0.670 | -0.062 |
+| recall@8, OOSAD | 0.795 | 0.760 | -0.035 |
+| recall@8, OS | 0.774 | 0.688 | -0.085 |
+| recall@8, TCP/IP | 0.603 | 0.551 | -0.052 |
+| recall@20 | 0.875 | 0.857 | -0.018 |
+| MRR | 0.649 | 0.542 | -0.107 |
+| Records with every labelled slide in the top 8 | 125 | 113 | -12 |
+
+- **Rule:** conditions 1 to 4 all fail. recall@8 rose on 21 records and fell on 61. The 95% interval of the recall@8 change is -0.100 to -0.025.
+- **Speed (condition 5):** met. With the answer model loaded and fully on the GPU, a query took 1.9 s at the median and 3.5 s at most (0.6B: 0.6 s and 1.1 s; 15 questions, CPU).
+- **No technical fault found** (15 questions): CPU and GPU vectors agree (cosine at least 0.996), batches equal single calls, and adding an end-of-text token changes little (at least 0.992). All 3,072 slide vectors are finite and distinct.
+- **Label check:** for 20 of the 61 records that fell, the opening text of the new unlabelled slides was read. In about 12, at least one looked useful (for example a second Buddy System example, or a port-forwarding answer slide). In the rest they were title slides, a different topic, or absent. The labels therefore probably understate the 4B model, and the true gap may be smaller. The check gives no sign that the 4B model is better. Labels were not changed.
+- **Vocabulary gap:** the "7-state" slide moves from about rank 19 to rank 14 on most of its questions, still outside the 8 slides shown.
+- **Outcome:** S1 stops here, as the rule says. No answers were generated. `retrieval-0.12-parent-child` stays the default.
+
 ## 4. S2: 12 slides instead of 8
 
 **Change:** `max_chunks` 12 on both routes. The 2,400-word limit stays, so the prompt still fits next to the thinking budget. It uses the S1 search model if S1 passes its search rule, and the current one if not.
 
 - **For:** no download, and with the current search the share of records with every slide rises from 56% to 65%.
 - **Against:** more irrelevant slides may distract the model or lengthen its thinking, so cut-offs may rise. The gain also looks small: the 21 records that become complete at 12 lose only 10 marks in total today.
+
+## 4a. Perfect-search test (owner decision 2026-12-23, reading fixed before the run)
+
+**Question:** how many marks could better search recover at most? S2 is on hold until this is known.
+
+**Records:** the 98 development records where the current search misses at least one labelled required slide in its top 8 (control run `20261223-140613`): OS 42, TCP/IP 33, OOSAD 23.
+
+**Runs:** the default `route-1.3-pc`, cold, on one Ollama version, twice: with today's search, and with `--oracle-context`, which puts all labelled slides first and fills the remaining places with search results. The 8-slide and 2,400-word limits stay. Seven records need more than 8 slides, so even this run cannot show them everything. About 2 h per run.
+
+**Reading** (perfect search minus today's search, Claude's marks, both sets marked under the same procedure):
+
+| Gain on the 98 records | Meaning |
+|---|---|
+| 15 points or more (about 6.6 points on all of development) | search is worth more work |
+| 5 points or less (about 2.2) | stop working on search; the answer model is the limit |
+| in between | the owner decides, with the 95% interval |
+
+This is a diagnostic, not a candidate: the labels exist only for exam records, so the app can never search like this. The labels are also incomplete (S1 result), so the true ceiling may be a little higher.
 
 ## 5. Answer test
 

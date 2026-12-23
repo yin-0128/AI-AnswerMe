@@ -1168,3 +1168,11 @@
 - **Decision (owner):** E2 is not adopted. `route-1.3-pc` stays the default.
 - **Runtime effect:** the unchanged default moved from 51.1% to 58.7% on these records after the update. This is one run of each, so it is not evidence that the new version is better, but scores from different Ollama versions should not be compared.
 - **Next:** search-improvement-design.md proposes a larger search model (S1) and 12 slides instead of 8 (S2). The owner approved the plan, the model download and the search test; the answer runs are asked for separately.
+
+## 2026-12-23 — Search plan S1: larger search model failed its search rule
+
+- **Test:** `qwen3-embedding:4b` instead of `:0.6b` in the default parent-child search (`retrieval-0.19-pc-emb4b`), development, 223 records, Ollama 0.40.25.
+- **Result:** recall@8 0.670 against 0.733, MRR 0.542 against 0.649, lower in all three subjects. Speed was acceptable (1.9 s median query on the CPU). No technical fault was found; incomplete labels may explain part of the gap. Details: search-improvement-design.md, "S1 result".
+- **Decision under the rule:** S1 stops, and no answers were generated. The default search is unchanged.
+- **Operational note:** Ollama reuses a model already loaded on the CPU, even when the next call allows the GPU. Unload the search model before building an index, or it runs on the CPU.
+- **Next (owner decision):** a perfect-search test on the 98 records where search misses a labelled slide (search-improvement-design.md §4a). S2 (12 slides) is on hold until it is read.
