@@ -1206,3 +1206,11 @@
 - **Kept:** parent-child search (the default), plain dense search (used inside it and by older configs) and the BM25 baseline (tests use it without a model). Private data files, including the glossary and the context sentences, were not touched.
 - **Setup:** the `rerank` install extra is gone, because only the reranker used it. No installed package changes: docling brings in torch and transformers anyway.
 - **Behaviour unchanged:** on 223 development questions the search returns the same slides in the same order as before (run `20261223-191846` against `20261223-140613`), and the default answer path sends identical model requests in the canned-reply test. 431 tests pass (fewer because the removed code's tests went with it).
+
+## 2026-12-23 — Owner's blind marks compared (round-2026-12-15)
+
+- **Result:** 24 answers, exact agreement 75% (18/24), kappa 0.66, below the 80% target. The earlier rounds gave 79% and 83%.
+- **Same average:** both readers give 45.8% on these answers (owner C 6, P 10, W 4, X 4; Claude C 8, P 6, W 6, X 4). The owner uses P more often, in both directions.
+- **Six disagreements:** all one step apart. Three are Claude W and owner P (two 7-state answers that list a whole trace containing the right step, and one half-right explanation). Two are Claude C and owner P. One is Claude P and owner W.
+- **No reported score changes.** The owner's marks are a second reading, not ground truth. Giving P to traces that contain the right step would move the perfect-search gain by about half a point, so its reading stands.
+- **Marking rule (owner, 2026-12-23), for new runs only:** when a question asks for one step and the answer lists a longer sequence, the mark is P if the right step is in the list. It replaces scoring such answers on their final transition. Existing scores stay as they are, so when a new run is compared with an old one, mark both under the same rule.
