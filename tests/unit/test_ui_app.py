@@ -19,7 +19,7 @@ def _page(mode: str, trace_dir: str | None = None) -> None:
     from ai_answerme.observability.tracing import TraceWriter
     from ai_answerme.ui.streamlit_app import render
 
-    def fake(question, subject_id, marks, on_stream=None):
+    def fake(question, subject_id, marks, retrieval_query=None, on_stream=None):
         if on_stream is not None:  # stream like the worked route: reasoning, then the answer
             on_stream("thinking", "secret reasoning")
             on_stream("answer", "Answer to: ")
@@ -34,7 +34,7 @@ def _page(mode: str, trace_dir: str | None = None) -> None:
             source_id="os_notes_02",
             pages=[9],
             location="os_notes_02 slide 9",
-            text="The PCB holds the process state.",
+            text=f"Searched for: {retrieval_query}",
             retrieval_rank=1,
             retrieval_score=0.9,
         )
@@ -56,10 +56,12 @@ def _page(mode: str, trace_dir: str | None = None) -> None:
     render(fake, {"operating_systems": "Operating Systems"}, "test-config", writer, "retrieval-t")
 
 
-def _ask(mode: str, question: str, trace_dir: str | None = None) -> AppTest:
+def _ask(mode: str, question: str, trace_dir: str | None = None, **boxes: str) -> AppTest:
     at = AppTest.from_function(_page, args=(mode, trace_dir), default_timeout=30)
     at.run()
-    at.text_area[0].input(question)
+    at.text_area(key="question").input(question)
+    for key, text in boxes.items():
+        at.text_area(key=key).input(text)
     at.button[0].click()
     at.run()
     assert not at.exception
@@ -74,6 +76,7 @@ def test_renders_answer_and_cited_source():
     assert not any("secret reasoning" in m.value for m in at.markdown)
     assert not at.info  # the "working through the problem" note is gone
     assert [e.label for e in at.expander] == [
+        "Part of a longer question, or uses a figure or table?",
         "[S1] os_notes_02 slide 9",
         "Evidence and retrieval details",
     ]
@@ -120,6 +123,37 @@ def test_ollama_down_shows_plain_error():
 def test_empty_question_is_rejected():
     at = _ask("ok", "   ")
     assert at.error[0].value == "Please type a question."
+
+
+def test_extra_boxes_reach_the_model_but_earlier_parts_not_the_search():
+    at = _ask(
+        "ok",
+        "Find X in Figure 1.",
+        background="A shop.",
+        earlier="(i) Name one.",
+        figure="Two tills.",
+    )
+    (answer,) = [m.value for m in at.markdown if "Answer to:" in m.value]
+    assert answer == (
+        "Answer to: A shop.\nEarlier parts of this question:\n(i) Name one.\n"
+        "Figure (as described): Two tills.\nFind X in Figure 1. [S1]"
+    )
+    assert not at.warning
+    assert "Searched for: A shop.\nFigure (as described): Two tills.\nFind X in Figure 1." in [
+        t.value for t in at.text
+    ]
+
+
+def test_question_naming_a_figure_without_details_is_flagged_but_answered():
+    at = _ask("ok", "Based on Figure 1.1, find X.")
+    assert len(at.warning) == 1 and "figure or table" in at.warning[0].value
+    assert any("Answer to:" in m.value for m in at.markdown)
+
+
+def test_boxes_share_one_length_limit():
+    at = _ask("ok", "q" * 3000, background="b" * 3000)
+    assert len(at.error) == 1 and "4,000" in at.error[0].value
+    assert not any("Answer to:" in m.value for m in at.markdown)
 
 
 def _startup_fails() -> None:

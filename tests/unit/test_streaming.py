@@ -6,8 +6,8 @@ from ai_answerme.application.answering import QuestionAnswerer, RoutedAnswerer
 from ai_answerme.generation.llm import GenerationResult
 from ai_answerme.ui.presenter import streaming_view
 from tests.unit.test_generation import CONFIG, FakeRetriever, _chunk
+from tests.unit.test_llm_client import _fake_server
 from tests.unit.test_routing import _router
-from tests.unit.test_tool_loop import _fake_server
 
 
 def _chunks(*pieces):

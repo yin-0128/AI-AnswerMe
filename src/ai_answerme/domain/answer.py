@@ -28,8 +28,7 @@ class GeneratedAnswer(_Strict):
     question: str
     subject_id: str | None
     text: str  # model output with any reasoning block removed
-    search_query: str | None = None  # text sent to retrieval (question, earlier parts, expansion)
-    query_expansion: str | None = None  # search-only passage; never evidence (query_expansion.py)
+    search_query: str | None = None  # text sent to retrieval
     insufficient_evidence: bool
     evidence_coverage: str | None = None  # complete | partial | none (prompt answer-0.3+)
     cited_labels: list[str]  # in order of first use, only labels that exist in ``evidence``
@@ -41,15 +40,8 @@ class GeneratedAnswer(_Strict):
     timing: dict
     route: str | None = None  # route chosen by the question router (generation/routing.py)
     route_rule: str | None = None  # rule that matched; None = default route
-    tool_calls: list[dict] = Field(default_factory=list)  # {name, arguments, result, error}
     # Pre-answer abstention check verdict (generation/abstention_check.py), if configured
     abstention_check: dict | None = None
-    # Retry after a refusal the check contradicted (config abstention_check.retry_refusal):
-    # {note_version, first_answer, first_timing}; None when no retry was made.
-    refusal_retry: dict | None = None
-    # {prompt_version, first_done_reason, first_answer, first_timing, working_chars,
-    # working_trimmed}; None unless a cut-off answer was finished (generation/rescue.py).
-    cutoff_rescue: dict | None = None
 
     @property
     def cited_evidence(self) -> list[EvidenceItem]:

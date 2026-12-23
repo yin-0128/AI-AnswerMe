@@ -1,6 +1,6 @@
 # Calculation improvement design (proposal for owner review, 2026-12-17)
 
-> **Status:** approved 2026-12-17. E1 was run on 2026-12-18 and not adopted (see E1 Result). E2 was run on 2026-12-18, scored on 2026-12-23 and narrowly met its rule (see E2 Result), but it failed the validation check on the same day (see E2 validation result). Not adopted (owner decision, 2026-12-23). It follows calculation-aid-design.md (the calculator tool, not adopted) and the answer-model screen (generation-design.md §3l: no better model fits the 8 GB GPU). All development and judging use the development split. The holdout is used up, and the test results are not revised.
+> **Status:** closed. The E1 code was removed on 2026-12-23; the last commit with it is `76eebd4`. The E2 prompt stays in `prompts.py`. Approved 2026-12-17. E1 was run on 2026-12-18 and not adopted (see E1 Result). E2 was run on 2026-12-18, scored on 2026-12-23 and narrowly met its rule (see E2 Result), but it failed the validation check on the same day (see E2 validation result). Not adopted (owner decision, 2026-12-23). It follows calculation-aid-design.md (the calculator tool, not adopted) and the answer-model screen (generation-design.md §3l: no better model fits the 8 GB GPU). All development and judging use the development split. The holdout is used up, and the test results are not revised.
 
 ## 1. Problem
 

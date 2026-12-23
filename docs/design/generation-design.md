@@ -1,6 +1,6 @@
 # Generation design
 
-**Status:** Phase 4 in progress (2026-12-07). Pipeline built and evaluated on `eval-all-v0.3` (development). There is no human rubric score yet, and no default prompt has been chosen yet.
+**Status:** in use. The default is `route-1.3-pc` with prompt `answer-0.1` (since 2026-12-14). §1 describes the current pipeline; §3 onwards is the record of experiments in date order.
 
 ## 1. Pipeline
 
@@ -9,7 +9,7 @@
 | Retrieve | `retrieval/` via `retrieval_config` (default dense, CPU queries) | `retrieval_config` |
 | Assemble evidence | `generation/context.py`. Top chunks in rank order, labelled `S1..Sn` with source and slide/page. Assembly stops at `max_chunks` or `max_words`, so the context is always a ranking prefix. | `context.max_chunks` (8), `context.max_words` (2,400) |
 | Prompt | `generation/prompts.py`. Versioned system prompt, then the user message: excerpts first, then the question with its marks | `prompt_version` |
-| Generate | `generation/llm.py` `OllamaChat`. Streams `/api/chat` with `think` from config, temperature 0, seed 1. Records TTFT, tok/s, tokens and `done_reason`. An optional `on_stream(kind, text)` callback (kind `thinking` or `answer`) lets the app show the answer as it is written; the result is the same with or without it, and only the answer model streams (not the abstention check or a retry). | `llm.*` |
+| Generate | `generation/llm.py` `OllamaChat`. Streams `/api/chat` with `think` from config, temperature 0, seed 1. Records TTFT, tok/s, tokens and `done_reason`. An optional `on_stream(kind, text)` callback (kind `thinking` or `answer`) lets the app show the answer as it is written; the result is the same with or without it, and only the answer model streams (not the abstention check). | `llm.*` |
 | Check | `generation/citations.py`. Parses `[S1]`, `[S1, S3]`, `[S1][S2]`. Labels that were not supplied are reported as invalid (fabricated). Detects abstention. Strips any inline `<think>` block. | — |
 | Wire-up | `application/answering.py` (`QuestionAnswerer`, `build_answerer`), `scripts/ask.py` | — |
 
@@ -140,7 +140,7 @@ Verdicts are Claude's reading against the reference answers, not a rubric score.
 | `gen-0.13-think-ctx12-p05` | `gen-0.12` + prompt `answer-0.5` | 0.61 | about 6 correct; 3 truncated; still answers TCP/IP Q1C | 96 s / 266 s |
 
 **Findings from the follow-up runs:**
-- **Query expansion** (`generation/query_expansion.py`; the passage is used for search only and is never shown as evidence) gives no gain. Without thinking, qwen3:8b doesn't know the 7-state model: it invents states such as "Ready (blocked)". The code and `expand-0.1` are kept for a possible later test with a stronger model.
+- **Query expansion** (`generation/query_expansion.py`, removed from the code on 2026-12-23; the passage is used for search only and is never shown as evidence) gives no gain. Without thinking, qwen3:8b doesn't know the 7-state model: it invents states such as "Ready (blocked)". The code and `expand-0.1` are kept for a possible later test with a stronger model.
 - **More context helps retrieval but not the thinking model.** Its reasoning gets longer: more truncation, slower, and some regressions (OS Q1C-II, Q1B-III, Q1B-IV).
 - **`answer-0.5` doesn't make thinking mode abstain.** With a single expected-abstention record, abstention can't be tuned reliably anyway. That needs more unanswerable records (owner decision).
 - **Best so far is `gen-0.8-think`** (8 chunks, `answer-0.1`, thinking on). It is not the default: it is slow, it misses the abstention, and it has no human rubric score yet.
@@ -195,7 +195,7 @@ Verdicts are Claude's reading against the reference answers, not a rubric score.
 
 The 8-bit cache can change answers slightly, so `route-0.1` is re-run with it to measure its effect separately from the longer budget of `route-0.2`.
 
-**Calculator tool** (calculation-aid-design.md, option A, approved by the owner):
+**Calculator tool** (calculation-aid-design.md, option A, approved by the owner). **Removed from the code on 2026-12-23** (not adopted); the last commit with it is `76eebd4`.
 - `generation/calculator.py`: an `ast` whitelist evaluator. It allows numbers, arithmetic, bit operations and a few functions (`ceil`, `floor`, `log2`, `sqrt`, `round`, `abs`, `min`, `max`, `bin`, `hex`, `int(text, base)`), with limits on length, nesting, exponent, shift and result size. There is no `eval`; names, attributes and other calls are refused.
 - `OllamaChat` offers the tools in the config through Ollama's tool-calling API. It runs each call, returns the result as a `tool` message, and stops offering tools after `max_tool_calls` (8). Refused expressions return `error: ...` to the model instead of failing the answer.
 - Every call is recorded in the answer (`tool_calls`) and shown in the report, with a tool-use summary.
@@ -488,7 +488,7 @@ Protocol: evaluation-framework.md §4b, fixed before any test answer was generat
 
 In each case the check's quote named a neighbouring topic. The retry note then talked the model out of a correct refusal.
 
-**Decision: not adopted.** Rule 3 fails (36 of 44, below 38), while rules 1 and 2 pass. The retry turns 4 X into P/C but also creates 3 confidently cited answers to out-of-syllabus questions. That breaks the evidence policy, which is worse than an honest decline. The default stays route-1.1. The code stays in place, off unless `retry_refusal` is set.
+**Decision: not adopted** (the retry was removed from the code on 2026-12-23; the last commit with it is `76eebd4`). Rule 3 fails (36 of 44, below 38), while rules 1 and 2 pass. The retry turns 4 X into P/C but also creates 3 confidently cited answers to out-of-syllabus questions. That breaks the evidence policy, which is worse than an honest decline. The default stays route-1.1. The code stays in place, off unless `retry_refusal` is set.
 
 **Possible next step (not started):** retry only when the question carries its own data (a "Figure (as described)" block, code, numeric values or earlier parts). It is cheap to try, but needs the same decision rule. Validation has now been seen twice, so any claim needs care.
 

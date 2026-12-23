@@ -25,7 +25,7 @@ from datetime import datetime
 from pathlib import Path
 
 from ai_answerme.domain.evaluation import HELD_OUT_SPLITS
-from ai_answerme.evaluation.oracle import OracleRetriever
+from ai_answerme.evaluation.oracle import oracle_of
 from ai_answerme.evaluation.retrieval_eval import (
     HeldOutSplitError,
     build_query,
@@ -92,11 +92,8 @@ def _record_row(record: dict, answer, question: str) -> dict:
         },
         "timing": answer.timing,
         "route": answer.route,
-        "tool_calls": answer.tool_calls,
         "route_rule": answer.route_rule,
         "abstention_check": answer.abstention_check,
-        "refusal_retry": answer.refusal_retry,
-        "cutoff_rescue": answer.cutoff_rescue,
         "reference_answer": (record.get("reference_answer") or {}).get("text"),
         "key_points": [k["point"] for k in record["key_points"]],
     }
@@ -149,29 +146,7 @@ def summarise(rows: list[dict]) -> dict:
         },
         "truncated_answers": sum(r["timing"].get("done_reason") == "length" for r in rows),
         **({"routes": _route_summary(rows)} if any(r.get("route") for r in rows) else {}),
-        **({"tool_use": _tool_summary(rows)} if any(r.get("tool_calls") for r in rows) else {}),
     }
-
-
-def _tool_summary(rows: list[dict]) -> dict:
-    calls = [c for r in rows for c in r.get("tool_calls") or []]
-    return {
-        "answers_using_tools": sum(bool(r.get("tool_calls")) for r in rows),
-        "calls": len(calls),
-        "refused_calls": sum(c.get("error") is not None for c in calls),
-    }
-
-
-def _tool_lines(row: dict) -> list[str]:
-    calls = row.get("tool_calls") or []
-    if not calls:
-        return []
-    shown = "; ".join(
-        f"`{(c.get('arguments') or {}).get('expression', c.get('arguments'))}` = "
-        f"{c['result'] if c.get('error') is None else 'refused: ' + str(c['error'])}"
-        for c in calls
-    )
-    return ["", f"**Tool calls ({len(calls)}):** {shown}"]
 
 
 def _route_label(row: dict) -> str:
@@ -221,10 +196,10 @@ def run_generation_eval(
             raise ValueError(f"records not in the {split} split: {missing}")
         records = [r for r in records if r["record_id"] in record_ids]
     rows = []
-    oracle = isinstance(getattr(answerer, "retriever", None), OracleRetriever)
+    oracle = oracle_of(answerer)
     for record in records:
-        if oracle:
-            answerer.retriever.labels = labels_from_record(record)
+        if oracle is not None:
+            oracle.labels = labels_from_record(record)
         parts = earlier.get(record["record_id"])
         question = build_query(record, include_ctx, parts if model_earlier else None)
         search = build_query(record, include_ctx, parts if search_earlier else None)
@@ -233,13 +208,12 @@ def run_generation_eval(
         )
         row = _record_row(record, answer, question)
         row["retrieval_query"] = search
-        row["query_expansion"] = answer.query_expansion
         rows.append(row)
     return {
         "experiment_id": datetime.now().strftime("%Y%m%d-%H%M%S"),
         "config": config,
         "split": split,
-        "oracle_context": oracle,
+        "oracle_context": oracle is not None,
         **({"record_filter": sorted(record_ids)} if record_ids is not None else {}),
         "dataset": {"path": dataset.name, "sha256": _sha256(dataset)},
         "info": info or {},
@@ -317,7 +291,6 @@ def write_report(result: dict, reports_dir: Path) -> Path:
         f"| Truncated answers | {s['truncated_answers']} |",
         f"| Latency | {s['latency']} |",
         *([f"| Routes | {s['routes']} |"] if "routes" in s else []),
-        *([f"| Tool use | {s['tool_use']} |"] if "tool_use" in s else []),
         "",
         "## Answers",
     ]
@@ -341,17 +314,11 @@ def write_report(result: dict, reports_dir: Path) -> Path:
             f"{' — ' + ', '.join(flags) if flags else ''}",
             "",
             "**Question:** " + row["question"].replace("\n", " "),
-            *(
-                ["", "**Search expansion (search only):** " + row["query_expansion"]]
-                if row.get("query_expansion")
-                else []
-            ),
             "",
             "**Generated answer:**",
             "",
             row["answer"],
             "",
-            *_tool_lines(row),
             "",
             f"**Evidence supplied** (* = cited): {evidence}",
             "",

@@ -87,11 +87,6 @@ def present(answer: GeneratedAnswer) -> AnswerView:
         )
     if answer.timing.get("done_reason") == "length":
         warnings.append("The answer was cut off before it finished (output length limit).")
-    elif answer.cutoff_rescue is not None:
-        warnings.append(
-            "The full working ran out of space, so this answer was finished from the end of "
-            "the working. Check the steps against your notes."
-        )
     text, removed = neutralise_links(answer.text)
     if removed:
         warnings.append("An image or link in the answer was removed and is shown as text.")

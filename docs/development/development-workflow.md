@@ -1,6 +1,6 @@
 # Development Workflow
 
-**Last updated:** 2026-12-10
+**Last updated:** 2026-12-23
 
 ## Environment
 
@@ -35,5 +35,5 @@ Follow CLAUDE.md §17.2: inspect → plan → define tests → smallest change �
 
 ## Git
 
-- Local repository on `main`. No remote yet. Before adding a remote, run `git status` and confirm no private data is tracked.
+- Work is on `main`, pushed to the private GitHub repository. Before each commit, check `git status` and confirm no private data is included.
 - Line endings are normalised to LF via `.gitattributes`.

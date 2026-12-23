@@ -14,13 +14,7 @@ from pathlib import Path
 
 from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
 from ai_answerme.domain.corpus import SourceDocument
-from ai_answerme.generation.abstention_check import (
-    RETRY_NOTES,
-    AbstentionChecker,
-    refusal_text,
-    retry_messages,
-)
-from ai_answerme.generation.calculator import TOOL_SCHEMA, calculate
+from ai_answerme.generation.abstention_check import AbstentionChecker, refusal_text
 from ai_answerme.generation.citations import (
     evidence_coverage,
     is_insufficient,
@@ -28,18 +22,40 @@ from ai_answerme.generation.citations import (
     strip_reasoning,
 )
 from ai_answerme.generation.context import assemble_context
-from ai_answerme.generation.llm import Generator, OllamaChat, StreamCallback, Tool
+from ai_answerme.generation.llm import Generator, OllamaChat, StreamCallback
 from ai_answerme.generation.prompts import build_messages
-from ai_answerme.generation.query_expansion import expand_query
-from ai_answerme.generation.rescue import RESCUE_NOTES, rescue_messages
 from ai_answerme.generation.routing import QuestionRouter, RoutingConfigError
 from ai_answerme.retrieval.chunking import chunk_corpus
 from ai_answerme.retrieval.retrievers import build_retriever
 
 _UNIT = {"pptx": "slide", "pdf": "page"}
 
-# Tools a config may offer the answer model ("llm": {"tools": ["calculate"]}).
-TOOLS = {"calculate": Tool(TOOL_SCHEMA, lambda args: calculate(args["expression"]))}
+# Experiments that were measured, not adopted and removed on 2026-12-23. Their configs stay as
+# records of the reported results; running one needs the code at LAST_WITH_EXPERIMENTS.
+LAST_WITH_EXPERIMENTS = "76eebd4"
+_REMOVED = {
+    "query_expansion": "query expansion (generation-design.md §3c)",
+    "rescue_on_length": "cut-off rescue (calculation-improvement-design.md, E1)",
+    "llm.tools": "calculator tool (calculation-aid-design.md)",
+    "abstention_check.retry_refusal": "retry after a refusal (generation-design.md)",
+}
+
+
+class RemovedSettingError(ValueError):
+    pass
+
+
+def reject_removed_settings(config: dict) -> None:
+    """Refuse a config that needs a removed experiment, rather than quietly ignoring it."""
+    for path, name in _REMOVED.items():
+        value = config
+        for key in path.split("."):
+            value = (value or {}).get(key)
+        if value:
+            raise RemovedSettingError(
+                f"config {config.get('config_version')} uses {name}, which was removed. "
+                f"Check out commit {LAST_WITH_EXPERIMENTS} to run it."
+            )
 
 
 def source_units(docs: list[SourceDocument]) -> dict[str, str]:
@@ -66,9 +82,7 @@ class QuestionAnswerer:
     config: dict
     unit_by_source: dict[str, str]
     retrieval_config_version: str | None = None
-    expander: Generator | None = None  # writes a search-only passage (config query_expansion)
     checker: AbstentionChecker | None = None  # pre-answer check (config abstention_check)
-    rescuer: Generator | None = None  # finishes cut-off answers (config rescue_on_length)
 
     def _evidence(self, search: str, subject_id: str | None) -> list[EvidenceItem]:
         ctx = self.config["context"]
@@ -87,16 +101,9 @@ class QuestionAnswerer:
         e.g. to search without earlier parts that are still shown to the model.
 
         ``on_stream`` receives the answer model's output as it is generated (the app's live
-        display). Only the answer model streams; the check and any retry do not. The returned
-        answer is the same with or without it."""
+        display). Only the answer model streams; the check does not. The returned answer is
+        the same with or without it."""
         search = retrieval_query or question
-        expansion, expansion_seconds = None, None
-        if self.expander is not None:
-            t0 = time.perf_counter()
-            version = self.config["query_expansion"]["prompt_version"]
-            expansion, _ = expand_query(self.expander, version, search)
-            expansion_seconds = round(time.perf_counter() - t0, 3)
-            search = f"{search}\n{expansion}"
         t0 = time.perf_counter()
         evidence = self._evidence(search, subject_id)
         retrieval_ms = (time.perf_counter() - t0) * 1000
@@ -109,7 +116,6 @@ class QuestionAnswerer:
                 subject_id=subject_id,
                 text=refusal_text(verdict),
                 search_query=search,
-                query_expansion=expansion,
                 insufficient_evidence=True,
                 cited_labels=[],
                 invalid_labels=[],
@@ -126,83 +132,26 @@ class QuestionAnswerer:
         else:
             result = self.generator.generate(messages, on_stream=on_stream)
         text = strip_reasoning(result.text)
-        stats, tool_calls, retry = dict(result.stats), list(result.tool_calls), None
-        retry_version = (self.config.get("abstention_check") or {}).get("retry_refusal")
-        if (
-            retry_version
-            and verdict is not None
-            and verdict.topic
-            and verdict.quote
-            and is_insufficient(text)
-        ):
-            # The check found the topic, yet the model refused: retry once (abstention_check.py).
-            retried = self.generator.generate(
-                retry_messages(
-                    retry_version, messages, verdict.topic, verdict.quote, verdict.quote_label
-                )
-            )
-            retry = {"note_version": retry_version, "first_answer": text, "first_timing": stats}
-            first_total = stats.get("total_seconds") or 0.0
-            stats = dict(retried.stats)
-            stats["retry_seconds"] = stats.get("total_seconds")
-            stats["total_seconds"] = round(first_total + (stats.get("total_seconds") or 0.0), 3)
-            tool_calls += list(retried.tool_calls)
-            text = strip_reasoning(retried.text)
-        rescue = None
-        rescue_cfg = self.config.get("rescue_on_length")
-        if (
-            rescue_cfg
-            and self.rescuer is not None
-            and retry is None
-            and stats.get("done_reason") == "length"
-        ):
-            # Cut off on the output limit: finish from the end of the working (rescue.py).
-            rescue_msgs, kept, trimmed = rescue_messages(
-                rescue_cfg["prompt_version"],
-                messages,
-                result.thinking,
-                text,
-                rescue_cfg.get("max_working_chars", 24000),
-            )
-            finished = self.rescuer.generate(rescue_msgs)
-            rescue = {
-                "prompt_version": rescue_cfg["prompt_version"],
-                "first_done_reason": stats.get("done_reason"),
-                "first_answer": text,
-                "first_timing": stats,
-                "working_chars": kept,
-                "working_trimmed": trimmed,
-            }
-            first_total = stats.get("total_seconds") or 0.0
-            stats = dict(finished.stats)
-            stats["rescue_seconds"] = stats.get("total_seconds")
-            stats["total_seconds"] = round(first_total + (stats.get("total_seconds") or 0.0), 3)
-            text = strip_reasoning(finished.text)
         cited, invalid = parse_citations(text, {e.label for e in evidence})
         return GeneratedAnswer(
             question=question,
             subject_id=subject_id,
             text=text,
             search_query=search,
-            query_expansion=expansion,
             insufficient_evidence=is_insufficient(text),
             evidence_coverage=evidence_coverage(text),
             cited_labels=cited,
             invalid_labels=invalid,
             evidence=evidence,
-            tool_calls=tool_calls,
             model={"name": self.config["llm"]["model"]},
             prompt_version=self.config["prompt_version"],
             config_version=self.config["config_version"],
             timing={
                 "retrieval_ms": round(retrieval_ms, 1),
-                **({"expansion_seconds": expansion_seconds} if expansion is not None else {}),
                 **check_timing,
-                **stats,
+                **result.stats,
             },
             abstention_check=verdict.as_dict() if verdict else None,
-            refusal_retry=retry,
-            cutoff_rescue=rescue,
         )
 
 
@@ -212,14 +161,13 @@ def build_answerer(
     docs: list[SourceDocument],
     generator: Generator | None = None,
     embedder=None,
-    expander: Generator | None = None,
     retriever=None,
     llm_overrides: dict | None = None,
     checker_generator: Generator | None = None,
-    rescue_generator: Generator | None = None,
 ) -> tuple[QuestionAnswerer, dict]:
-    """Returns (answerer, info). ``generator``/``embedder``/``expander``/``checker_generator``
-    overrides are for tests; ``retriever`` reuses an already built retriever (routed)."""
+    """Returns (answerer, info). ``generator``/``embedder``/``checker_generator`` overrides
+    are for tests; ``retriever`` reuses an already built retriever (routed)."""
+    reject_removed_settings(config)
     retrieval_cfg = load_config(project_root / config["retrieval_config"])
     if retriever is None:
         chunks = chunk_corpus(docs, retrieval_cfg["chunking"])
@@ -240,33 +188,14 @@ def build_answerer(
         llm = llm_config(config, llm_overrides)
         if llm["runtime"] != "ollama":
             raise ValueError(f"unknown generation runtime: {llm['runtime']}")
-        unknown = sorted(set(llm.get("tools", [])) - set(TOOLS))
-        if unknown:
-            raise ValueError(f"unknown tools in config: {unknown}")
         generator = OllamaChat(
             llm["model"],
             llm.get("base_url", "http://127.0.0.1:11434"),
             llm.get("options"),
             llm.get("think", False),
             llm.get("keep_alive"),
-            tools={name: TOOLS[name] for name in llm.get("tools", [])},
-            max_tool_calls=llm.get("max_tool_calls", 8),
         )
     info["model_info"] = generator.model_info()
-    qe = config.get("query_expansion")
-    if qe and expander is None:
-        llm = config["llm"]
-        # Same model as the answer model (already loaded), thinking off, short output. It
-        # inherits num_ctx: a different context size makes Ollama reload the model per call.
-        options = {**{k: v for k, v in (llm.get("options") or {}).items() if k == "num_ctx"}}
-        options.update(qe.get("options") or {})
-        expander = OllamaChat(
-            llm["model"],
-            llm.get("base_url", "http://127.0.0.1:11434"),
-            options,
-            False,
-            llm.get("keep_alive"),
-        )
     checker = None
     check = config.get("abstention_check")
     if check:
@@ -283,29 +212,7 @@ def build_answerer(
                 llm.get("keep_alive"),
             )
         checker = AbstentionChecker(checker_generator, check["prompt_version"])
-        retry_version = check.get("retry_refusal")
-        if retry_version is not None and retry_version not in RETRY_NOTES:
-            raise ValueError(f"unknown refusal retry version: {retry_version}")
         info["abstention_check"] = check
-    rescuer = None
-    rescue_cfg = config.get("rescue_on_length")
-    if rescue_cfg:
-        if rescue_cfg.get("prompt_version") not in RESCUE_NOTES:
-            raise ValueError(f"unknown rescue note version: {rescue_cfg.get('prompt_version')}")
-        rescuer = rescue_generator
-        if rescuer is None:
-            llm = llm_config(config, llm_overrides)
-            # Same model and num_ctx as the answer model (no reload), thinking off.
-            options = {k: v for k, v in (llm.get("options") or {}).items() if k != "num_predict"}
-            options.update(rescue_cfg.get("options") or {"num_predict": 3000})
-            rescuer = OllamaChat(
-                llm["model"],
-                llm.get("base_url", "http://127.0.0.1:11434"),
-                options,
-                False,
-                llm.get("keep_alive"),
-            )
-        info["rescue_on_length"] = rescue_cfg
     units = source_units(docs)
     answerer = QuestionAnswerer(
         retriever,
@@ -313,9 +220,7 @@ def build_answerer(
         config,
         units,
         retrieval_cfg.get("config_version"),
-        expander if qe else None,
         checker,
-        rescuer,
     )
     return answerer, info
 

@@ -26,6 +26,7 @@ from pathlib import Path
 
 import streamlit as st
 
+from ai_answerme.application.question_input import compose_question, missing_figure
 from ai_answerme.domain.answer import GeneratedAnswer
 from ai_answerme.observability.tracing import (
     TraceWriter,
@@ -47,12 +48,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = PROJECT_ROOT / "configs/generation.json"
 DEFAULT_TRACE_DIR = PROJECT_ROOT / "data/traces"
 CONFIG_ENV = "AI_ANSWERME_GENERATION_CONFIG"
-MAX_QUESTION_CHARS = 4000
+MAX_QUESTION_CHARS = 4000  # all question boxes together, so the prompt fits the model's context
 STREAM_REFRESH_SECONDS = 0.15  # redraw the live answer at most this often
 
 log = logging.getLogger("ai_answerme.ui")
 
-# (question, subject_id or None, marks or None, on_stream callback or None) -> answer
+# (question, subject_id or None, marks or None, retrieval_query=text to search with,
+# on_stream=callback or None) -> answer
 AnswerFn = Callable[..., GeneratedAnswer]
 
 
@@ -196,7 +198,30 @@ def render(
             options,
             format_func=lambda s: "All subjects" if s is None else subjects[s],
         )
-        question = st.text_area("Question", max_chars=MAX_QUESTION_CHARS, height=150)
+        question = st.text_area(
+            "Question", max_chars=MAX_QUESTION_CHARS, height=150, key="question"
+        )
+        with st.expander("Part of a longer question, or uses a figure or table?"):
+            st.caption("The assistant sees only what is typed here. It cannot see your paper.")
+            background = st.text_area(
+                "Background",
+                max_chars=MAX_QUESTION_CHARS,
+                key="background",
+                help="The scenario or case that comes before the question.",
+            )
+            earlier = st.text_area(
+                "Earlier parts",
+                max_chars=MAX_QUESTION_CHARS,
+                key="earlier",
+                placeholder="(i) …\n(ii) …",
+                help="The earlier parts of the same question, one per line.",
+            )
+            figure = st.text_area(
+                "Figure or table details",
+                max_chars=MAX_QUESTION_CHARS,
+                key="figure",
+                help="Describe the figure in words, or type the table's values row by row.",
+            )
         marks = st.number_input(
             "Marks (optional, sets the expected depth)",
             min_value=0.0,
@@ -212,12 +237,27 @@ def render(
     if not question or not question.strip():
         st.error("Please type a question.")
         return
-    question = question.strip()
+    composed = compose_question(question, background, earlier, figure)
+    if len(composed.question) > MAX_QUESTION_CHARS:
+        st.error(
+            f"The boxes hold {len(composed.question):,} characters in total. "
+            f"Please shorten them to {MAX_QUESTION_CHARS:,} or fewer."
+        )
+        return
+    if missing_figure(question, background, figure):
+        st.warning(
+            "Your question names a figure or table, which the assistant cannot see. If its "
+            "details are not in your text, add them under “Figure or table details” and ask "
+            "again."
+        )
+    question = composed.question
     trace_id = new_trace_id()
     with st.spinner("Answering… worked problems and diagrams can take several minutes."):
         live = LiveAnswer()
         try:
-            answer = answer_fn(question, subject, marks, on_stream=live)
+            answer = answer_fn(
+                question, subject, marks, retrieval_query=composed.search, on_stream=live
+            )
         except Exception as exc:  # shown plainly; full trace goes to the developer log
             live.clear()
             log.exception("answering failed")
@@ -247,8 +287,8 @@ def run_app(
         st.error(describe_error(exc))
         return
 
-    def answer_fn(q, s, m, on_stream=None):
-        return answerer.answer(q, s, m, on_stream=on_stream)
+    def answer_fn(q, s, m, retrieval_query=None, on_stream=None):
+        return answerer.answer(q, s, m, retrieval_query=retrieval_query, on_stream=on_stream)
 
     render(answer_fn, subjects, version, writer, retrieval_version)
 

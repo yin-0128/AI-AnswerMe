@@ -1176,3 +1176,26 @@
 - **Decision under the rule:** S1 stops, and no answers were generated. The default search is unchanged.
 - **Operational note:** Ollama reuses a model already loaded on the CPU, even when the next call allows the GPU. Unload the search model before building an index, or it runs on the CPU.
 - **Next (owner decision):** a perfect-search test on the 98 records where search misses a labelled slide (search-improvement-design.md §4a). S2 (12 slides) is on hold until it is read.
+
+## 2026-12-23 — App: boxes for background, earlier parts and figure details
+
+- **Why:** the evaluation gives the model each question's background, earlier parts and figure details, but the app had one text box, so students could easily leave them out.
+- **Change:** three optional boxes, joined by `application/question_input.py` in the evaluation layout (a test keeps the two identical). There is one length limit of 4,000 characters for all boxes, and a reminder when a numbered figure or table is named without details.
+- **Checks:** 469 tests pass and Ruff is clean. The page was viewed with a stand-in answerer. Tried later the same day with the real model on three questions (see the perfect-search entry).
+- **Effect on scores:** none expected; the evaluation already supplied this text.
+
+## 2026-12-23 — Tidy-up of documents and answer code
+
+- **Code removed:** four answer-side experiments that were measured and not adopted: query expansion, the calculator tool (with prompt `answer-0.6`), the cut-off rescue (E1) and the retry after a refusal. The last commit with them is `76eebd4`. Their configs stay as records, and running one now stops with a message naming that commit.
+- **Kept:** the search experiments, until the perfect-search test is read; all other prompts.
+- **Behaviour unchanged:** with the default config, the old and new code sent the same 36 model requests and returned the same 18 answers and live display in a side-by-side test with canned model replies. 458 tests pass (fewer than before because the removed code's tests went with it).
+- **Documents:** new guide `docs/README.md`; stale "draft" and "phase" status lines corrected; system-architecture.md now describes the system as built; README's "What didn't work" and "What's next" updated.
+
+## 2026-12-23 — Perfect-search test: +10.7 points, between the two limits
+
+- **Runs:** `route-1.3-pc`, cold, 98 development records where search misses a labelled slide, once with today's search and once with the labelled slides first. About 4 h 15 min, Ollama 0.40.25 throughout. `--oracle-context` now also works with the two-route config.
+- **Result (Claude's reading):** 47.4% with today's search, 58.2% with perfect search, a gain of 10.7 points (95% interval +3.6 to +17.9). That is at most 4.7 points over all of development. Cut-offs rose from 6 to 9.
+- **Reading fixed before the run:** 5 to 15 points means the owner decides. Debatable marks do not change this (+7.7 to +12.2). Details: search-improvement-design.md §4a.
+- **Live check of the question boxes:** three development questions through the app page and the real model, no errors. With the table typed in, the CFS question was answered correctly; without it, the reminder appeared and the answer was wrong. The fragmentation question, with its earlier part filled in, gave the right count.
+- **Checks:** 458 tests pass and Ruff is clean with the tidy-up applied to the main folder.
+- **Decision (owner):** stop work on search; S2 (12 slides) is not run. Next: remove the unused search experiments from the code.

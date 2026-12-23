@@ -6,7 +6,7 @@ Why: on TCP/IP the remaining misses need words that are not in the question at a
 for an "Auto Config address", ``ip route`` for "default routes"), and no reordering of the
 question's own text helped (§5e).
 
-How this differs from the earlier HyDE-style ``expand-0.1`` (generation/query_expansion.py,
+How this differs from the earlier HyDE-style ``expand-0.1`` (removed 2026-12-23;
 no gain on 17 records): terms rather than an invented passage, and fusion rather than
 appending, so a wrong rewrite adds candidates but cannot replace the original ranking.
 

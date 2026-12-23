@@ -61,6 +61,12 @@ streamlit run src/ai_answerme/ui/streamlit_app.py -- --config configs/generation
 streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
 ```
 
+- **Question boxes** (added 2026-12-23, `application/question_input.py`):
+  - Next to **Question** there are three optional boxes, folded away by default: **Background**, **Earlier parts** and **Figure or table details**. The app cannot see the exam paper or any picture.
+  - They are joined in the same layout as the evaluation questions. As in the default config, earlier parts go to the answer model but not to the search.
+  - All boxes together may hold 4,000 characters.
+  - If the question names a numbered figure or table and its box is empty, the page shows a reminder and still answers.
+
 - **Traces** (added 2026-12-13, `observability/tracing.py`):
   - Each question, or failure, is appended to `data/traces/<date>.jsonl` (gitignored). The record holds the question and answer text, the retrieved chunk IDs and scores, the citations, route, versions, timings and tokens.
   - It never holds slide text, reasoning or tracebacks.

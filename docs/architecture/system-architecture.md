@@ -1,29 +1,29 @@
 # System Architecture
 
-**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-06
+**Status:** describes the system as built · **Last updated:** 2026-12-23
 **Decision basis:** [ADR-0001](architecture-decision-records/ADR-0001-modular-monolith.md)
 
 ## 1. Overview
 
-AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) with clear module boundaries, run as one process on one local machine. Offline pipelines (ingestion, indexing, evaluation) run as CLI scripts. Question answering runs behind a thin API and UI.
+AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) with clear module boundaries, run as one process on one local machine. Offline pipelines (ingestion, indexing, evaluation) run as CLI scripts. Question answering runs in the Streamlit app or `scripts/ask.py`; there is no separate API.
 
 ```text
             OFFLINE (CLI scripts)                          ONLINE (per question)
  ┌──────────────────────────────────────────┐   ┌──────────────────────────────────────┐
- │ data/raw/lecture_notes/<subject>/*        │   │ Streamlit UI ──► FastAPI (later)      │
+ │ data/raw/lecture_notes/<subject>/*        │   │ Streamlit UI (or scripts/ask.py)     │
  │        │                                  │   │                    │                 │
  │        ▼                                  │   │                    ▼                 │
  │ ingestion: validate → hash → source_id    │   │ application: AnswerQuestion use case │
  │        │                                  │   │        │                             │
  │        ▼                                  │   │        ▼                             │
- │ document_processing: parse → normalise →  │   │ retrieval: subject filter → lexical  │
- │   canonical document (elements+provenance)│   │   + dense → fusion → (rerank)        │
+ │ document_processing: parse → normalise →  │   │ retrieval: subject filter → dense    │
+ │   canonical document (elements+provenance)│   │   search on parts of slides → slides │
  │        │                                  │   │        │                             │
  │        ▼                                  │   │        ▼                             │
  │ chunking → storage (data/processed/)      │   │ generation: context assembly →       │
  │        │                                  │   │   grounded prompt → LLM → citation   │
- │        ▼                                  │   │   validation → answer | insufficient │
- │ indexing: sparse + vector (data/indexes/) │──►│                                      │
+ │        ▼                                  │   │   check → answer | insufficient      │
+ │ indexing: vectors (data/indexes/)         │──►│                                      │
  └──────────────────────────────────────────┘   └──────────────────────────────────────┘
                      ▲                                            │
                      │          evaluation (CLI): runs retrieval  │
@@ -39,10 +39,10 @@ AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) w
 | `config/` | Load settings from env and `.env`. **Not present:** the empty placeholder package was removed on 2026-12-13 (owner decision). Versioned pipeline configs are JSON files under `configs/`, loaded by the module that uses them (for example `application.answering.load_config`) | Hold secrets in code |
 | `ingestion/` | File validation (signature, size, zip limits), hashing, source IDs, ingestion reports | Parse content (delegates to `document_processing`) |
 | `document_processing/` | Format-specific parsers (PDF, PPTX), normalisation, canonical representation, chunking | Know about indexes or models |
-| `storage/` | Read and write canonical docs, chunks, manifests; index persistence | Contain retrieval logic |
-| `retrieval/` | Lexical and dense retrieval, metadata filtering, fusion, optional rerank; returns scored chunks with provenance | Generate text |
-| `generation/` | Context assembly, prompt templates (versioned), LLM client, citation parsing and validation, insufficient-evidence logic | Retrieve directly; it receives chunks |
-| `application/` | Use cases that coordinate modules (`ingest_corpus`, `answer_question`, `run_evaluation`) | Contain parsing or model details |
+| `storage/` | Backups of the private data (`backup.py`). Processed documents are written by `ingestion/`, the vector cache by `retrieval/embeddings.py` | Contain retrieval logic |
+| `retrieval/` | Dense parent-child search with a subject filter (default), plus the keyword, hybrid, rerank and other variants used in experiments; returns scored chunks with provenance | Generate text |
+| `generation/` | Question routing, the pre-answer check that the notes cover the topic, context assembly, versioned prompts, LLM client, citation parsing and validation | Retrieve directly; it receives chunks |
+| `application/` | Joins the steps into one answer (`answering.py`) and the app's question boxes into one question (`question_input.py`) | Contain parsing or model details |
 | `evaluation/` | Dataset loading and validation, retrieval metrics, generation rubric capture, experiment reports | Write to the production corpus |
 | `api/` | FastAPI routes: request validation, then a call to `application`. **Not present:** the empty placeholder package was removed on 2026-12-13 (owner decision); it is created when a client other than the Streamlit app needs it (ADR-0001) | Contain business logic |
 | `ui/` | Streamlit student app (`streamlit_app.py`) and its pure display rules (`presenter.py`). Calls `application` directly in the same process | Contain retrieval, prompt or citation logic |
@@ -58,19 +58,20 @@ AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) w
 2. Validate each file. Compute its SHA-256 and derive `source_id`.
 3. Parse into a canonical document: ordered elements, each with page/slide, heading path, element type and extraction method.
 4. Normalise deterministically. Chunk with structure awareness.
-5. Write the results to `data/processed/<corpus_version>/` and produce `reports/ingestion/<run_id>.json`.
-6. Build the sparse and vector indexes in `data/indexes/<index_version>/`.
+5. Write one JSON file per source to `data/processed/documents/<subject_id>/`, the manifest to `data/processed/corpus_manifest.json`, and an ingestion report.
+6. Embed the chunks when search first needs them, and cache the vectors in `data/indexes/embeddings/`.
 
 Details: [ingestion-design.md](../design/ingestion-design.md).
 
 ### 3.2 Question answering (online)
 
 1. Receive the question and `subject_id`, and validate them.
-2. Retrieve the top-K chunks within the subject. Each carries scores and provenance.
-3. Assemble the context. Each chunk gets a citation handle (e.g. `[S3]`) that maps to `source_id` plus page/slide.
-4. The LLM answers from that context only, citing handles. If the evidence is insufficient, it says so.
-5. Post-processing checks that every cited handle exists in the supplied context. Unresolvable citations are removed and flagged.
-6. Return the answer, the resolved citations, the evidence snippets, and the versions used.
+2. Choose the route: fast, or worked (with reasoning) for calculations, diagrams and configuration.
+3. Retrieve the top 8 slides within the subject. Each carries scores and provenance. Check that they cover the topic; if not, stop and say so.
+4. Assemble the context. Each chunk gets a citation handle (e.g. `[S3]`) that maps to `source_id` plus page/slide.
+5. The LLM answers from that context only, citing handles. If the evidence is insufficient, it says so.
+6. Post-processing checks that every cited handle exists in the supplied context. Citations that do not are flagged to the reader.
+7. Return the answer, the resolved citations, the evidence snippets, and the versions used.
 
 ### 3.3 Evaluation (offline)
 
@@ -97,6 +98,4 @@ Single machine, single user. Python venv, plus Ollama as a local service ([ADR-0
 
 ## 7. Open decisions
 
-- Vector store and embedding/answer models: decided by Phase 3/4 benchmarks.
-- Whether OS speaker notes are corpus evidence: see [ingestion-design.md §5](../design/ingestion-design.md#5-open-decisions).
-- When to add FastAPI: the Streamlit UI could call `application` directly at first. Decide in Phase 5.
+- When to add an API: only when a client other than the Streamlit app needs it ([ADR-0001](architecture-decision-records/ADR-0001-modular-monolith.md)).

@@ -1,6 +1,6 @@
 # Search improvement plan (proposal for owner review, 2026-12-23)
 
-> **Status:** plan, rules and the model download approved 2026-12-23 (steps 1 and 2). **S1 was tested the same day and failed its search rule** (see S1 result), so it stops. S2 is on hold until the perfect-search test (§4a) is read. It follows the two calculation experiments that were not adopted (calculation-improvement-design.md). All choices are made on the development split; validation is used once, to confirm; the holdout is used up.
+> **Status:** plan, rules and the model download approved 2026-12-23 (steps 1 and 2). **S1 was tested the same day and failed its search rule** (see S1 result), so it stops. The perfect-search test (§4a) gained 10.7 points on the 98 records where search misses a slide, which left the choice to the owner. **Owner decision 2026-12-23: stop work on search.** S2 was not run. It follows the two calculation experiments that were not adopted (calculation-improvement-design.md). All choices are made on the development split; validation is used once, to confirm; the holdout is used up.
 
 ## 1. Problem
 
@@ -105,6 +105,25 @@ If any condition fails, S1 stops there and no answers are generated.
 | in between | the owner decides, with the 95% interval |
 
 This is a diagnostic, not a candidate: the labels exist only for exam records, so the app can never search like this. The labels are also incomplete (S1 result), so the true ceiling may be a little higher.
+
+### Perfect-search result (2026-12-23)
+
+Both runs used Ollama 0.40.25 and the same 98 records. Marks are Claude's reading.
+
+| Group | n | Today's search | Perfect search | Gain |
+|---|---|---|---|---|
+| **All** | 98 | 47.4% | 58.2% | **+10.7** |
+| OOSAD | 23 | 69.6% | 73.9% | +4.3 |
+| Operating Systems | 42 | 36.9% | 46.4% | +9.5 |
+| TCP/IP | 33 | 45.5% | 62.1% | +16.7 |
+| Calculations | 30 | 40.0% | 51.7% | +11.7 |
+
+- **Codes:** today C 31, P 31, W 15, X 15, T 6; perfect search C 43, P 28, W 12, X 6, T 9. 26 records improved and 9 got worse.
+- **95% interval:** +3.6 to +17.9 points (resampling records).
+- **Borderline marks:** lowering six debatable perfect-search marks gives +7.7; raising three gives +12.2. The reading does not change.
+- **Reading:** between 5 and 15 points, so the owner decides. **Decision (owner, 2026-12-23): stop work on search;** S2 is not run.
+- **In context:** +10.7 on these 98 records is at most +4.7 on all 225 development records. The app cannot search perfectly, so a real change would recover only part of that.
+- **What search does not fix:** with the right slides supplied, 42% of the marks on these records are still lost, and cut-offs rise from 6 to 9. The answer model is the larger limit.
 
 ## 5. Answer test
 

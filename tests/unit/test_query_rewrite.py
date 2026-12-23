@@ -22,7 +22,7 @@ class FakeGenerator:
 
     def generate(self, messages):
         self.messages.append(messages)
-        return GenerationResult(text=self.text, stats={}, tool_calls=[])
+        return GenerationResult(text=self.text, stats={})
 
     def model_info(self):
         return {"name": "fake"}

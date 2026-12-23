@@ -1,6 +1,6 @@
 # Problem Statement, Scope and MVP Acceptance Criteria
 
-**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-06
+**Status:** in use as the project scope (written in Phase 0) · **Last updated:** 2026-12-06
 
 ## 1. Problem
 

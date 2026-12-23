@@ -339,6 +339,24 @@ def test_selected_records_keep_their_earlier_parts(tmp_path):
         run_generation_eval(cfg, answerer, dataset, info=info, record_ids={"R2", "R9"})
 
 
+def test_use_oracle_is_shared_by_all_routes():
+    from types import SimpleNamespace
+
+    from ai_answerme.evaluation.oracle import oracle_of, use_oracle
+
+    base = object()
+    fast, worked = SimpleNamespace(retriever=base), SimpleNamespace(retriever=base)
+    routed = SimpleNamespace(answerers={"fast": fast, "worked": worked})
+    assert oracle_of(routed) is None
+    oracle = use_oracle(routed, [])
+    assert oracle.base is base
+    assert fast.retriever is oracle and worked.retriever is oracle
+    assert oracle_of(routed) is oracle
+    single = SimpleNamespace(retriever=base)
+    assert oracle_of(single) is None
+    assert use_oracle(single, []) is oracle_of(single)
+
+
 def test_oracle_context_puts_labelled_pages_first(tmp_path):
     from ai_answerme.evaluation.oracle import OracleRetriever
 
@@ -360,27 +378,7 @@ def test_oracle_context_puts_labelled_pages_first(tmp_path):
     assert path.name.endswith("-oracle.md") and "Oracle context" in path.read_text("utf-8")
 
 
-def test_query_expansion_is_used_for_search_only():
-    from ai_answerme.generation.query_expansion import expand_query
-
-    retriever = FakeRetriever([_chunk(1)])
-    expander = FakeGenerator("<think>x</think>**Ready/Suspend** and Blocked/Suspend states.")
-    generator = FakeGenerator("Answer [S1]")
-    cfg = {**CONFIG, "query_expansion": {"prompt_version": "expand-0.1"}}
-    answerer = QuestionAnswerer(retriever, generator, cfg, {}, expander=expander)
-    answer = answerer.answer("Draw the 7-State model.", "operating_systems", 5)
-
-    passage = "Ready/Suspend and Blocked/Suspend states."
-    assert retriever.calls[0][0] == "Draw the 7-State model.\n" + passage
-    assert answer.query_expansion == passage and answer.search_query == retriever.calls[0][0]
-    assert "Ready/Suspend" not in generator.messages[1]["content"]  # never shown as evidence
-    assert expander.messages[1]["content"].endswith("Draw the 7-State model.")
-    assert "expansion_seconds" in answer.timing
-    with pytest.raises(ValueError, match="unknown query expansion"):
-        expand_query(expander, "expand-9", "q")
-
-
-def test_no_expansion_by_default():
+def test_search_uses_the_question_unchanged():
     retriever = FakeRetriever([_chunk(1)])
     answer = QuestionAnswerer(retriever, FakeGenerator("A [S1]"), CONFIG, {}).answer("q")
-    assert answer.query_expansion is None and retriever.calls[0][0] == "q"
+    assert answer.search_query == retriever.calls[0][0] == "q"

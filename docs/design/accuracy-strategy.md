@@ -1,6 +1,6 @@
 # Answer accuracy: diagnosis and strategy
 
-**Status:** proposal (2026-12-07), for owner review. It covers planning only; nothing here is implemented yet. Evidence comes from `generation-design.md` §3–3c and `retrieval-design.md` §5–5c.
+**Status:** plan from 2026-12-07, kept as history. S1 to S5 have been carried out; the results are in the generation and retrieval design notes. The figures below describe the system as it was then. Evidence comes from `generation-design.md` §3–3c and `retrieval-design.md` §5–5c.
 
 ## 1. The main issue
 

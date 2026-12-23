@@ -1,6 +1,6 @@
 # Evaluation Dataset Governance
 
-**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-06
+**Status:** in use · sections added later carry their own dates
 
 ## 1. Situation
 

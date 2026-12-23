@@ -26,7 +26,7 @@ from ai_answerme.application.answering import (  # noqa: E402
 )
 from ai_answerme.evaluation.dataset_builder import latest_dataset  # noqa: E402
 from ai_answerme.evaluation.generation_eval import run_generation_eval, write_report  # noqa: E402
-from ai_answerme.evaluation.oracle import OracleRetriever  # noqa: E402
+from ai_answerme.evaluation.oracle import use_oracle  # noqa: E402
 from ai_answerme.evaluation.retrieval_eval import load_documents  # noqa: E402
 from ai_answerme.retrieval.chunking import chunk_corpus  # noqa: E402
 
@@ -74,12 +74,9 @@ def main() -> int:
         info["cold_model"] = True
         for generator in generators:  # start from an unloaded model and an empty cache
             generator.unload()
-    if args.oracle_context and "routing" in config:
-        parser.error("--oracle-context is not supported with a routing config")
     if args.oracle_context:
-        retrieval_cfg = info["retrieval_config"]
-        chunks = chunk_corpus(docs, retrieval_cfg["chunking"])
-        answerer.retriever = OracleRetriever(answerer.retriever, chunks)
+        chunks = chunk_corpus(docs, info["retrieval_config"]["chunking"])
+        use_oracle(answerer, chunks)
     record_ids = None
     if args.records:
         lines = args.records.read_text(encoding="utf-8").splitlines()

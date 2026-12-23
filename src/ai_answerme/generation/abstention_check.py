@@ -174,36 +174,6 @@ def verify_check(
     )
 
 
-# Retry after a refusal (config abstention_check.retry_refusal). When the check found the
-# topic but the answer model still refused, the usual cause is that the model looked in the
-# excerpts for the question's own data (a table, pseudocode, figures given as text, the
-# scenario) and called it missing (held-out test run, 2026-12-10; the same on development
-# and validation). The note is added only to that one retry, so every answer the model
-# gives first time is unchanged. A main-prompt rule did the opposite on an 8B model
-# (answer-0.2: it refused 16 of 16; generation-design.md §3).
-_RETRY_0_1 = f"""Note: a check found that the excerpts do cover the topic of this question \
-({{topic}}); for example{{source}}: "{{quote}}".
-Facts given in the question itself (its values, tables, code, figures described in the \
-text, scenario and earlier parts) are the data to work on: they are not expected to be in \
-the excerpts. Apply the concepts and methods from the excerpts to that data, cite the \
-excerpts you use, and state any assumption. Write "{INSUFFICIENT_MARKER}" only if the \
-excerpts do not explain the concept or method the question needs."""
-
-RETRY_NOTES = {"retry-0.1": _RETRY_0_1}
-
-
-def retry_messages(
-    version: str, messages: list[dict], topic: str, quote: str, label: str | None
-) -> list[dict]:
-    """``messages`` with the retry note appended to the last (question) message."""
-    if version not in RETRY_NOTES:
-        raise ValueError(f"unknown refusal retry version: {version}")
-    source = f" [{label}]" if label else ""
-    note = RETRY_NOTES[version].format(topic=topic, quote=quote, source=source)
-    last = messages[-1]
-    return [*messages[:-1], {**last, "content": f"{last['content']}\n\n=====\n\n{note}"}]
-
-
 def refusal_text(verdict: CheckVerdict) -> str:
     topic = f" {verdict.topic}" if verdict.topic else " this question"
     return (

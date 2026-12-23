@@ -1,6 +1,6 @@
 # ADR-0004: Local-first model runtime
 
-- **Status:** Accepted for the MVP (2026-12-07): Ollama, qwen3:8b on GPU, qwen3-embedding:0.6b with CPU queries. Answer-quality comparison pending (Phase 4).
+- **Status:** Accepted for the MVP (2026-12-07): Ollama, qwen3:8b on GPU, qwen3-embedding:0.6b with CPU queries. The model pair is unchanged since; answer quality is measured in [generation-design.md](../../design/generation-design.md).
 - **Date:** 2026-12-06
 
 ## Context
@@ -65,4 +65,4 @@ Owner approved pulling `qwen3:8b` (8.2B, Q4_K_M, digest `500a1f067a9f`) and `qwe
   - 6 of 17 top-20 lists are identical. The other 11 differ by small reorderings of near-tied chunks, first appearing at rank 3–18.
   - One record changes a metric: OS Q1B-I, where a relevant chunk moves from rank 10 to 11.
   - This is the same order of effect as the GPU's own run-to-run variation (max vector difference 0.007).
-- **Status of this ADR:** the runtime (Ollama) and the model pair are decided for the MVP. Answer quality of the 8B vs the 4B is still to be measured in the Phase 4 generation evaluation.
+- **Status of this ADR:** the runtime (Ollama) and the model pair are decided for the MVP. The 4B answer model was never compared on answer quality. Two other models were (2026-12-17, generation-design.md §3l), and neither was adopted.

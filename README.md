@@ -104,6 +104,8 @@ Most ideas that sound like improvements weren't. Each one below was measured aga
 | Give the model a calculator | It used the calculator in only a handful of answers, and scores fell |
 | Swap in a newer 8–9B model | Two were tried: 24% and 21%, against 45% for the current one |
 | Finish answers that ran out of space | The rescued answers scored 22%; the pass mark was 40% |
+| Tell the model to list the question's numbers first | Better on the practice papers, not confirmed on others: calculations fell from 55% to 47% |
+| Use a search model almost seven times larger | It found fewer of the right slides: 67% in the top 8, against 73% |
 
 One idea did pass: *search small, read big*. On the unseen papers, it raised the share of relevant slides found in the top 10 results from 66% to 69%, and from 48% to 57% for TCP/IP.
 
@@ -170,6 +172,7 @@ docs/                      design notes, decisions and logs
 
 | If you want to know… | Read |
 |---|---|
+| Which document covers what | [Documentation guide](docs/README.md) |
 | What problem this solves, and what it leaves out | [Problem statement](docs/architecture/problem-statement.md) |
 | How the pieces fit together | [System architecture](docs/architecture/system-architecture.md) |
 | How quality is measured fairly | [Evaluation framework](docs/evaluation/evaluation-framework.md) and [dataset rules](docs/evaluation/dataset-governance.md) |
@@ -179,7 +182,7 @@ docs/                      design notes, decisions and logs
 
 ## What's next
 
-Calculations are the current focus. The plan, with its pass marks, is in the [calculation improvement design](docs/design/calculation-improvement-design.md).
+Better search can add only a little: handing the model the right slides raised its score by about 5 points at most over all practice questions. The limit is mostly the small local model itself. Details are in the [search improvement design](docs/design/search-improvement-design.md).
 
 ---
 

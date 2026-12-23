@@ -1,6 +1,6 @@
 # Ingestion Design
 
-**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-06
+**Status:** implemented in Phase 2 (§7); §§1–6 are the plan it was built from
 **Evidence base:** lecture-notes audit of 2026-12-04 ([progress log](../logs/progress-log.md))
 
 ## 1. Corpus facts (from the audit)
@@ -56,7 +56,7 @@
 5. Repair hyphenation at line breaks only when the joined word exists elsewhere in the document.
 6. **Never** remove symbols, code, command syntax, protocol names, IP addresses, or notation.
 
-## 5. Open decisions
+## 5. Decisions
 
 | Decision | Recommendation | Needs |
 |---|---|---|

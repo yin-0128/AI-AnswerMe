@@ -1,8 +1,8 @@
 # Data Schema
 
-**Status:** Draft v0.1 for review (Phase 0) · **Last updated:** 2026-12-06
+**Status:** implemented · **Last updated:** 2026-12-23
 
-These models will be implemented as Pydantic classes in `src/ai_answerme/domain/`. Field changes need a schema version bump and an entry here.
+These models are Pydantic classes in `src/ai_answerme/domain/`. Field changes need a schema version bump and an entry here.
 
 ## 1. Production domain (corpus)
 

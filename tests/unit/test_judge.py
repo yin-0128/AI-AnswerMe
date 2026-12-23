@@ -16,7 +16,7 @@ from ai_answerme.evaluation.judge import (
     parse_key_points,
 )
 from ai_answerme.generation.llm import GenerationResult, OllamaChat
-from tests.unit.test_tool_loop import _fake_server, _reply
+from tests.unit.test_llm_client import _fake_server, _reply
 
 VERSION = "judge-correct-0.1"
 

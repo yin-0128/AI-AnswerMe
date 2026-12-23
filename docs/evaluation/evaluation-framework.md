@@ -1,6 +1,6 @@
 # Evaluation Framework
 
-**Status:** Draft for review (Phase 0) · **Last updated:** 2026-12-07
+**Status:** in use · sections added later carry their own dates
 
 Each stage is evaluated separately before end-to-end scores are trusted. Dataset rules are in [dataset-governance.md](dataset-governance.md).
 
