@@ -53,10 +53,18 @@ jobs:
       # Blocking: a new known vulnerability fails the build (docs/security/threat-model.md T10).
       # The CPU torch wheels (+cpu) are not on PyPI, so pip-audit skips them; their version
       # numbers are checked separately in the next step.
+      # Accepted advisories, reviewed 2026-12-23 (threat-model.md, T10). Only these two IDs are
+      # ignored; any other finding still fails the build.
+      #   CVE-2026-137940 pillow: ImageMath crash; not used here; no fixed release yet.
+      #   CVE-2026-145808 transformers: `transformers serve` only; not used here. The fix (5.25.0)
+      #   waits for a parser re-check, because Docling reads the PDFs with this package.
       - name: Dependency audit (pip-audit)
-        run: pip-audit --skip-editable
+        run: >-
+          pip-audit --skip-editable
+          --ignore-vuln CVE-2026-137940
+          --ignore-vuln CVE-2026-145808
 
       - name: Dependency audit for the installed torch versions
         run: |
           python -c "import importlib.metadata as m; print('\n'.join(f'{n}=={m.version(n).split(\"+\")[0]}' for n in ('torch', 'torchvision')))" > torch-req.txt
-          pip-audit --no-deps -r torch-req.txt
+          pip-audit --no-deps -r torch-req.txt --ignore-vuln CVE-2026-137940

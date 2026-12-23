@@ -1,6 +1,6 @@
 # Calculation improvement design (proposal for owner review, 2026-12-17)
 
-> **Status:** approved 2026-12-17. E1 was run on 2026-12-18 and not adopted (see E1 Result). E2 is next. It follows calculation-aid-design.md (the calculator tool, not adopted) and the answer-model screen (generation-design.md §3l: no better model fits the 8 GB GPU). All development and judging use the development split. The holdout is used up, and the test results are not revised.
+> **Status:** approved 2026-12-17. E1 was run on 2026-12-18 and not adopted (see E1 Result). E2 was run on 2026-12-18, scored on 2026-12-23 and narrowly met its rule (see E2 Result). It is not adopted: the owner's decision and one confirmation are open. It follows calculation-aid-design.md (the calculator tool, not adopted) and the answer-model screen (generation-design.md §3l: no better model fits the 8 GB GPU). All development and judging use the development split. The holdout is used up, and the test results are not revised.
 
 ## 1. Problem
 
@@ -104,6 +104,44 @@ It also asks the model to list the given values first, before calculating. This 
 - the calculation score does not fall;
 - false abstentions (X) on the worked route do not rise;
 - cut-offs (T) do not rise by more than 2.
+
+**Result (run `20261218-033637-route-1.8-pc-qdata`; scored 2026-12-23, Claude's reading): rule met, narrowly. Not adopted yet.**
+
+| Worked route, 104 development records | Baseline `route-1.3-pc` | E2 `route-1.8-pc-qdata` | Rule |
+|---|---|---|---|
+| Score | 44.2% | **49.0%** (+4.8 points) | at least +3: met |
+| Calculation score (53 records) | 39.6% | 43.4% | not lower: met |
+| False abstentions (X) | 2 | 2 | not higher: met |
+| Cut-offs (T) | 16 | 18 | at most +2: met, at the limit |
+| C / P / W | 29 / 34 / 23 | 33 / 36 / 15 | |
+| Answer time p50 / p95 | 73 s / 289 s | 74 s / 281 s | |
+
+- **By subject:** Operating Systems 34% → 49%, TCP/IP 47% → 43%, OOSAD unchanged at 64%. The whole gain is in one subject.
+- **Per record:** 17 better, 10 worse. With the fast-route scores carried over, the whole development set goes from 57.8% to 60.0%.
+- **Uncertainty:** the 95% bootstrap interval of the paired difference is -1.4 to +11.5 points, so no gain at all is still possible.
+- **Sensitivity to marking:** marking 4 borderline answers half a mark lower (MAY2023 Q4B; MAY2024 Q2A-II, Q2B-II and Q5A-I, all OS) gives +2.9 points, just below the rule.
+- **Scoring method:** 85 answers were read without the baseline marks in view, 18 cut-offs were marked T automatically and 1 was carried over. Marks that had moved were then compared with the baseline answers. Eight were changed to match how the baseline marked an equivalent answer or omission (3 up, 5 down); this lowered the first-pass score from 50.0% to 49.0%.
+- **What improved:** slide example values replaced the question's less often. Segment offsets, the CFS weights and one VLSM allocation are now right or nearly right.
+- **What got worse:** 10 answers that finished before were cut off, against 8 that now finish. Two calculations were declined because "the data is not in the excerpts".
+
+### E2 validation check (rule fixed 2026-12-23, before the run)
+
+**Run:** `route-1.8-pc-qdata`, cold, once, on the 46 validation records that take the worked route (`eval-all-v0.8`, with `--records`). Fast-route answers do not change. About 1.5 h.
+
+**Baseline:** the same 46 records in `20261214-201526-route-1.3-pc`: 51.1% (16 C, 15 P, 6 W, 2 X, 7 T); calculations 26.3% (19 records).
+
+**Runtime guard:** Ollama has updated itself from 0.40.22 (baseline) to 0.40.25. Before the E2 run, `route-1.3-pc` repeats 6 of these records. If all 6 answers are identical to the baseline, the baseline stands. If any differs, the baseline must be run again on 0.40.25 before the comparison.
+
+**Confirmed if all of these hold:**
+- the score is not below the baseline;
+- the calculation score is not below the baseline;
+- X is not above the baseline;
+- T is not more than 2 above the baseline;
+- TCP/IP is not more than 5 points below the baseline (it fell on development).
+
+**Marking:** first without the baseline marks in view; then every moved mark is compared with the baseline answer, and equivalent answers get the same mark.
+
+**Limits:** validation has already informed several decisions and has only 46 such records, so a pass means "no sign of harm on other papers", not a proven gain. Adoption remains the owner's decision.
 
 ### Confirmation
 

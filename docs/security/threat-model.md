@@ -39,6 +39,9 @@ Authentication, multi-tenant isolation, network attackers, at-rest encryption. T
 
 ## 5. Known gaps and open decisions (2026-12-10)
 
+- **T10, two accepted advisories (2026-12-23):** CI ignores these two IDs only; any other finding still fails the build. Neither affected feature is used by this project's code.
+  - **CVE-2026-137940, `pillow` 13.0.0:** a crafted TIFF can crash a program that runs an `ImageMath` divide or modulo. No fixed release exists yet. Upgrade and remove the exception when one does.
+  - **CVE-2026-145808, `transformers` 5.20.2:** affects the `transformers serve` web server, which is never started here. Fixed in 5.25.0. Docling uses this package to read the PDFs, so the upgrade needs a parser check first (setup-and-deployment.md §1). Remove the exception with that upgrade.
 - **T10, known vulnerabilities: resolved 2026-12-10.** `pip-audit` reported 89 findings in `pillow` 12.3.0, `filelock` 4.1.0 and `soupsieve` 2.10, all indirect. Every fix needed Python 3.11 or newer.
   - **Owner decision:** the project moved to **Python 3.12**.
     - Upgraded `streamlit` 1.65.0 → 1.68.0, because 1.65.0 capped pillow below 13.

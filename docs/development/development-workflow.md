@@ -24,7 +24,7 @@ pip-audit --skip-editable  # known vulnerabilities in installed packages
 **CI** (`.github/workflows/ci.yml`, GitHub Actions) runs these on every push to `main` and on every pull request.
 - It runs on Python 3.12, the project's version.
 - It installs CPU PyTorch.
-- pip-audit is blocking: a known vulnerability fails the build. The CPU torch wheels are not on PyPI, so a second step audits their version numbers (see threat-model.md T10).
+- pip-audit is blocking: a known vulnerability fails the build, except the two accepted advisories listed in `ci.yml` and threat-model.md (T10). The plain local command still reports those two. The CPU torch wheels are not on PyPI, so a second step audits their version numbers (see threat-model.md T10).
 - CI uses only the synthetic fixtures. On 2026-12-10 the full suite passed in a clean clone with no `data/` content.
 
 Tests must not depend on private materials in `data/raw/` or on local models. Use small synthetic fixtures in `tests/fixtures/`. Tests that need real data or Ollama are marked (e.g. `@pytest.mark.local_data`) and skipped by default.

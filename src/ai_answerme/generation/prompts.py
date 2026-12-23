@@ -146,6 +146,17 @@ _SYSTEM_0_6 = _SYSTEM_0_1.replace(
 )
 assert _SYSTEM_0_6 != _SYSTEM_0_1
 
+# 0.7 (calculation-improvement-design.md E2): question data first. The slides give the
+# method; their worked examples are not the data for this question.
+_SYSTEM_0_7 = _SYSTEM_0_1.replace(
+    "For calculations, show the steps.",
+    "For calculations, show the steps. Before calculating, list the values given in the "
+    "question (and in its earlier parts). The excerpts supply the method; numbers in their "
+    "worked examples are not the data for this question. Where a question value differs from "
+    "an excerpt example, use the question value.",
+)
+assert _SYSTEM_0_7 != _SYSTEM_0_1
+
 PROMPTS = {
     "answer-0.1": _SYSTEM_0_1,
     "answer-0.2": _SYSTEM_0_2,
@@ -153,6 +164,7 @@ PROMPTS = {
     "answer-0.4": _SYSTEM_0_4,
     "answer-0.5": _SYSTEM_0_5,
     "answer-0.6": _SYSTEM_0_6,
+    "answer-0.7": _SYSTEM_0_7,
 }
 
 

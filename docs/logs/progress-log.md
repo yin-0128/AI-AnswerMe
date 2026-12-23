@@ -1153,3 +1153,9 @@
   - Worked p95 latency 290 s → 298 s: passes.
   - The rescued answers often contradict or discard the working. 3 became false abstentions.
 - **Next:** E2 (prompt `answer-0.7`, development worked route, about 2.5–3 h) against the unchanged `route-1.3-pc` baseline.
+
+## 2026-12-23 — E2 scored; README rewritten; CI audit exceptions
+
+- **E2, question data first** (`route-1.8-pc-qdata`, prompt `answer-0.7`; calculation-improvement-design.md): the worked route scores 49.0% against 44.2%, and calculations 43.4% against 39.6% (Claude's reading). The rule is met, but narrowly: the 95% interval of the difference is -1.4 to +11.5 points, and the gain is all in Operating Systems. Not adopted; the owner decides, and one confirmation is still needed.
+- **README:** rewritten for newcomers, with a screenshot made from invented notes.
+- **CI:** the run for the README push failed on two newly published advisories (`pillow` CVE-2026-137940, `transformers` CVE-2026-145808), not on the README. Neither affected feature is used here. CI now ignores these two IDs only, with the reasons and removal conditions in threat-model.md (T10).
