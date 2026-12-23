@@ -1,6 +1,6 @@
 # Calculation improvement design (proposal for owner review, 2026-12-17)
 
-> **Status:** approved 2026-12-17. E1 was run on 2026-12-18 and not adopted (see E1 Result). E2 was run on 2026-12-18, scored on 2026-12-23 and narrowly met its rule (see E2 Result). It is not adopted: the owner's decision and one confirmation are open. It follows calculation-aid-design.md (the calculator tool, not adopted) and the answer-model screen (generation-design.md §3l: no better model fits the 8 GB GPU). All development and judging use the development split. The holdout is used up, and the test results are not revised.
+> **Status:** approved 2026-12-17. E1 was run on 2026-12-18 and not adopted (see E1 Result). E2 was run on 2026-12-18, scored on 2026-12-23 and narrowly met its rule (see E2 Result), but it failed the validation check on the same day (see E2 validation result). Not adopted (owner decision, 2026-12-23). It follows calculation-aid-design.md (the calculator tool, not adopted) and the answer-model screen (generation-design.md §3l: no better model fits the 8 GB GPU). All development and judging use the development split. The holdout is used up, and the test results are not revised.
 
 ## 1. Problem
 
@@ -132,6 +132,10 @@ It also asks the model to list the given values first, before calculating. This 
 
 **Runtime guard:** Ollama has updated itself from 0.40.22 (baseline) to 0.40.25. Before the E2 run, `route-1.3-pc` repeats 6 of these records. If all 6 answers are identical to the baseline, the baseline stands. If any differs, the baseline must be run again on 0.40.25 before the comparison.
 
+**Guard result (2026-12-23, `20261223-112236-route-1.3-pc`): failed.** All 6 answers differ from the baseline, although the questions, prompts, search settings and models are the same. Five of the 6 records were given the same 8 slides, 3 of them in a different order; one had 7 of 8 in common. The recorded runtime version is the only difference found that affects answers. The E2 validation run has not started: it needs a new baseline on the same Ollama version.
+
+**New baseline (owner decision 2026-12-23, before either run):** `route-1.3-pc` and then `route-1.8-pc-qdata` both run cold on the 46 records with Ollama 0.40.25. The conditions below stay the same, but "baseline" now means this new run, not the 2026-12-14 one. Both runs are marked together under the same procedure. The 6 guard records also show whether 0.40.25 repeats its own answers. If the version changes before both runs finish, the comparison is void.
+
 **Confirmed if all of these hold:**
 - the score is not below the baseline;
 - the calculation score is not below the baseline;
@@ -142,6 +146,34 @@ It also asks the model to list the given values first, before calculating. This 
 **Marking:** first without the baseline marks in view; then every moved mark is compared with the baseline answer, and equivalent answers get the same mark.
 
 **Limits:** validation has already informed several decisions and has only 46 such records, so a pass means "no sign of harm on other papers", not a proven gain. Adoption remains the owner's decision.
+
+### E2 validation result (2026-12-23): not confirmed
+
+Runs: `20261223-123315-route-1.3-pc` (new baseline) and `20261223-134915-route-1.8-pc-qdata` (E2), both cold on the same 46 records. Ollama was 0.40.25 at the start and after each run. All 6 guard records repeated word for word in the new baseline. Scores are Claude's reading.
+
+| 46 worked records | New baseline | E2 |
+|---|---|---|
+| C / P / W / X / T | 21 / 12 / 10 / 0 / 3 | 17 / 19 / 3 / 2 / 5 |
+| Score | 58.7% | 57.6% |
+| Calculations (19) | 55.3% | 47.4% |
+| OOSAD (9) | 66.7% | 72.2% |
+| Operating Systems (16) | 50.0% | 56.2% |
+| TCP/IP (21) | 61.9% | 52.4% |
+
+| Condition | Result | Met? |
+|---|---|---|
+| Score not below the baseline | 57.6% vs 58.7% | no |
+| Calculations not below the baseline | 47.4% vs 55.3% | no |
+| X not above the baseline | 2 vs 0 | no |
+| T at most 2 above the baseline | 5 vs 3 | yes |
+| TCP/IP at most 5 points below the baseline | 9.5 points below | no |
+
+- **Changes:** 5 answers scored higher and 5 lower. The gains were mostly W to P; the losses were mostly full answers that became partial or were cut off.
+- **TCP/IP fell on both splits** (development 47% to 43%). Here E2 gave subnets out of size order (Q1A-II, Q1B) and did not round fragment data to a multiple of 8 (Q5B-III), where the baseline was right.
+- **Borderline marks do not change the outcome.** Raising E2's two most debatable marks (OS Q2A-I, TCP/IP Q4A-II) to C gives 59.8% overall, but calculations (50.0%), X and TCP/IP (7.1 points below) still fail.
+- **Decision (owner, 2026-12-23):** E2 is not adopted. `route-1.3-pc` stays the default. The prompt and configs stay in the repository as a record.
+
+**Effect of the Ollama update.** The unchanged default scored 51.1% on these records on 0.40.22 and 58.7% on 0.40.25 (9 answers higher, 5 lower). This does not show that the new version is better: it is one run of each on 46 records, and the two runs were marked on different days. It does show that a runtime update alone can move this score by more than the whole E2 gain on development (4.8 points). Later comparisons therefore need both sides on the same Ollama version.
 
 ### Confirmation
 

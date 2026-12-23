@@ -1159,3 +1159,12 @@
 - **E2, question data first** (`route-1.8-pc-qdata`, prompt `answer-0.7`; calculation-improvement-design.md): the worked route scores 49.0% against 44.2%, and calculations 43.4% against 39.6% (Claude's reading). The rule is met, but narrowly: the 95% interval of the difference is -1.4 to +11.5 points, and the gain is all in Operating Systems. Not adopted; the owner decides, and one confirmation is still needed.
 - **README:** rewritten for newcomers, with a screenshot made from invented notes.
 - **CI:** the run for the README push failed on two newly published advisories (`pillow` CVE-2026-137940, `transformers` CVE-2026-145808), not on the README. Neither affected feature is used here. CI now ignores these two IDs only, with the reasons and removal conditions in threat-model.md (T10).
+
+## 2026-12-23 — E2 failed the validation check; Ollama 0.40.25 changes answers
+
+- **Runtime guard failed:** Ollama had updated itself from 0.40.22 to 0.40.25, and all 6 guard answers differed from the old baseline. The owner approved a new baseline on 0.40.25.
+- **Runs:** `route-1.3-pc` and `route-1.8-pc-qdata`, cold, 46 validation worked records each, about 2 h 25 min in total. The version stayed at 0.40.25, and the 6 guard answers repeated word for word.
+- **Result (Claude's reading):** baseline 58.7%, E2 57.6%; calculations 55.3% vs 47.4%; TCP/IP 61.9% vs 52.4%; X 0 vs 2; T 3 vs 5. Four of the five conditions fail, so E2 is not confirmed. Details: calculation-improvement-design.md, "E2 validation result".
+- **Decision (owner):** E2 is not adopted. `route-1.3-pc` stays the default.
+- **Runtime effect:** the unchanged default moved from 51.1% to 58.7% on these records after the update. This is one run of each, so it is not evidence that the new version is better, but scores from different Ollama versions should not be compared.
+- **Next:** search quality is the largest remaining source of lost marks (no experiment approved yet).
