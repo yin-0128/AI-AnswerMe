@@ -24,12 +24,6 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.4",
 ]
-# Second-stage reranker (retrieval/reranker.py, retriever type "rerank"). Both already come
-# with docling; listed so the direct use is explicit.
-rerank = [
-    "torch>=2.4",
-    "transformers>=4.51",
-]
 # Student app (src/ai_answerme/ui/streamlit_app.py). Pinned: AppTest smoke tests depend on it.
 ui = [
     "streamlit==1.68.0",

@@ -122,9 +122,8 @@ def run_retrieval_eval(
         indexes_root / "embeddings",
         config["chunking"]["version"],
         embedder,
-        enrichment_root=paths.processed_root / "enrichment",
         documents=docs,
-        processed_root=paths.processed_root,
+        config_version=config.get("config_version"),
     )
     index_seconds = time.perf_counter() - t0
 
@@ -163,10 +162,6 @@ def run_retrieval_eval(
                 "subject_id": record["subject_id"],
                 "question_type": record["question_type"],
                 "query": query,
-                # Search-only rewrite (retriever type "rewrite"); None for other retrievers.
-                "rewritten_query": getattr(index, "last_rewrite", None),
-                # Glossary terms added to the search (retriever type "glossary", §5k).
-                "glossary": getattr(index, "last_glossary", None),
                 "metrics": metrics,
                 "required_pages": sorted(f"{s}#p{p}" for s, p in required),
                 "unreachable_required_pages": sorted(
@@ -209,46 +204,15 @@ def run_retrieval_eval(
 
 
 def _retriever_summary(cfg: dict) -> str:
-    if cfg["type"] == "hybrid":
-        parts = " + ".join(
-            _retriever_summary(c) + (f" ×{c['weight']}" if c.get("weight", 1.0) != 1.0 else "")
-            for c in cfg["components"]
-        )
-        return f"RRF(k={cfg.get('rrf_k', 60)}, candidates={cfg['candidates']}) of [{parts}]"
-    if cfg["type"] == "rerank":
-        fuse = f", fused with the base ranking ({cfg['fuse']})" if cfg.get("fuse") else ""
-        return (
-            f"rerank {cfg['reranker']['model']} over top {cfg['candidates']} of "
-            f"[{_retriever_summary(cfg['base'])}]{fuse}"
-        )
-    if cfg["type"] == "rewrite":
-        return (
-            f"RRF(k={cfg.get('rrf_k', 60)}, candidates={cfg.get('candidates', 60)}) of "
-            f"[{_retriever_summary(cfg['base'])}] searched with the query and with search "
-            f"terms {cfg['rewriter']['prompt_version']} ({cfg['rewriter']['model']})"
-        )
     if cfg["type"] == "parent_child":
         ch = cfg["children"]
-        fuse = (
-            f", RRF(k={cfg.get('rrf_k', 60)}) with the page ranking"
-            if cfg.get("fuse_with_parent")
-            else ""
-        )
         return (
             f"parent-child: [{_retriever_summary(cfg['base'])}] over child chunks {ch['version']} "
             f"({ch['min_words']}-{ch['max_words']} words, top {cfg['candidates']}), "
-            f"returning pages{fuse}"
-        )
-    if cfg["type"] == "glossary":
-        return (
-            f"[{_retriever_summary(cfg['base'])}] with course glossary "
-            f"{cfg['glossary']['version']} (search-only query expansion)"
+            f"returning pages"
         )
     if cfg["type"] == "dense":
-        ctx = (
-            f" + context sentences {cfg['enrichment']['version']}" if cfg.get("enrichment") else ""
-        )
-        return f"dense {cfg['embedder']['model']}{ctx}"
+        return f"dense {cfg['embedder']['model']}"
     return f"bm25 k1={cfg['k1']} b={cfg['b']}"
 
 
@@ -306,13 +270,6 @@ def write_report(result: dict, reports_dir: Path, show_top: int = 5) -> Path:
             else f"### {row['record_id']} — MRR {rm['mrr']:.2f}"
         )
         lines.append(f"- Query: {row['query'][:200]!r}")
-        if row.get("rewritten_query"):
-            lines.append(f"- Search terms (rewrite, search only): {row['rewritten_query']!r}")
-        if row.get("glossary"):
-            g = row["glossary"]
-            lines.append(
-                f"- Glossary (search only): {', '.join(g['entries'])} added {g['added']!r}"
-            )
         lines.append(f"- Required: {', '.join(row['required_pages'])}")
         if row["unreachable_required_pages"]:
             lines.append(

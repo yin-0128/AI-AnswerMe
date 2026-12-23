@@ -1,5 +1,5 @@
 # Exact versions of the working environment (Python 3.12, Windows + CUDA 13.0, 2026-12-10).
-# Install with: pip install -c constraints.txt -e ".[dev,ui,rerank,bench]"
+# Install with: pip install -c constraints.txt -e ".[dev,ui,bench]"
 # The stored corpus was parsed with these docling/rapidocr versions; changing them changes
 # ingestion output, so a parser upgrade needs a re-ingest and new baselines (progress log).
 # torch/torchvision are installed separately (CUDA or CPU index), see setup-and-deployment.md.

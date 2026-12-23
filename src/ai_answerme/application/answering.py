@@ -14,6 +14,7 @@ from pathlib import Path
 
 from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
 from ai_answerme.domain.corpus import SourceDocument
+from ai_answerme.domain.removed import RemovedSettingError
 from ai_answerme.generation.abstention_check import AbstentionChecker, refusal_text
 from ai_answerme.generation.citations import (
     evidence_coverage,
@@ -41,10 +42,6 @@ _REMOVED = {
 }
 
 
-class RemovedSettingError(ValueError):
-    pass
-
-
 def reject_removed_settings(config: dict) -> None:
     """Refuse a config that needs a removed experiment, rather than quietly ignoring it."""
     for path, name in _REMOVED.items():
@@ -52,10 +49,7 @@ def reject_removed_settings(config: dict) -> None:
         for key in path.split("."):
             value = (value or {}).get(key)
         if value:
-            raise RemovedSettingError(
-                f"config {config.get('config_version')} uses {name}, which was removed. "
-                f"Check out commit {LAST_WITH_EXPERIMENTS} to run it."
-            )
+            raise RemovedSettingError(config.get("config_version"), name, LAST_WITH_EXPERIMENTS)
 
 
 def source_units(docs: list[SourceDocument]) -> dict[str, str]:
@@ -177,9 +171,8 @@ def build_answerer(
             project_root / "data/indexes/embeddings",
             retrieval_cfg["chunking"]["version"],
             embedder,
-            enrichment_root=project_root / "data/processed/enrichment",
             documents=docs,
-            processed_root=project_root / "data/processed",
+            config_version=retrieval_cfg.get("config_version"),
         )
     else:
         retriever_info = {"shared": True}

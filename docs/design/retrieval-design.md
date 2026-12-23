@@ -1,6 +1,6 @@
 # Retrieval Design
 
-**Status:** Phase 3. BM25 baseline, dense and hybrid experiments run (2026-12-07). **Default since 2026-12-14: parent-child** `retrieval-0.12-parent-child` (§5i; owner decision, confirmed on validation 2026-12-14): small child chunks are searched with the same dense embedder and each page is returned as its best child. Previous default: dense `retrieval-0.4-dense-cpuq` (`configs/retrieval.json`), with question embeddings computed on the CPU so `qwen3:8b` keeps the GPU (owner decision 2026-12-07; ADR-0004). No vector database (ADR-0005 accepted).
+**Status:** in use; work on search stopped on 2026-12-23 (owner decision, search-improvement-design.md §4a). Hybrid search, the reranker, context sentences, query rewriting, the glossary and page fusion were removed from the code that day; the last commit with them is `6286fd1`. **Default since 2026-12-14: parent-child** `retrieval-0.12-parent-child` (§5i; owner decision, confirmed on validation 2026-12-14): small child chunks are searched with the same dense embedder and each page is returned as its best child. Previous default: dense `retrieval-0.4-dense-cpuq` (`configs/retrieval.json`), with question embeddings computed on the CPU so `qwen3:8b` keeps the GPU (owner decision 2026-12-07; ADR-0004). No vector database (ADR-0005 accepted).
 
 ## 1. Pipeline
 
@@ -14,7 +14,7 @@ processed documents ──► chunking ──► index ────────�
 | Chunking | `retrieval/chunking.py` | `chunking.version`, `strategy`, `max_words` |
 | BM25 index and search | `retrieval/bm25.py` | `retriever.k1`, `retriever.b` |
 | Embeddings (Ollama) + vector cache | `retrieval/embeddings.py` | `retriever.embedder.*` |
-| Dense, RRF fusion, factory | `retrieval/retrievers.py` | `retriever.type` = `bm25` \| `dense` \| `hybrid` |
+| Dense, parent-child, factory | `retrieval/retrievers.py` | `retriever.type` = `bm25` \| `dense` \| `parent_child` |
 | Query construction | `evaluation/retrieval_eval.py::build_query` | `query.include_parent_context` |
 | Metrics | `evaluation/retrieval_metrics.py` | `evaluation.ks`, `ndcg_k`, `split` |
 | Experiment runner | `scripts/eval_retrieval.py` | `--config`, `--dataset`, `--split` |
@@ -46,7 +46,7 @@ Run: `python scripts/eval_retrieval.py [--config <file>] [--split development|va
 Query: …`.
   - Vectors are L2-normalised, and search is exact cosine in numpy with the subject filter.
   - Vectors are cached in `data/indexes/embeddings/<model>/<chunking version>.npz`, keyed by chunk-text SHA-256, so only changed chunks are re-embedded. Re-embedding is not bit-exact on GPU (see ADR-0004), so results reproduce exactly from the cache.
-- **Hybrid.** Reciprocal Rank Fusion (RRF) with rrf_k 60 over the top 50 candidates of BM25 and of dense, equally weighted.
+- **Hybrid** (removed from the code on 2026-12-23 (not adopted); the last commit with it is `6286fd1`). Reciprocal Rank Fusion (RRF) with rrf_k 60 over the top 50 candidates of BM25 and of dense, equally weighted.
 - **Tests.** Unit tests use a deterministic fake embedder, so CI never needs Ollama.
 
 ## 4. Metric definitions
@@ -164,7 +164,7 @@ Leaving out the parent context helps TCP/IP but hurts the other two subjects, so
 ## 5c. Reranker experiment: Qwen3-Reranker-0.6B (`eval-all-v0.4`, development split, 17 records, 2026-12-07)
 
 **Setup:**
-- `retrieval/reranker.py`, retriever type `"rerank"`.
+- `retrieval/reranker.py`, retriever type `"rerank"`, removed from the code on 2026-12-23 (not adopted); the last commit with it is `6286fd1`.
 - The default dense retriever (`retrieval-0.4`) proposes 30 candidates. `Qwen/Qwen3-Reranker-0.6B` rescores them with the yes/no last-token method from the model card. It runs on transformers + torch, pinned to revision `e61197ed45024b0ed8a2d74b80b4d909f1255473`.
 - The input is the heading path plus the chunk text.
 - `"fuse": "rrf"` optionally fuses the dense and reranker rankings (RRF, k=60).
@@ -196,7 +196,7 @@ MRR by subject (dense / rerank / rrf):
 
 ## 5d. Contextual enrichment: `retrieval-0.8-dense-ctx` (accuracy-strategy.md S3, 2026-12-09)
 
-**Design** (`retrieval/enrichment.py`, `scripts/enrich_chunks.py`):
+**Design** (`retrieval/enrichment.py`, `scripts/enrich_chunks.py`; removed from the code on 2026-12-23 (not adopted); the last commit with it is `6286fd1`):
 - Offline, qwen3:8b writes one or two sentences (at most 50 words) per chunk. They say what the slide covers and where it fits in the deck.
 - **Inputs:** the deck title (first slide), the titles of up to 2 slides on each side in the same deck, and the slide text (at most 400 words). The prompt contains only lecture-note material: no exam questions or reference answers, so the step cannot leak answers.
 - **Search only:** the dense index embeds `context + "
@@ -286,7 +286,7 @@ MRR by subject (dense / rerank / rrf):
 
 ## 5f. Query rewriting: `retrieval-0.10-rewrite` (development, 2026-12-11)
 
-**Design** (`retrieval/query_rewrite.py`, retriever type `rewrite`):
+**Design** (`retrieval/query_rewrite.py`, retriever type `rewrite`; removed from the code on 2026-12-23 (not adopted); the last commit with it is `6286fd1`):
 - qwen3:8b, thinking off, writes one line of 5–15 search terms in lecture-note vocabulary (`rewrite-0.1`). The input is the same query text the search uses (scenario plus subquestion).
 - That line is searched separately with the same dense index. The two rankings are fused by RRF (60 candidates each, rrf_k 60). An empty rewrite falls back to the plain ranking.
 - Search only: the terms are never shown to the answer model or used as evidence. The prompt contains no reference answers.
@@ -603,7 +603,7 @@ Scoring (Claude's reading, generation-design.md §4a rules, not blind to the run
 - Who reviews the entries (proposed: kow, once, before the run).
 
 **Built (2026-12-14):**
-- **Code:** `retrieval/glossary.py` (`normalise`, `Glossary.expand`, `load_glossary`, `GlossaryRetriever`) and retriever type `glossary` in `build_retriever`, with `processed_root` for the private file. The retrieval report records, per record, the entries that fired and the terms added. 21 tests.
+- **Code** (removed from the code on 2026-12-23 (not adopted); the last commit with it is `6286fd1`; the private glossary files are kept): `retrieval/glossary.py` (`normalise`, `Glossary.expand`, `load_glossary`, `GlossaryRetriever`) and retriever type `glossary` in `build_retriever`, with `processed_root` for the private file. The retrieval report records, per record, the entries that fired and the terms added. 21 tests.
 - **Loading enforces the rules:** it refuses an unreviewed entry, an entry with fewer than two terms, an empty or ungrounded `grounding` (no term found word for word on those slides), an unknown `origin`, a `dev-gap` entry without `prompted_by`, a duplicate id, more than 40 entries, or a version mismatch.
 - **`glossary-0.1`:** 39 entries, frozen.
   - 8 `dev-gap` entries, each listing the records that prompted it: the 7-state model, IPv6 auto-config / EUI-64, route summarization, usable addresses, protocol data unit, behavioral state machine, ERD, default route.
@@ -714,6 +714,8 @@ The **holdout split** (dataset-governance.md) exists to confirm changes that dev
 - **Outcome:** parent-child search stays the default, confirmed by A1. glossary-0.2 is not recommended. The holdout is now used up for these two decisions.
 
 ## 6. Next experiments (one variable each, development split)
+
+> Closed 2026-12-23: search work stopped. Kept as the list from Phase 3.
 
 1. **Default chosen: dense** (`retrieval-0.2-dense`, owner decision 2026-12-07). Re-check hybrid with weighted RRF once the dataset has more questions, and only on development data.
 2. **Label more questions (Step A).** This is the biggest lever for trustworthy comparisons. The validation split is still empty.

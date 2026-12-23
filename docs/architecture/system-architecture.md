@@ -40,7 +40,7 @@ AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) w
 | `ingestion/` | File validation (signature, size, zip limits), hashing, source IDs, ingestion reports | Parse content (delegates to `document_processing`) |
 | `document_processing/` | Format-specific parsers (PDF, PPTX), normalisation, canonical representation, chunking | Know about indexes or models |
 | `storage/` | Backups of the private data (`backup.py`). Processed documents are written by `ingestion/`, the vector cache by `retrieval/embeddings.py` | Contain retrieval logic |
-| `retrieval/` | Dense parent-child search with a subject filter (default), plus the keyword, hybrid, rerank and other variants used in experiments; returns scored chunks with provenance | Generate text |
+| `retrieval/` | Dense parent-child search with a subject filter (default), plus plain dense search and a keyword (BM25) baseline; returns scored chunks with provenance | Generate text |
 | `generation/` | Question routing, the pre-answer check that the notes cover the topic, context assembly, versioned prompts, LLM client, citation parsing and validation | Retrieve directly; it receives chunks |
 | `application/` | Joins the steps into one answer (`answering.py`) and the app's question boxes into one question (`question_input.py`) | Contain parsing or model details |
 | `evaluation/` | Dataset loading and validation, retrieval metrics, generation rubric capture, experiment reports | Write to the production corpus |

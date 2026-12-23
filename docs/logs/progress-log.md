@@ -1199,3 +1199,10 @@
 - **Live check of the question boxes:** three development questions through the app page and the real model, no errors. With the table typed in, the CFS question was answered correctly; without it, the reminder appeared and the answer was wrong. The fragmentation question, with its earlier part filled in, gave the right count.
 - **Checks:** 458 tests pass and Ruff is clean with the tidy-up applied to the main folder.
 - **Decision (owner):** stop work on search; S2 (12 slides) is not run. Next: remove the unused search experiments from the code.
+
+## 2026-12-23 — Unused search experiments removed
+
+- **Removed** (owner decision, after search work stopped): hybrid search, the reranker, context sentences (with `scripts/enrich_chunks.py`), query rewriting, the course glossary and fusion with the page ranking. The last commit with them is `6286fd1`. Their configs stay as records and are refused with a message naming that commit.
+- **Kept:** parent-child search (the default), plain dense search (used inside it and by older configs) and the BM25 baseline (tests use it without a model). Private data files, including the glossary and the context sentences, were not touched.
+- **Setup:** the `rerank` install extra is gone, because only the reranker used it. No installed package changes: docling brings in torch and transformers anyway.
+- **Behaviour unchanged:** on 223 development questions the search returns the same slides in the same order as before (run `20261223-191846` against `20261223-140613`), and the default answer path sends identical model requests in the canned-reply test. 431 tests pass (fewer because the removed code's tests went with it).

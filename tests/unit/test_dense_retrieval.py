@@ -1,11 +1,11 @@
-"""Dense/hybrid retrieval with a deterministic fake embedder (no Ollama needed in tests)."""
+"""Dense retrieval with a deterministic fake embedder (no Ollama needed in tests)."""
 
 import hashlib
 
 import numpy as np
 import pytest
 
-from ai_answerme.retrieval.bm25 import ScoredChunk, tokenize
+from ai_answerme.retrieval.bm25 import tokenize
 from ai_answerme.retrieval.chunking import chunk_corpus
 from ai_answerme.retrieval.embeddings import (
     EmbeddingError,
@@ -14,12 +14,7 @@ from ai_answerme.retrieval.embeddings import (
     format_query,
     l2_normalise,
 )
-from ai_answerme.retrieval.retrievers import (
-    DenseIndex,
-    HybridRetriever,
-    build_retriever,
-    reciprocal_rank_fusion,
-)
+from ai_answerme.retrieval.retrievers import DenseIndex, build_retriever
 
 from .test_retrieval import CHUNKING, CONFIG, NET_DOC, OS_DOC, workspace  # noqa: F401
 
@@ -88,36 +83,8 @@ def test_embedding_cache_ignored_for_other_model(tmp_path):
     assert fresh == 1
 
 
-def _hit(chunk, rank):
-    return ScoredChunk(chunk, 0.0, rank)
-
-
-def test_rrf_hand_computed():
-    a, b, c = _chunks()[:3]
-    fused = reciprocal_rank_fusion(
-        [[_hit(a, 1), _hit(b, 2)], [_hit(b, 1), _hit(c, 2)]], k=3, rrf_k=60
-    )
-    assert [h.chunk.chunk_id for h in fused][0] == b.chunk_id  # 1/62 + 1/61 beats 1/61
-    assert fused[0].score == pytest.approx(1 / 62 + 1 / 61, abs=1e-6)
-    assert [h.rank for h in fused] == [1, 2, 3]
-
-
-def test_build_hybrid_from_config(tmp_path):
-    cfg = {
-        "type": "hybrid",
-        "candidates": 5,
-        "rrf_k": 60,
-        "components": [
-            {"type": "bm25", "k1": 1.2, "b": 0.75},
-            {"type": "dense", "embedder": {"runtime": "ollama", "model": "fake-embed"}},
-        ],
-    }
-    retriever, info = build_retriever(cfg, _chunks(), tmp_path, "c1", FakeEmbedder())
-    assert isinstance(retriever, HybridRetriever)
-    assert info["component_1_dense"]["embedded_now"] == len(_chunks())
-    hits = retriever.search("keyboard input", 3, "operating_systems")
-    assert hits[0].chunk.pages == [2]
-    with pytest.raises(ValueError):
+def test_unknown_retriever_type_rejected(tmp_path):
+    with pytest.raises(ValueError, match="unknown retriever"):
         build_retriever({"type": "magic"}, _chunks(), tmp_path, "c1")
 
 
@@ -177,8 +144,8 @@ def test_query_options_apply_to_queries_not_documents(monkeypatch, tmp_path):
 
 
 def test_cache_keeps_vectors_of_other_text_sets(tmp_path):
-    """Plain and enriched chunk texts share one cache file; saving one set must not drop the
-    other (found when an RRF of both re-embedded everything on every build)."""
+    """Two text sets can share one cache file; saving one set must not drop the other (found
+    when a search over both re-embedded everything on every build)."""
     path = tmp_path / "cache.npz"
     emb = FakeEmbedder()
     embed_with_cache(["alpha text", "beta text"], emb, path)
@@ -186,30 +153,3 @@ def test_cache_keeps_vectors_of_other_text_sets(tmp_path):
     emb.embedded.clear()
     _, fresh = embed_with_cache(["alpha text", "beta text"], emb, path)
     assert fresh == 0 and emb.embedded == []
-
-
-def test_weighted_rrf_scales_each_ranking():
-    a, b = _chunks()[:2]
-    rankings = [[_hit(a, 1), _hit(b, 2)], [_hit(b, 1), _hit(a, 2)]]
-    # equal weights: a tie, broken by chunk ID; dense weighted 1, BM25 0.5: the first wins
-    fused = reciprocal_rank_fusion(rankings, k=2, rrf_k=60, weights=[1.0, 0.5])
-    assert fused[0].chunk.chunk_id == a.chunk_id
-    assert fused[0].score == pytest.approx(1 / 61 + 0.5 / 62, abs=1e-6)
-    unweighted = reciprocal_rank_fusion(rankings, k=2, rrf_k=60)
-    assert unweighted[0].score == pytest.approx(1 / 61 + 1 / 62, abs=1e-6)
-    with pytest.raises(ValueError, match="weights"):
-        reciprocal_rank_fusion(rankings, k=2, weights=[1.0])
-
-
-def test_hybrid_config_component_weights(tmp_path):
-    cfg = {
-        "type": "hybrid",
-        "candidates": 5,
-        "components": [
-            {"type": "bm25", "k1": 1.2, "b": 0.75, "weight": 0.5},
-            {"type": "dense", "embedder": {"runtime": "ollama", "model": "fake-embed"}},
-        ],
-    }
-    retriever, info = build_retriever(cfg, _chunks(), tmp_path, "c1", FakeEmbedder())
-    assert retriever.weights == [0.5, 1.0]
-    assert info["weights"] == [0.5, 1.0]

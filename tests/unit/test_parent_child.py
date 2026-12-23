@@ -84,13 +84,12 @@ def test_max_words_closes_a_child_before_it_grows_too_large():
 # ------------------------------------------------------------------ retriever
 
 
-def _retriever(docs, fuse=False):
+def _retriever(docs):
     parents = chunk_corpus(docs, CHUNKING | {"max_words": 300})
     kids = [k for d in docs for k in child_chunks(d, parents, "child-t", 8, 80)]
     emb = FakeEmbedder()
     child_index = DenseIndex(kids, emb.embed([c.text for c in kids]), emb)
-    page_index = DenseIndex(parents, emb.embed([c.text for c in parents]), emb) if fuse else None
-    return parents, ParentChildRetriever(child_index, parents, candidates=50, page_index=page_index)
+    return parents, ParentChildRetriever(child_index, parents, candidates=50)
 
 
 def test_parent_child_returns_page_chunks_once_each_with_best_child_score():
@@ -106,12 +105,6 @@ def test_parent_child_returns_page_chunks_once_each_with_best_child_score():
 def test_parent_child_respects_k():
     _, retriever = _retriever([OS_DOC])
     assert len(retriever.search("process", 2, "operating_systems")) == 2
-
-
-def test_fused_variant_ranks_pages_from_both_rankings():
-    parents, retriever = _retriever([MIXED_DOC], fuse=True)
-    hits = retriever.search("segmentation variable size segments", 2, "operating_systems")
-    assert hits[0].chunk.pages == [2] and all(h.chunk in parents for h in hits)
 
 
 def test_build_retriever_parent_child_needs_documents_and_caches_children(tmp_path):
@@ -144,7 +137,7 @@ def test_retrieval_eval_runs_parent_child_and_reports_pages(workspace):  # noqa:
             "type": "parent_child",
             "children": CHILDREN,
             "candidates": 50,
-            "fuse_with_parent": True,
+            "fuse_with_parent": False,
             "base": {"type": "dense", "embedder": {"runtime": "ollama", "model": "fake-embed"}},
         },
     }
