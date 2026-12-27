@@ -26,9 +26,22 @@ def test_error_details_and_developer_tools_are_hidden():
     assert s["client"]["toolbarMode"] == "viewer"
 
 
+def _option_names(values: dict, prefix: str = "") -> list[str]:
+    """Setting names inside a section; nested tables give names like ``light.textColor``."""
+    names = []
+    for key, value in values.items():
+        name = prefix + key
+        names += _option_names(value, f"{name}.") if isinstance(value, dict) else [name]
+    return names
+
+
+def test_theme_loads_nothing_from_outside():
+    assert "http" not in str(_settings()["theme"])
+
+
 def test_every_setting_is_a_real_streamlit_option():
     config = pytest.importorskip("streamlit.config")
     options = config.get_config_options()
     for section, values in _settings().items():
-        for key in values:
+        for key in _option_names(values):
             assert f"{section}.{key}" in options, f"unknown Streamlit option {section}.{key}"

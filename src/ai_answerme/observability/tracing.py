@@ -139,7 +139,24 @@ class TraceWriter:
 
     def write(self, trace: dict) -> bool:
         day = str(trace.get("timestamp", ""))[:10] or datetime.now(UTC).date().isoformat()
-        path = self.directory / f"{day}.jsonl"
+        return self._append(f"{day}.jsonl", trace)
+
+    def write_feedback(
+        self, trace_id: str, question: str, rating: str | None, note: str = ""
+    ) -> bool:
+        """Append the student's rating ("up", "down" or None when withdrawn) to
+        ``feedback.jsonl``. The last line for a trace ID is the current one."""
+        record = {
+            "timestamp": datetime.now(UTC).isoformat(timespec="seconds"),
+            "trace_id": trace_id,
+            "question": question,
+            "rating": rating,
+            "note": note,
+        }
+        return self._append("feedback.jsonl", record)
+
+    def _append(self, name: str, trace: dict) -> bool:
+        path = self.directory / name
         try:
             self.directory.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8") as f:

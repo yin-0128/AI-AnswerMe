@@ -62,22 +62,33 @@ def _ask(mode: str, question: str, trace_dir: str | None = None, **boxes: str) -
     at.text_area(key="question").input(question)
     for key, text in boxes.items():
         at.text_area(key=key).input(text)
-    at.button[0].click()
+    _click(at, "Ask")
+    return at
+
+
+def _click(at: AppTest, label: str) -> None:
+    """Press the one button with this label and rerun the page."""
+    (button,) = [b for b in at.button if b.label == label]
+    button.click()
     at.run()
     assert not at.exception
-    return at
+
+
+def _answers(at: AppTest) -> list[str]:
+    return [m.value for m in at.markdown if "Answer to:" in m.value]
 
 
 def test_renders_answer_and_cited_source():
     at = _ask("ok", "What is a PCB?")
     assert any("Answer to: What is a PCB?" in m.value for m in at.markdown)
     answers = [m.value for m in at.markdown if "Answer to:" in m.value]
-    assert answers == ["Answer to: What is a PCB? [S1]"]  # the live view was replaced
+    assert answers == ["Answer to: What is a PCB? :blue-badge[S1]"]  # the live view was replaced
     assert not any("secret reasoning" in m.value for m in at.markdown)
-    assert not at.info  # the "working through the problem" note is gone
+    assert not at.status  # the progress box is gone
+    assert not [b for b in at.button if b.label == "Stop"]
     assert [e.label for e in at.expander] == [
         "Part of a longer question, or uses a figure or table?",
-        "[S1] os_notes_02 slide 9",
+        ":blue-badge[S1] Operating Systems notes 02, slide 9",
         "Evidence and retrieval details",
     ]
     assert not at.error
@@ -136,7 +147,7 @@ def test_extra_boxes_reach_the_model_but_earlier_parts_not_the_search():
     (answer,) = [m.value for m in at.markdown if "Answer to:" in m.value]
     assert answer == (
         "Answer to: A shop.\nEarlier parts of this question:\n(i) Name one.\n"
-        "Figure (as described): Two tills.\nFind X in Figure 1. [S1]"
+        "Figure (as described): Two tills.\nFind X in Figure 1. :blue-badge[S1]"
     )
     assert not at.warning
     assert "Searched for: A shop.\nFigure (as described): Two tills.\nFind X in Figure 1." in [
@@ -154,6 +165,58 @@ def test_boxes_share_one_length_limit():
     at = _ask("ok", "q" * 3000, background="b" * 3000)
     assert len(at.error) == 1 and "4,000" in at.error[0].value
     assert not any("Answer to:" in m.value for m in at.markdown)
+
+
+def test_answer_stays_when_the_page_is_used():
+    at = _ask("ok", "What is a PCB?")
+    at.number_input(key="marks").set_value(5)
+    at.run()
+    assert _answers(at) == ["Answer to: What is a PCB? :blue-badge[S1]"]
+
+
+def test_earlier_questions_can_be_reopened():
+    at = _ask("ok", "What is a PCB?", background="A shop.")
+    _click(at, "New question")
+    assert not _answers(at)
+    assert at.text_area(key="question").value == at.text_area(key="background").value == ""
+    at.text_area(key="question").input("What is a thread?")
+    _click(at, "Ask")
+    assert "What is a thread?" in _answers(at)[0]
+    _click(at, "What is a PCB?")
+    assert "What is a PCB?" in _answers(at)[0]
+    assert at.text_area(key="question").value == "What is a PCB?"
+    assert at.text_area(key="background").value == "A shop."
+
+
+def test_example_is_asked_with_its_subject():
+    at = AppTest.from_function(_page, args=("ok", None), default_timeout=30).run()
+    # only subjects this installation has
+    assert not [b for b in at.button if "ARP" in b.label]
+    _click(at, "What four conditions are needed for deadlock?")
+    assert _answers(at) == [
+        "Answer to: What four conditions are needed for deadlock? :blue-badge[S1]"
+    ]
+    assert at.session_state["subject"] == "operating_systems"
+
+
+def test_rating_and_note_are_saved_with_the_trace_id(tmp_path):
+    import json
+
+    at = _ask("ok", "What is a PCB?", str(tmp_path))
+    trace_id = at.session_state["history"][0]["id"]
+    at.feedback[0].set_value(0).run()
+    at.text_input[0].input("Wrong slide").run()
+    assert not at.exception
+    lines = (tmp_path / "feedback.jsonl").read_text(encoding="utf-8").splitlines()
+    records = [json.loads(line) for line in lines]
+    assert [(r["trace_id"], r["rating"], r["note"]) for r in records] == [
+        (trace_id, "down", ""),
+        (trace_id, "down", "Wrong slide"),
+    ]
+
+
+def test_no_rating_is_offered_without_traces():
+    assert not _ask("ok", "What is a PCB?").feedback
 
 
 def _startup_fails() -> None:

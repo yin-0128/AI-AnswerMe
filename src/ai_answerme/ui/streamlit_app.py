@@ -10,7 +10,8 @@ live in ui/presenter.py. Needs Ollama running and the processed corpus in data/p
 
 Each question (or failure) is traced to ``data/traces/<date>.jsonl`` (observability/
 tracing.py); ``-- --no-trace`` turns that off. The "Evidence and retrieval details" panel
-under an answer shows the same record.
+under an answer shows the same record. A thumbs up or down goes to ``feedback.jsonl`` in the
+same folder. Answers stay in the browser session (``st.session_state``) until it is closed.
 """
 
 from __future__ import annotations
@@ -38,9 +39,13 @@ from ai_answerme.ui.presenter import (
     AnswerView,
     RetrievalDetails,
     SourceView,
+    as_markdown,
+    badge_citations,
     describe_error,
+    friendly_location,
     present,
     retrieval_details,
+    short_label,
     streaming_view,
 )
 
@@ -50,6 +55,23 @@ DEFAULT_TRACE_DIR = PROJECT_ROOT / "data/traces"
 CONFIG_ENV = "AI_ANSWERME_GENERATION_CONFIG"
 MAX_QUESTION_CHARS = 4000  # all question boxes together, so the prompt fits the model's context
 STREAM_REFRESH_SECONDS = 0.15  # redraw the live answer at most this often
+MAX_HISTORY = 30  # answers kept per browser session
+ALL_SUBJECTS = "all"
+BOXES = ("question", "background", "earlier", "figure")
+SHORT_NAMES = {
+    "oosad": "OOSAD",
+    "operating_systems": "Operating Systems",
+    "tcpip_internetworking": "TCP/IP",
+}
+# General topics from the notes, not exam questions.
+EXAMPLES = [
+    ("operating_systems", "How does a process differ from a thread?"),
+    ("tcpip_internetworking", "How does ARP find a MAC address?"),
+    ("oosad", "When do use cases include or extend?"),
+    ("operating_systems", "What four conditions are needed for deadlock?"),
+    ("tcpip_internetworking", "Calculate four equal subnets of 192.168.10.0/24."),
+    ("oosad", "What are the main ideas of object orientation?"),
+]
 
 log = logging.getLogger("ai_answerme.ui")
 
@@ -59,36 +81,48 @@ AnswerFn = Callable[..., GeneratedAnswer]
 
 
 class LiveAnswer:
-    """Shows the answer while it is generated (``on_stream`` of the answering layer).
+    """Shows progress and the answer while it is generated (``on_stream`` of the answering
+    layer).
 
     Reasoning text is never shown, only a note that the model is working the problem out.
     The partial answer goes through presenter.streaming_view (link guard); the final,
-    checked answer replaces it (``clear``)."""
+    checked answer replaces it (``clear``). Pressing Stop reruns the page, which ends this
+    run at its next update and closes the request to the model."""
 
     def __init__(self) -> None:
-        self.status = st.empty()
+        self.box = st.empty()
+        with self.box.container():
+            self.status = st.status("Searching your lecture notes…")
+            with st.container(horizontal=True, vertical_alignment="center"):
+                st.caption(
+                    "Most answers take a few seconds. Calculations and diagrams can take "
+                    "several minutes. Using other buttons stops the answer."
+                )
+                st.button("Stop", icon=":material/stop_circle:", key="stop")
         self.live = st.empty()
         self.text = ""
-        self.thinking = False
+        self.started = time.monotonic()
         self.last_draw = 0.0
+        self.last_label = ""
+
+    def _label(self, text: str) -> None:
+        if text != self.last_label:
+            self.last_label = text
+            self.status.update(label=text)
 
     def __call__(self, kind: str, piece: str) -> None:
-        if kind == "thinking":
-            if not self.thinking:
-                self.thinking = True
-                self.status.info(
-                    "Working through the problem… the answer appears when the working is done."
-                )
-            return
-        self.text += piece
         now = time.monotonic()
+        if kind == "thinking":
+            self._label(f"Working through the problem… {int(now - self.started)} s")
+            return
+        self._label("Writing the answer…")
+        self.text += piece
         if now - self.last_draw >= STREAM_REFRESH_SECONDS:
             self.last_draw = now
-            self.status.empty()
             self.live.markdown(streaming_view(self.text))
 
     def clear(self) -> None:
-        self.status.empty()
+        self.box.empty()
         self.live.empty()
 
 
@@ -137,46 +171,285 @@ def load_answerer(path: str):
     return answerer, config["config_version"], retrieval_version
 
 
-def _show_source(source: SourceView) -> None:
-    title = f"[{source.label}] {source.location}"
-    with st.expander(title):
-        if source.heading:
-            st.caption(source.heading)
-        st.text(source.text)
+def _source_body(source: SourceView) -> None:
+    if source.heading:
+        st.caption(source.heading)
+    st.text(source.text)
 
 
 def show_answer(view: AnswerView) -> None:
+    with st.container(horizontal=True):
+        if view.insufficient:
+            st.badge("Not enough in the notes", icon=":material/help:", color="orange")
+        elif view.cited:
+            n = len(view.cited)
+            slides = "1 slide" if n == 1 else f"{n} slides"
+            st.badge(f"Based on {slides}", icon=":material/menu_book:", color="green")
+        else:
+            st.badge("No slides cited", icon=":material/warning:", color="orange")
+        if view.seconds is not None:
+            st.badge(f"{view.seconds:.0f} s", icon=":material/schedule:", color="gray")
     if view.insufficient:
         st.info(
             "The lecture notes available to the assistant do not contain enough evidence "
             "to answer this fully. Check your notes or ask your lecturer."
         )
-    st.markdown(view.text)
+    st.markdown(badge_citations(view.text))
     for warning in view.warnings:
-        st.warning(warning)
+        st.warning(warning, icon=":material/warning:")
+
+
+def show_sources(view: AnswerView) -> None:
     if view.cited:
-        st.subheader("Sources cited")
+        st.subheader("Check these slides")
+        st.caption("The answer relies on them. The labels match the ones in the answer.")
         for source in view.cited:
-            _show_source(source)
+            with st.expander(f":blue-badge[{source.label}] {friendly_location(source.location)}"):
+                _source_body(source)
     if view.uncited:
-        st.subheader("Other evidence searched (not cited)")
-        for source in view.uncited:
-            _show_source(source)
-    details = []
-    if view.seconds is not None:
-        details.append(f"answered in {view.seconds} s")
-    if view.route:
-        details.append(f"route: {view.route}")
-    if details:
-        st.caption(" · ".join(details))
+        with st.expander(
+            f"Other slides searched, not used ({len(view.uncited)})", icon=":material/search:"
+        ):
+            for source in view.uncited:
+                st.markdown(f"**{source.label}** {friendly_location(source.location)}")
+                _source_body(source)
 
 
 def show_details(details: RetrievalDetails) -> None:
-    with st.expander("Evidence and retrieval details"):
+    with st.expander("Evidence and retrieval details", icon=":material/data_object:"):
         st.caption("Every slide the search returned, in rank order, and how the answer was made.")
         st.table(details.rows)
         for fact in details.facts:
             st.caption(fact)
+
+
+def _new_question() -> None:
+    for key in BOXES:
+        st.session_state[key] = ""
+    st.session_state["marks"] = None
+    st.session_state["current"] = None
+
+
+def _open(index: int) -> None:
+    """Show an earlier answer again, with its question back in the boxes."""
+    entry = st.session_state["history"][index]
+    for key in BOXES:
+        st.session_state[key] = entry["boxes"][key]
+    st.session_state["marks"] = entry["marks"]
+    st.session_state["subject"] = entry["subject"]
+    st.session_state["current"] = index
+
+
+def _ask_example(subject: str, question: str) -> None:
+    _new_question()
+    st.session_state["question"] = question
+    st.session_state["subject"] = subject
+    st.session_state["ask_now"] = True
+
+
+def _sidebar(version: str | None) -> None:
+    history = st.session_state["history"]
+    with st.sidebar:
+        st.button(
+            "New question",
+            key="new",
+            icon=":material/edit_square:",
+            on_click=_new_question,
+            width="stretch",
+        )
+        st.subheader("This session")
+        if not history:
+            st.caption("Your questions appear here. Closing the page clears the list.")
+        for i in reversed(range(len(history))):
+            st.button(
+                short_label(history[i]["boxes"]["question"]),
+                key=f"open-{history[i]['id']}",
+                type="primary" if i == st.session_state["current"] else "tertiary",
+                on_click=_open,
+                args=(i,),
+                width="stretch",
+            )
+        st.subheader("Tips")
+        st.caption("Ask one part at a time, and choose the subject.")
+        st.caption("Type in any table or figure. The assistant cannot see your paper.")
+        st.caption("Check every calculation. Those are the answers it gets wrong most often.")
+        if version:
+            st.caption(f"Configuration: {version}")
+
+
+def _save_feedback(writer: TraceWriter, entry: dict) -> None:
+    value = st.session_state.get(f"rate-{entry['id']}")
+    entry["rating"] = value
+    entry["note"] = (st.session_state.get(f"note-{entry['id']}") or "").strip()
+    rating = {0: "down", 1: "up"}.get(value)
+    if not writer.write_feedback(entry["id"], entry["boxes"]["question"], rating, entry["note"]):
+        st.toast("Your rating could not be saved.", icon=":material/error:")
+
+
+def _actions(entry: dict, writer: TraceWriter | None) -> None:
+    text = as_markdown(entry["asked"], entry["view"])
+    with st.container(horizontal=True, vertical_alignment="center"):
+        with st.popover("Copy", icon=":material/content_copy:"):
+            st.caption("Use the copy button in the corner of the box.")
+            st.code(text, language=None, wrap_lines=True)
+        st.download_button(
+            "Save",
+            text,
+            file_name=f"answer-{entry['id']}.md",
+            mime="text/markdown",
+            icon=":material/download:",
+            on_click="ignore",
+        )
+        if writer is not None:
+            st.caption("Was this right?", width="content")
+            st.feedback(
+                "thumbs",
+                key=f"rate-{entry['id']}",
+                default=entry["rating"],
+                on_change=_save_feedback,
+                args=(writer, entry),
+            )
+    if writer is not None and entry["rating"] == 0:
+        st.text_input(
+            "What was wrong? (optional, saved on this computer only)",
+            value=entry["note"],
+            key=f"note-{entry['id']}",
+            max_chars=500,
+            on_change=_save_feedback,
+            args=(writer, entry),
+        )
+
+
+def _show_entry(entry: dict, writer: TraceWriter | None) -> None:
+    for notice in entry["notices"]:
+        st.warning(notice, icon=":material/image:")
+    with st.container(border=True):
+        show_answer(entry["view"])
+        _actions(entry, writer)
+    show_sources(entry["view"])
+    show_details(entry["details"])
+
+
+def _show_examples(subject: str, subjects: dict[str, str]) -> None:
+    examples = [
+        (sid, text) for sid, text in EXAMPLES if sid in subjects and subject in (ALL_SUBJECTS, sid)
+    ]
+    if not examples:
+        return
+    st.markdown("**Try one of these**")
+    columns = st.columns(2)
+    for i, (sid, text) in enumerate(examples):
+        columns[i % 2].button(
+            text, key=f"example-{sid}-{i}", on_click=_ask_example, args=(sid, text), width="stretch"
+        )
+
+
+def _question_form() -> bool:
+    with st.form("ask", border=True):
+        st.text_area(
+            "Question",
+            max_chars=MAX_QUESTION_CHARS,
+            height=96,
+            key="question",
+            placeholder="Type or paste your question…",
+        )
+        with st.expander("Part of a longer question, or uses a figure or table?"):
+            st.caption("The assistant sees only what is typed here. It cannot see your paper.")
+            st.text_area(
+                "Background",
+                max_chars=MAX_QUESTION_CHARS,
+                key="background",
+                help="The scenario or case that comes before the question.",
+            )
+            st.text_area(
+                "Earlier parts",
+                max_chars=MAX_QUESTION_CHARS,
+                key="earlier",
+                placeholder="(i) …\n(ii) …",
+                help="The earlier parts of the same question, one per line.",
+            )
+            st.text_area(
+                "Figure or table details",
+                max_chars=MAX_QUESTION_CHARS,
+                key="figure",
+                help="Describe the figure in words, or type the table's values row by row.",
+            )
+        with st.container(horizontal=True, vertical_alignment="bottom"):
+            st.number_input(
+                "Marks (optional)",
+                min_value=0.0,
+                max_value=100.0,
+                value=None,
+                step=1.0,
+                format="%g",
+                key="marks",
+                help="Sets how detailed the answer should be.",
+                width=170,
+            )
+            return st.form_submit_button("Ask", type="primary", icon=":material/send:")
+
+
+def _answer(
+    answer_fn: AnswerFn,
+    subject: str,
+    writer: TraceWriter | None,
+    retrieval_version: str | None,
+) -> bool:
+    """Answer the question in the boxes and add it to the history. False if it could not."""
+    state = st.session_state
+    boxes = {key: state[key] or "" for key in BOXES}
+    if not boxes["question"].strip():
+        st.error("Please type a question.")
+        return False
+    composed = compose_question(**boxes)
+    if len(composed.question) > MAX_QUESTION_CHARS:
+        st.error(
+            f"The boxes hold {len(composed.question):,} characters in total. "
+            f"Please shorten them to {MAX_QUESTION_CHARS:,} or fewer."
+        )
+        return False
+    notices = []
+    if missing_figure(boxes["question"], boxes["background"], boxes["figure"]):
+        notices.append(
+            "Your question names a figure or table, which the assistant cannot see. If its "
+            "details are not in your text, add them under “Figure or table details” and ask "
+            "again."
+        )
+    question = composed.question
+    subject_id = None if subject == ALL_SUBJECTS else subject
+    trace_id = new_trace_id()
+    live = LiveAnswer()
+    try:
+        answer = answer_fn(
+            question, subject_id, state["marks"], retrieval_query=composed.search, on_stream=live
+        )
+    except Exception as exc:  # shown plainly; full trace goes to the developer log
+        live.clear()
+        log.exception("answering failed")
+        if writer is not None:
+            writer.write(error_trace(question, subject_id, exc, trace_id=trace_id))
+        st.error(describe_error(exc))
+        return False
+    live.clear()
+    trace = answer_trace(answer, trace_id=trace_id, retrieval_config_version=retrieval_version)
+    written = writer.write(trace) if writer is not None else False
+    state["history"].append(
+        {
+            "id": trace_id,
+            "boxes": boxes,
+            "asked": question,
+            "marks": state["marks"],
+            "subject": subject,
+            "notices": notices,
+            "view": present(answer),
+            "details": retrieval_details(answer, trace, trace_id if written else None),
+            "rating": None,
+            "note": "",
+        }
+    )
+    del state["history"][:-MAX_HISTORY]
+    state["current"] = len(state["history"]) - 1
+    return True
 
 
 def render(
@@ -186,90 +459,31 @@ def render(
     writer: TraceWriter | None = None,
     retrieval_version: str | None = None,
 ) -> None:
+    state = st.session_state
+    state.setdefault("history", [])
+    state.setdefault("current", None)
+    state.setdefault("subject", ALL_SUBJECTS)
+    _sidebar(version)
     st.title("AI-ANSWERME")
-    st.caption(
-        "Answers come only from your course lecture notes, with the slides they rely on. "
-        "Always check the cited slides."
+    st.markdown("Answers from your own lecture notes, with the slides to check them against.")
+    subject = st.segmented_control(
+        "Subject",
+        [ALL_SUBJECTS, *subjects],
+        format_func=lambda s: (
+            "All subjects" if s == ALL_SUBJECTS else SHORT_NAMES.get(s, subjects[s])
+        ),
+        required=True,
+        key="subject",
     )
-    options = [None, *subjects]
-    with st.form("ask"):
-        subject = st.selectbox(
-            "Subject",
-            options,
-            format_func=lambda s: "All subjects" if s is None else subjects[s],
-        )
-        question = st.text_area(
-            "Question", max_chars=MAX_QUESTION_CHARS, height=150, key="question"
-        )
-        with st.expander("Part of a longer question, or uses a figure or table?"):
-            st.caption("The assistant sees only what is typed here. It cannot see your paper.")
-            background = st.text_area(
-                "Background",
-                max_chars=MAX_QUESTION_CHARS,
-                key="background",
-                help="The scenario or case that comes before the question.",
-            )
-            earlier = st.text_area(
-                "Earlier parts",
-                max_chars=MAX_QUESTION_CHARS,
-                key="earlier",
-                placeholder="(i) …\n(ii) …",
-                help="The earlier parts of the same question, one per line.",
-            )
-            figure = st.text_area(
-                "Figure or table details",
-                max_chars=MAX_QUESTION_CHARS,
-                key="figure",
-                help="Describe the figure in words, or type the table's values row by row.",
-            )
-        marks = st.number_input(
-            "Marks (optional, sets the expected depth)",
-            min_value=0.0,
-            max_value=100.0,
-            value=None,
-            step=1.0,
-        )
-        submitted = st.form_submit_button("Ask")
-    if version:
-        st.caption(f"Configuration: {version}")
-    if not submitted:
-        return
-    if not question or not question.strip():
-        st.error("Please type a question.")
-        return
-    composed = compose_question(question, background, earlier, figure)
-    if len(composed.question) > MAX_QUESTION_CHARS:
-        st.error(
-            f"The boxes hold {len(composed.question):,} characters in total. "
-            f"Please shorten them to {MAX_QUESTION_CHARS:,} or fewer."
-        )
-        return
-    if missing_figure(question, background, figure):
-        st.warning(
-            "Your question names a figure or table, which the assistant cannot see. If its "
-            "details are not in your text, add them under “Figure or table details” and ask "
-            "again."
-        )
-    question = composed.question
-    trace_id = new_trace_id()
-    with st.spinner("Answering… worked problems and diagrams can take several minutes."):
-        live = LiveAnswer()
-        try:
-            answer = answer_fn(
-                question, subject, marks, retrieval_query=composed.search, on_stream=live
-            )
-        except Exception as exc:  # shown plainly; full trace goes to the developer log
-            live.clear()
-            log.exception("answering failed")
-            if writer is not None:
-                writer.write(error_trace(question, subject, exc, trace_id=trace_id))
-            st.error(describe_error(exc))
-            return
-    live.clear()
-    trace = answer_trace(answer, trace_id=trace_id, retrieval_config_version=retrieval_version)
-    written = writer.write(trace) if writer is not None else False
-    show_answer(present(answer))
-    show_details(retrieval_details(answer, trace, trace_id if written else None))
+    asked = _question_form() or state.pop("ask_now", False)
+    if asked:
+        state["current"] = None
+        if _answer(answer_fn, subject, writer, retrieval_version):
+            st.rerun()  # draws the stored answer and adds it to the sidebar list
+    elif state["current"] is not None:
+        _show_entry(state["history"][state["current"]], writer)
+    else:
+        _show_examples(subject, subjects)
 
 
 def run_app(
@@ -294,7 +508,7 @@ def run_app(
 
 
 def main() -> None:
-    st.set_page_config(page_title="AI-ANSWERME", layout="centered")
+    st.set_page_config(page_title="AI-ANSWERME", page_icon=":material/school:", layout="centered")
     path = config_path(sys.argv[1:])
     run_app(lambda: load_answerer(str(path)), load_subjects(), trace_writer(sys.argv[1:]))
 

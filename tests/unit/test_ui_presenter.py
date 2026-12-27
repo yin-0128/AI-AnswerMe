@@ -6,7 +6,14 @@ import pytest
 
 from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
 from ai_answerme.generation.llm import GenerationError
-from ai_answerme.ui.presenter import describe_error, present
+from ai_answerme.ui.presenter import (
+    as_markdown,
+    badge_citations,
+    describe_error,
+    friendly_location,
+    present,
+    short_label,
+)
 
 
 def evidence(label: str, location: str, text: str = "Slide text.") -> EvidenceItem:
@@ -137,3 +144,37 @@ def test_removed_image_or_link_is_warned():
     view = present(answer(text="See ![d](http://evil.example/x.png) [S2]"))
     assert any("image or link" in w for w in view.warnings)
     assert not any("image or link" in w for w in present(answer()).warnings)
+
+
+@pytest.mark.parametrize(
+    ("raw", "shown"),
+    [
+        ("A [S1][S12].", "A :blue-badge[S1]:blue-badge[S12]."),
+        ("Code `x[S1]` and [S2]", "Code `x[S1]` and :blue-badge[S2]"),
+        ("```\nfork() [S1]\n```\n[S2]", "```\nfork() [S1]\n```\n:blue-badge[S2]"),
+        ("Array a[0] and [Sx]", "Array a[0] and [Sx]"),
+    ],
+)
+def test_citations_become_badges_outside_code(raw, shown):
+    assert badge_citations(raw) == shown
+
+
+def test_friendly_location():
+    assert friendly_location("os_notes_02 slide 9") == "Operating Systems notes 02, slide 9"
+    assert (
+        friendly_location("tcpip_internetworking:tcpip_notes_05 page 12")
+        == "TCP/IP notes 05, page 12"
+    )
+    assert friendly_location("other_file slide 1") == "other_file slide 1"
+
+
+def test_short_label_is_one_line_cut_at_a_word():
+    assert short_label("What is\na PCB?") == "What is a PCB?"
+    assert short_label("one two three", limit=9) == "one two …"
+
+
+def test_markdown_export_lists_the_cited_slides_only():
+    view = present(answer())
+    text = as_markdown("What is a PCB?", view)
+    assert "What is a PCB?" in text and view.text in text
+    assert text.count("- [S") == len(view.cited)

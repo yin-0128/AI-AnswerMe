@@ -11,7 +11,7 @@
 
 [Why](#why-this-exists) · [How it works](#how-it-works) · [Results](#how-good-is-it) · [Quick start](#quick-start) · [What didn't work](#what-didnt-work) · [Docs](#documentation)
 
-<img src="docs/images/app-demo.png" width="620" alt="The app answering an Operating Systems question. Each point ends with a label such as S1, and the slides behind the labels are listed under Sources cited.">
+<img src="docs/images/app-demo.png" width="620" alt="The app answering an Operating Systems question. Each point ends with a label such as S1 that names the slide behind it, and earlier questions are listed at the side.">
 
 <sub>The real interface with made-up notes. The course slides are private and are not in this repository.</sub>
 
@@ -140,7 +140,7 @@ Put PDF or PowerPoint files in `data/raw/lecture_notes/<subject_id>/`. The subje
 
 ```bash
 python scripts/ingest_corpus.py                       # read the files
-streamlit run src/ai_answerme/ui/streamlit_app.py     # open http://127.0.0.1:8501
+streamlit run src/ai_answerme/ui/streamlit_app.py     # open http://127.0.0.1:8501 (Windows: or double-click "Start AI-ANSWERME.bat")
 ```
 
 Or ask from the terminal:

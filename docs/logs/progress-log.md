@@ -1214,3 +1214,10 @@
 - **Six disagreements:** all one step apart. Three are Claude W and owner P (two 7-state answers that list a whole trace containing the right step, and one half-right explanation). Two are Claude C and owner P. One is Claude P and owner W.
 - **No reported score changes.** The owner's marks are a second reading, not ground truth. Giving P to traces that contain the right step would move the perfect-search gain by about half a point, so its reading stands.
 - **Marking rule (owner, 2026-12-23), for new runs only:** when a question asks for one step and the answer lists a longer sequence, the mark is P if the right step is in the list. It replaces scoring such answers on their final transition. Existing scores stay as they are, so when a new run is compared with an old one, mark both under the same rule.
+
+## 2026-12-27 — Student app redesign
+
+- **Why:** the page looked like a developer tool, and an answer disappeared as soon as anything else on the page was used.
+- **Changed:** light and dark theme, subject buttons, example questions, a sidebar with this session's questions, progress with a Stop button, readable slide names, copy and save, thumbs up or down with a note (private, next to the traces), and a Windows launcher. Details: setup-and-deployment.md §4.
+- **Unchanged:** models, prompts, search and the default config, so the reported scores still apply. The safety rules also stay: no HTML, links and images in answers shown as text, reasoning never shown, plain error messages.
+- **Checked:** unit tests cover answers staying on the page, reopening, examples, ratings and citation labels. In a real browser with the real model: all six examples, Stop, reopening, a rating, light, dark and phone width. A copy of the launcher was tested on another port with the browser opening replaced by a message.

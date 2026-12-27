@@ -33,6 +33,36 @@ def neutralise_links(text: str) -> tuple[str, bool]:
     return out, out != text
 
 
+_CODE = re.compile(r"(```.*?(?:```|$)|`[^`\n]*`)", re.DOTALL)
+_CITATION = re.compile(r"\[(S\d+)\]")
+
+
+def badge_citations(text: str) -> str:
+    """Show citation labels such as [S1] as small coloured badges (Streamlit Markdown).
+
+    Code is left alone, because Markdown inside it is shown literally."""
+    parts = _CODE.split(text)
+    return "".join(
+        part if i % 2 else _CITATION.sub(r":blue-badge[\1]", part) for i, part in enumerate(parts)
+    )
+
+
+_NOTES = re.compile(r"^(?:\w+:)?(oosad|os|tcpip)_notes_(\d+) (slides?|pages?) (.+)$")
+_NOTES_NAMES = {"oosad": "OOSAD", "os": "Operating Systems", "tcpip": "TCP/IP"}
+
+
+def friendly_location(location: str) -> str:
+    """ "os_notes_02 slide 9" -> "Operating Systems notes 02, slide 9"; others unchanged."""
+    m = _NOTES.match(location)
+    return f"{_NOTES_NAMES[m[1]]} notes {m[2]}, {m[3]} {m[4]}" if m else location
+
+
+def short_label(question: str, limit: int = 30) -> str:
+    """One line for the history list, cut at a word."""
+    line = " ".join(question.split())
+    return line if len(line) <= limit else line[:limit].rsplit(" ", 1)[0] + " …"
+
+
 _THINK_OPEN = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
 STREAM_CURSOR = " ▌"
 
@@ -44,7 +74,7 @@ def streaming_view(partial: str) -> str:
     whole text, so a link counts once it is complete), and an inline reasoning block, even
     one still open, is hidden. The final answer then replaces this view."""
     text, _ = neutralise_links(_THINK_OPEN.sub("", partial))
-    return text.lstrip() + STREAM_CURSOR
+    return badge_citations(text.lstrip()) + STREAM_CURSOR
 
 
 @dataclass(frozen=True)
@@ -100,6 +130,17 @@ def present(answer: GeneratedAnswer) -> AnswerView:
         route=answer.route,
         seconds=round(seconds, 1) if seconds is not None else None,
     )
+
+
+def as_markdown(question: str, view: AnswerView) -> str:
+    """The question, answer and cited slides as one Markdown text, for copying or saving."""
+    lines = ["# Question", "", question, "", "# Answer", "", view.text]
+    if view.warnings:
+        lines += ["", *(f"> Note: {w}" for w in view.warnings)]
+    if view.cited:
+        lines += ["", "# Slides to check", ""]
+        lines += [f"- [{s.label}] {friendly_location(s.location)}" for s in view.cited]
+    return "\n".join(lines) + "\n"
 
 
 def describe_error(exc: Exception) -> str:
