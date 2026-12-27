@@ -1229,3 +1229,8 @@
 - **Not included:** memory between questions. Each question is still answered on its own, as evaluated, and the page says so. Follow-up questions would change what the search and model receive, so they need their own design and measurement.
 - **Unchanged:** models, prompts, search and default config.
 - **Checked:** unit tests for the saved files and for each action; live in a real browser with the real model: asking, several questions in one chat, stopping, reopening, the edit form, the menu, and the page following new answers. Live checks found and fixed a message box that stayed locked after Streamlit's own Stop, old examples showing under a running answer, and the page not scrolling to new answers.
+
+## 2026-12-27 — Plan for a web front end
+
+- **Owner decision:** after trying a clickable mockup, replace the Streamlit page with a web front end.
+- **Written:** [web-frontend-plan.md](../design/web-frontend-plan.md) and ADR-0007. Both approved the same day, with the new packages. Streamlit is removed only after the owner accepts the new app.
