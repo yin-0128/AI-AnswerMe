@@ -1249,3 +1249,9 @@
 - **Sources panel tidied (owner request):** each slide is a card with its title that opens and closes, and its text is laid out as bullets with levels, tables, commands, lecturer's notes and text read from figures. Saved chats benefit too, because only the display changed.
 - **Words unchanged:** a check over all 2,187 slide texts found the same words in the same order, apart from a page number at the end, which is left out.
 - **Unchanged:** models, prompts, search and default config; the canned-reply test sends identical model requests.
+
+## 2026-12-27 — Version 1.0 and backup
+
+- **Tagged:** `v1.0` at `02407db`, after the owner called this the best version of the project. Next: the owner uses it for study and rates answers, and the ratings decide what to improve.
+- **Backup:** made to OneDrive (902 files, every file checked against its hash).
+- **Fixed:** the backup script left out saved chats and ratings. They are now included by default, with a test.

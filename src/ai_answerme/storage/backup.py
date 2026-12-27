@@ -14,7 +14,15 @@ from datetime import datetime
 from pathlib import Path
 
 # reports/: scored runs and the owner's calibration scores cannot be regenerated.
-DEFAULT_INCLUDE = ("data/raw", "data/evaluation", "data/assets", "reports")
+# data/chats and data/traces: the student's saved chats and answer ratings.
+DEFAULT_INCLUDE = (
+    "data/raw",
+    "data/evaluation",
+    "data/assets",
+    "data/chats",
+    "data/traces",
+    "reports",
+)
 BACKUP_PREFIX = "ai-answerme-data-"
 
 

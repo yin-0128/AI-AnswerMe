@@ -69,3 +69,12 @@ def test_backup_includes_scored_reports(tmp_path):
     archive = create_backup(project, tmp_path / "backups")
     with zipfile.ZipFile(archive) as zf:
         assert "reports/generation/run.scores.json" in zf.namelist()
+
+
+def test_backup_includes_saved_chats_and_ratings(tmp_path):
+    project = _make_project(tmp_path / "proj")
+    for name in ("data/chats/c1.jsonl", "data/traces/feedback.jsonl"):
+        (project / name).parent.mkdir(parents=True)
+        (project / name).write_text("{}\n")
+    with zipfile.ZipFile(create_backup(project, tmp_path / "backups")) as zf:
+        assert {"data/chats/c1.jsonl", "data/traces/feedback.jsonl"} <= set(zf.namelist())
