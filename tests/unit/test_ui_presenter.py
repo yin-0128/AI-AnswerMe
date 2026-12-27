@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import asdict
+
 import pytest
 
 from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
 from ai_answerme.generation.llm import GenerationError
 from ai_answerme.ui.presenter import (
-    as_markdown,
     badge_citations,
     describe_error,
     friendly_location,
     present,
     short_label,
+    view_from_dict,
 )
 
 
@@ -173,8 +176,6 @@ def test_short_label_is_one_line_cut_at_a_word():
     assert short_label("one two three", limit=9) == "one two …"
 
 
-def test_markdown_export_lists_the_cited_slides_only():
+def test_answer_survives_saving_as_json():
     view = present(answer())
-    text = as_markdown("What is a PCB?", view)
-    assert "What is a PCB?" in text and view.text in text
-    assert text.count("- [S") == len(view.cited)
+    assert view_from_dict(json.loads(json.dumps(asdict(view)))) == view

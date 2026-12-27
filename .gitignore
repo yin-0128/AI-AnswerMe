@@ -37,6 +37,8 @@ data/assets/editable_sources/*
 !data/assets/**/.gitkeep
 # Per-question traces hold questions about private notes (observability/tracing.py)
 data/traces/
+# The student's saved chats hold answers from private notes (storage/chats.py)
+data/chats/
 reports/*
 !reports/.gitkeep
 

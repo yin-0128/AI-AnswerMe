@@ -1221,3 +1221,11 @@
 - **Changed:** light and dark theme, subject buttons, example questions, a sidebar with this session's questions, progress with a Stop button, readable slide names, copy and save, thumbs up or down with a note (private, next to the traces), and a Windows launcher. Details: setup-and-deployment.md §4.
 - **Unchanged:** models, prompts, search and the default config, so the reported scores still apply. The safety rules also stay: no HTML, links and images in answers shown as text, reasoning never shown, plain error messages.
 - **Checked:** unit tests cover answers staying on the page, reopening, examples, ratings and citation labels. In a real browser with the real model: all six examples, Stop, reopening, a rating, light, dark and phone width. A copy of the launcher was tested on another port with the browser opening replaced by a message.
+
+## 2026-12-27 — The app becomes a chat
+
+- **Owner feedback:** asked questions could not be changed or removed, and Copy and Save were not useful.
+- **Changed:** a simple chat page. Chats are saved on this computer and can be reopened, renamed and deleted; questions can be edited, tried again after a stop or failure, and deleted. Copy and Save are removed. Details: setup-and-deployment.md §4.
+- **Not included:** memory between questions. Each question is still answered on its own, as evaluated, and the page says so. Follow-up questions would change what the search and model receive, so they need their own design and measurement.
+- **Unchanged:** models, prompts, search and default config.
+- **Checked:** unit tests for the saved files and for each action; live in a real browser with the real model: asking, several questions in one chat, stopping, reopening, the edit form, the menu, and the page following new answers. Live checks found and fixed a message box that stayed locked after Streamlit's own Stop, old examples showing under a running answer, and the page not scrolling to new answers.

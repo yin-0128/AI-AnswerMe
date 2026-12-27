@@ -132,15 +132,10 @@ def present(answer: GeneratedAnswer) -> AnswerView:
     )
 
 
-def as_markdown(question: str, view: AnswerView) -> str:
-    """The question, answer and cited slides as one Markdown text, for copying or saving."""
-    lines = ["# Question", "", question, "", "# Answer", "", view.text]
-    if view.warnings:
-        lines += ["", *(f"> Note: {w}" for w in view.warnings)]
-    if view.cited:
-        lines += ["", "# Slides to check", ""]
-        lines += [f"- [{s.label}] {friendly_location(s.location)}" for s in view.cited]
-    return "\n".join(lines) + "\n"
+def view_from_dict(data: dict) -> AnswerView:
+    """An answer read back from a saved chat (written with ``dataclasses.asdict``)."""
+    sources = {k: [SourceView(**s) for s in data[k]] for k in ("cited", "uncited")}
+    return AnswerView(**{**data, **sources})
 
 
 def describe_error(exc: Exception) -> str:
@@ -157,7 +152,7 @@ def describe_error(exc: Exception) -> str:
 
 @dataclass(frozen=True)
 class RetrievalDetails:
-    """The "Evidence and retrieval details" panel: how this answer was produced."""
+    """The "How this was answered" panel: how this answer was produced."""
 
     rows: list[dict]  # one per retrieved slide, in rank order
     facts: list[str]  # route, versions, abstention check, timing, tokens, trace ID

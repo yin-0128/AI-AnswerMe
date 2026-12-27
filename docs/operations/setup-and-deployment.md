@@ -63,18 +63,24 @@ streamlit run src/ai_answerme/ui/streamlit_app.py -- --config configs/generation
 streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
 ```
 
-- **Page** (redesigned 2026-12-27):
-  - Choose a subject, type a question and press **Ask**. The example questions are general topics from the notes, not exam questions.
-  - The answer comes first, then the slides it cites, then the other slides searched (folded).
-  - Earlier questions are listed in the sidebar for as long as the page stays open (at most 30). They are not saved there after that.
-  - **Stop** ends an answer that takes too long. Pressing another button while an answer is being written also stops it, and a stopped question is not traced.
+- **Page** (a chat since 2026-12-27):
+  - Type a question at the bottom and press Enter. The buttons above the box choose the subject. The example questions are general topics from the notes, not exam questions.
+  - **Each question is answered on its own.** The model does not see the other questions in the chat, because that is how the system was evaluated. A follow-up such as "explain more" needs the topic written out.
+  - Under each answer: the slides it cites, how it was answered, and thumbs up or down.
+  - **Edit** changes a question and answers it again; the old answer is replaced. **Delete** removes one question. Other questions in the chat are unaffected.
+  - The **…** menu beside a chat renames or deletes it.
+  - **Stop** ends an answer that takes too long, and so does using another button. The question stays, with **Try again**. That button appears only for stopped or failed questions, because the default settings give the same answer to the same question.
   - **Close app** ends the program for every open tab. Ctrl+C usually works too, but Streamlit then waits for open browser connections without a time limit and can hang (seen 2026-12-27). If that happens, close the terminal window.
-  - **Copy** and **Save** give the question, answer and cited slide numbers as Markdown.
-  - **Thumbs up or down**, with an optional note, is appended to `feedback.jsonl` in the trace folder. The last line for a trace ID counts. It is not offered with `--no-trace`.
   - The look is set in `[theme]` in `.streamlit/config.toml` and follows the computer's light or dark setting. It uses built-in fonts only, so nothing is fetched from outside.
 
+- **Saved chats** (`storage/chats.py`):
+  - One file per chat in `data/chats/` (gitignored and private: answers and the slide text behind them are in it). Use `-- --chat-dir <folder>` to move the files and `-- --no-chats` to save nothing.
+  - Deleting a chat or question deletes it there only. The trace of the question in `data/traces/` stays, and the delete box says so.
+
+- **Ratings:** thumbs up or down, with an optional note, is appended to `feedback.jsonl` in the trace folder. The last line for a trace ID counts. It is not offered with `--no-trace`.
+
 - **Question boxes** (added 2026-12-23, `application/question_input.py`):
-  - Next to **Question** there are three optional boxes, folded away by default: **Background**, **Earlier parts** and **Figure or table details**. The app cannot see the exam paper or any picture.
+  - **Add details** beside the subject buttons holds three optional boxes, **Background**, **Earlier parts** and **Figure or table details**, and the marks. The app cannot see the exam paper or any picture.
   - They are joined in the same layout as the evaluation questions. As in the default config, earlier parts go to the answer model but not to the search.
   - All boxes together may hold 4,000 characters.
   - If the question names a numbered figure or table and its box is empty, the page shows a reminder and still answers.
@@ -82,7 +88,7 @@ streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
 - **Traces** (added 2026-12-13, `observability/tracing.py`):
   - Each question, or failure, is appended to `data/traces/<date>.jsonl` (gitignored). The record holds the question and answer text, the retrieved chunk IDs and scores, the citations, route, versions, timings and tokens.
   - It never holds slide text, reasoning or tracebacks.
-  - The same record is shown under each answer in the collapsed **Evidence and retrieval details** panel, with its trace ID.
+  - The same record is shown under each answer in the collapsed **How this was answered** panel, with its trace ID.
   - Use `-- --trace-dir <folder>` to move the files and `-- --no-trace` to turn tracing off. The files are private, like `reports/`; delete them when they are no longer needed.
 
 - **`.streamlit/config.toml`** (added 2026-12-11, threat-model.md §1, T12):

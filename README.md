@@ -11,7 +11,7 @@
 
 [Why](#why-this-exists) · [How it works](#how-it-works) · [Results](#how-good-is-it) · [Quick start](#quick-start) · [What didn't work](#what-didnt-work) · [Docs](#documentation)
 
-<img src="docs/images/app-demo.png" width="620" alt="The app answering an Operating Systems question. Each point ends with a label such as S1 that names the slide behind it, and earlier questions are listed at the side.">
+<img src="docs/images/app-demo.png" width="620" alt="A chat about Operating Systems. Each point in the answer ends with a label such as S1 that names the slide behind it, and saved chats are listed at the side.">
 
 <sub>The real interface with made-up notes. The course slides are private and are not in this repository.</sub>
 

@@ -1,4 +1,4 @@
-"""AI-ANSWERME student app: ask a question, get a cited answer from the lecture notes.
+"""AI-ANSWERME student app: a chat that answers from the lecture notes and cites the slides.
 
     streamlit run src/ai_answerme/ui/streamlit_app.py
     streamlit run src/ai_answerme/ui/streamlit_app.py -- --config configs/route-0.2.json
@@ -9,9 +9,13 @@ layer directly (application/answering.py, the same path as scripts/ask.py); disp
 live in ui/presenter.py. Needs Ollama running and the processed corpus in data/processed/.
 
 Each question (or failure) is traced to ``data/traces/<date>.jsonl`` (observability/
-tracing.py); ``-- --no-trace`` turns that off. The "Evidence and retrieval details" panel
+tracing.py); ``-- --no-trace`` turns that off. The "How this was answered" panel
 under an answer shows the same record. A thumbs up or down goes to ``feedback.jsonl`` in the
-same folder. Answers stay in the browser session (``st.session_state``) until it is closed.
+same folder. Chats are saved in ``data/chats/`` (storage/chats.py); ``-- --no-chats`` keeps
+them in the open page only.
+
+Each question is answered on its own: the model does not see the other questions of a chat,
+as in the evaluation.
 """
 
 from __future__ import annotations
@@ -24,6 +28,7 @@ import sys
 import threading
 import time
 from collections.abc import Callable
+from dataclasses import asdict
 from pathlib import Path
 
 import streamlit as st
@@ -36,29 +41,32 @@ from ai_answerme.observability.tracing import (
     error_trace,
     new_trace_id,
 )
+from ai_answerme.storage.chats import Chat, ChatStore
 from ai_answerme.ui.presenter import (
     AnswerView,
     RetrievalDetails,
     SourceView,
-    as_markdown,
     badge_citations,
     describe_error,
     friendly_location,
+    neutralise_links,
     present,
     retrieval_details,
     short_label,
     streaming_view,
+    view_from_dict,
 )
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 DEFAULT_CONFIG = PROJECT_ROOT / "configs/generation.json"
 DEFAULT_TRACE_DIR = PROJECT_ROOT / "data/traces"
+DEFAULT_CHAT_DIR = PROJECT_ROOT / "data/chats"
 CONFIG_ENV = "AI_ANSWERME_GENERATION_CONFIG"
 MAX_QUESTION_CHARS = 4000  # all question boxes together, so the prompt fits the model's context
 STREAM_REFRESH_SECONDS = 0.15  # redraw the live answer at most this often
-MAX_HISTORY = 30  # answers kept per browser session
+MAX_TITLE_CHARS = 80
 ALL_SUBJECTS = "all"
-BOXES = ("question", "background", "earlier", "figure")
+DETAILS = ("background", "earlier", "figure")  # optional boxes beside the question
 SHORT_NAMES = {
     "oosad": "OOSAD",
     "operating_systems": "Operating Systems",
@@ -148,6 +156,18 @@ def trace_writer(argv: list[str]) -> TraceWriter | None:
     return TraceWriter(path if path.is_absolute() else PROJECT_ROOT / path)
 
 
+def chat_store(argv: list[str]) -> ChatStore | None:
+    """``--no-chats`` saves nothing; ``--chat-dir`` moves the files (default data/chats)."""
+    parser = argparse.ArgumentParser(add_help=False)
+    parser.add_argument("--no-chats", action="store_true")
+    parser.add_argument("--chat-dir", type=Path)
+    args, _ = parser.parse_known_args(argv)
+    if args.no_chats:
+        return None
+    path = args.chat_dir or DEFAULT_CHAT_DIR
+    return ChatStore(path if path.is_absolute() else PROJECT_ROOT / path)
+
+
 def load_subjects() -> dict[str, str]:
     """subject_id -> display title, from the approved subject list."""
     data = json.loads((PROJECT_ROOT / "configs/evaluation_dataset.json").read_text("utf-8"))
@@ -172,24 +192,202 @@ def load_answerer(path: str):
     return answerer, config["config_version"], retrieval_version
 
 
-def _source_body(source: SourceView) -> None:
+# --- Changing chats (called from buttons, before the page is drawn again) ---
+
+
+def _save(store: ChatStore | None, chat: Chat, touch: bool = True) -> None:
+    if store is not None and not store.save(chat, touch=touch):
+        st.toast("This chat could not be saved.", icon=":material/error:")
+
+
+def _find(chat: Chat | None, turn_id: str) -> dict | None:
+    return next((t for t in chat.turns if t["id"] == turn_id), None) if chat else None
+
+
+def _new_chat() -> None:
+    st.session_state["chat"] = None
+    st.session_state["editing"] = None
+
+
+def _open_chat(store: ChatStore, chat_id: str) -> None:
+    st.session_state["chat"] = store.load(chat_id)
+    st.session_state["editing"] = None
+    if st.session_state["chat"] is None:
+        st.toast("This chat could not be opened.", icon=":material/error:")
+
+
+def _ask(store: ChatStore | None, boxes: dict[str, str], marks: float | None, subject: str) -> None:
+    """Add a question to the open chat (or a new one) and queue it for answering.
+
+    It is saved before it is answered, so a stopped or failed question is not lost."""
+    state = st.session_state
+    if not boxes["question"].strip():
+        return
+    if state["chat"] is None:
+        title = short_label(neutralise_links(boxes["question"])[0], MAX_TITLE_CHARS)
+        state["chat"] = Chat(title)
+    turn = {"id": new_trace_id(), **_unanswered(boxes, marks, subject)}
+    state["chat"].turns.append(turn)
+    state["editing"] = None
+    state["job"] = turn["id"]
+    _save(store, state["chat"])
+
+
+def _unanswered(boxes: dict[str, str], marks: float | None, subject: str) -> dict:
+    return {
+        "boxes": boxes,
+        "marks": marks,
+        "subject": subject,
+        "trace_id": None,
+        "notices": [],
+        "view": None,
+        "details": None,
+        "error": None,
+        "rating": None,
+        "note": "",
+    }
+
+
+def _send(store: ChatStore | None) -> None:
+    """The message box was submitted: take the details along and empty them."""
+    state = st.session_state
+    boxes = {"question": state["prompt"] or "", **{k: state.get(k) or "" for k in DETAILS}}
+    _ask(store, boxes, state.get("marks"), state["subject"])
+    for key in DETAILS:
+        state[key] = ""
+    state["marks"] = None
+
+
+def _ask_example(store: ChatStore | None, subject: str, question: str) -> None:
+    st.session_state["subject"] = subject
+    _ask(store, {"question": question, **dict.fromkeys(DETAILS, "")}, None, subject)
+
+
+def _retry(turn_id: str) -> None:
+    st.session_state["job"] = turn_id
+
+
+def _start_edit(turn_id: str | None) -> None:
+    st.session_state["editing"] = turn_id
+
+
+def _finish_edit(store: ChatStore | None, turn_id: str) -> None:
+    """Replace the question and answer it again. Other questions in the chat are unaffected."""
+    state = st.session_state
+    turn = _find(state["chat"], turn_id)
+    if turn is None:
+        return
+    boxes = {k: state[f"edit-{k}-{turn_id}"] or "" for k in ("question", *DETAILS)}
+    if not boxes["question"].strip():
+        st.toast("Please type a question.", icon=":material/error:")
+        return
+    marks, subject = state[f"edit-marks-{turn_id}"], state[f"edit-subject-{turn_id}"]
+    turn.update(_unanswered(boxes, marks, subject))
+    state["editing"] = None
+    state["job"] = turn_id
+    _save(store, state["chat"])
+
+
+@st.dialog("Rename chat")
+def _rename_dialog(store: ChatStore, chat_id: str, title: str) -> None:
+    new = st.text_input("Name", value=title, max_chars=MAX_TITLE_CHARS, key=f"title-{chat_id}")
+    if st.button("Rename", type="primary", key="rename-ok") and new.strip():
+        current = st.session_state["chat"]
+        chat = current if current and current.id == chat_id else store.load(chat_id)
+        if chat is not None:
+            chat.title = new.strip()
+            _save(store, chat, touch=False)
+        st.rerun()
+
+
+@st.dialog("Delete?")
+def _delete_dialog(
+    store: ChatStore | None, chat_id: str, title: str, turn_id: str | None = None
+) -> None:
+    """Delete a whole chat, or one question of the open chat."""
+    st.text(title)
+    st.caption(
+        "This cannot be undone. The private log in data/traces, used to improve the "
+        "assistant, keeps its own copy."
+    )
+    if not st.button("Delete", type="primary", key="delete-ok"):
+        return
+    state = st.session_state
+    chat = state["chat"]
+    if turn_id is not None and chat is not None:
+        chat.turns = [t for t in chat.turns if t["id"] != turn_id]
+        if chat.turns:
+            _save(store, chat, touch=False)
+            st.rerun()
+    if store is not None and not store.delete(chat_id):
+        st.error("The chat could not be deleted.")
+        return
+    if chat is not None and chat.id == chat_id:
+        _new_chat()
+    st.rerun()
+
+
+def _exit_soon() -> None:
+    """End the whole program after the goodbye message has reached the browser.
+
+    A direct exit, because Streamlit's own shutdown waits for open browser connections
+    without a time limit and can hang. Nothing is lost: chats, traces and ratings are written
+    and closed as they happen."""
+    threading.Timer(1.0, os._exit, args=(0,)).start()
+
+
+# --- Drawing the page ---
+
+
+def _sidebar(store: ChatStore | None, version: str | None) -> None:
+    chat = st.session_state["chat"]
+    with st.sidebar:
+        st.title("AI-ANSWERME")
+        st.button(
+            "New chat",
+            key="new",
+            icon=":material/edit_square:",
+            on_click=_new_chat,
+            width="stretch",
+        )
+        st.caption("Your chats" if store is not None else "Chats are not being saved.")
+        for item in store.list() if store is not None else []:
+            with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+                st.button(
+                    short_label(item.title, 26),
+                    key=f"open-{item.id}",
+                    type="secondary" if chat and item.id == chat.id else "tertiary",
+                    on_click=_open_chat,
+                    args=(store, item.id),
+                    width="stretch",
+                )
+                choice = st.menu_button(
+                    "",
+                    ["Rename", "Delete"],
+                    key=f"menu-{item.id}",
+                    icon=":material/more_horiz:",
+                    type="tertiary",
+                )
+            if choice == "Rename":
+                _rename_dialog(store, item.id, item.title)
+            elif choice == "Delete":
+                _delete_dialog(store, item.id, item.title)
+        st.divider()
+        if version:
+            st.caption(f"Configuration: {version}")
+        if st.button("Close app", icon=":material/power_settings_new:", key="close"):
+            st.session_state["closed"] = True
+            st.rerun()
+
+
+def _source(source: SourceView) -> None:
+    st.markdown(f":blue-badge[{source.label}] **{friendly_location(source.location)}**")
     if source.heading:
         st.caption(source.heading)
     st.text(source.text)
 
 
-def show_answer(view: AnswerView) -> None:
-    with st.container(horizontal=True):
-        if view.insufficient:
-            st.badge("Not enough in the notes", icon=":material/help:", color="orange")
-        elif view.cited:
-            n = len(view.cited)
-            slides = "1 slide" if n == 1 else f"{n} slides"
-            st.badge(f"Based on {slides}", icon=":material/menu_book:", color="green")
-        else:
-            st.badge("No slides cited", icon=":material/warning:", color="orange")
-        if view.seconds is not None:
-            st.badge(f"{view.seconds:.0f} s", icon=":material/schedule:", color="gray")
+def show_answer(view: AnswerView, details: RetrievalDetails) -> None:
     if view.insufficient:
         st.info(
             "The lecture notes available to the assistant do not contain enough evidence "
@@ -198,271 +396,275 @@ def show_answer(view: AnswerView) -> None:
     st.markdown(badge_citations(view.text))
     for warning in view.warnings:
         st.warning(warning, icon=":material/warning:")
-
-
-def show_sources(view: AnswerView) -> None:
     if view.cited:
-        st.subheader("Check these slides")
-        st.caption("The answer relies on them. The labels match the ones in the answer.")
-        for source in view.cited:
-            with st.expander(f":blue-badge[{source.label}] {friendly_location(source.location)}"):
-                _source_body(source)
-    if view.uncited:
-        with st.expander(
-            f"Other slides searched, not used ({len(view.uncited)})", icon=":material/search:"
-        ):
-            for source in view.uncited:
-                st.markdown(f"**{source.label}** {friendly_location(source.location)}")
-                _source_body(source)
-
-
-def show_details(details: RetrievalDetails) -> None:
-    with st.expander("Evidence and retrieval details", icon=":material/data_object:"):
+        with st.expander(f"Slides to check ({len(view.cited)})", icon=":material/menu_book:"):
+            for source in view.cited:
+                _source(source)
+    with st.expander("How this was answered", icon=":material/search:"):
         st.caption("Every slide the search returned, in rank order, and how the answer was made.")
         st.table(details.rows)
         for fact in details.facts:
             st.caption(fact)
+        if view.uncited:
+            st.markdown("**Slides searched but not used**")
+            for source in view.uncited:
+                _source(source)
 
 
-def _new_question() -> None:
-    for key in BOXES:
-        st.session_state[key] = ""
-    st.session_state["marks"] = None
-    st.session_state["current"] = None
-
-
-def _open(index: int) -> None:
-    """Show an earlier answer again, with its question back in the boxes."""
-    entry = st.session_state["history"][index]
-    for key in BOXES:
-        st.session_state[key] = entry["boxes"][key]
-    st.session_state["marks"] = entry["marks"]
-    st.session_state["subject"] = entry["subject"]
-    st.session_state["current"] = index
-
-
-def _ask_example(subject: str, question: str) -> None:
-    _new_question()
-    st.session_state["question"] = question
-    st.session_state["subject"] = subject
-    st.session_state["ask_now"] = True
-
-
-def _exit_soon() -> None:
-    """End the whole program after the goodbye message has reached the browser.
-
-    A direct exit, because Streamlit's own shutdown waits for open browser connections
-    without a time limit and can hang. Nothing is lost: traces and ratings are written and
-    closed as they happen."""
-    threading.Timer(1.0, os._exit, args=(0,)).start()
-
-
-def _sidebar(version: str | None) -> None:
-    history = st.session_state["history"]
-    with st.sidebar:
-        st.button(
-            "New question",
-            key="new",
-            icon=":material/edit_square:",
-            on_click=_new_question,
-            width="stretch",
-        )
-        st.subheader("This session")
-        if not history:
-            st.caption("Your questions appear here. Closing the page clears the list.")
-        for i in reversed(range(len(history))):
-            st.button(
-                short_label(history[i]["boxes"]["question"]),
-                key=f"open-{history[i]['id']}",
-                type="primary" if i == st.session_state["current"] else "tertiary",
-                on_click=_open,
-                args=(i,),
-                width="stretch",
-            )
-        st.subheader("Tips")
-        st.caption("Ask one part at a time, and choose the subject.")
-        st.caption("Type in any table or figure. The assistant cannot see your paper.")
-        st.caption("Check every calculation. Those are the answers it gets wrong most often.")
-        if version:
-            st.caption(f"Configuration: {version}")
-        if st.button("Close app", icon=":material/power_settings_new:", key="close"):
-            st.session_state["closed"] = True
-            st.rerun()
-
-
-def _save_feedback(writer: TraceWriter, entry: dict) -> None:
-    value = st.session_state.get(f"rate-{entry['id']}")
-    entry["rating"] = value
-    entry["note"] = (st.session_state.get(f"note-{entry['id']}") or "").strip()
-    rating = {0: "down", 1: "up"}.get(value)
-    if not writer.write_feedback(entry["id"], entry["boxes"]["question"], rating, entry["note"]):
+def _save_feedback(store: ChatStore | None, writer: TraceWriter, chat: Chat, turn: dict) -> None:
+    trace_id = turn["trace_id"]
+    turn["rating"] = st.session_state.get(f"rate-{trace_id}")
+    turn["note"] = (st.session_state.get(f"note-{trace_id}") or "").strip()
+    rating = {0: "down", 1: "up"}.get(turn["rating"])
+    if not writer.write_feedback(trace_id, turn["boxes"]["question"], rating, turn["note"]):
         st.toast("Your rating could not be saved.", icon=":material/error:")
+    _save(store, chat, touch=False)
 
 
-def _actions(entry: dict, writer: TraceWriter | None) -> None:
-    text = as_markdown(entry["asked"], entry["view"])
-    with st.container(horizontal=True, vertical_alignment="center"):
-        with st.popover("Copy", icon=":material/content_copy:"):
-            st.caption("Use the copy button in the corner of the box.")
-            st.code(text, language=None, wrap_lines=True)
-        st.download_button(
-            "Save",
-            text,
-            file_name=f"answer-{entry['id']}.md",
-            mime="text/markdown",
-            icon=":material/download:",
-            on_click="ignore",
-        )
-        if writer is not None:
-            st.caption("Was this right?", width="content")
-            st.feedback(
-                "thumbs",
-                key=f"rate-{entry['id']}",
-                default=entry["rating"],
-                on_change=_save_feedback,
-                args=(writer, entry),
-            )
-    if writer is not None and entry["rating"] == 0:
+def _feedback(store: ChatStore | None, writer: TraceWriter, chat: Chat, turn: dict) -> None:
+    args = (store, writer, chat, turn)
+    st.feedback(
+        "thumbs",
+        key=f"rate-{turn['trace_id']}",
+        default=turn["rating"],
+        on_change=_save_feedback,
+        args=args,
+    )
+    if turn["rating"] == 0:
         st.text_input(
             "What was wrong? (optional, saved on this computer only)",
-            value=entry["note"],
-            key=f"note-{entry['id']}",
+            value=turn["note"],
+            key=f"note-{turn['trace_id']}",
             max_chars=500,
             on_change=_save_feedback,
-            args=(writer, entry),
+            args=args,
         )
 
 
-def _show_entry(entry: dict, writer: TraceWriter | None) -> None:
-    for notice in entry["notices"]:
+def _detail_boxes(prefix: str = "", suffix: str = "", values: dict | None = None) -> None:
+    """Background, earlier parts, figure and marks: for a new question or an edited one."""
+
+    def options(key: str, empty):  # a preset value only when editing
+        name = {"key": f"{prefix}{key}{suffix}"}
+        return name if values is None else {**name, "value": values.get(key, empty)}
+
+    st.text_area(
+        "Background",
+        max_chars=MAX_QUESTION_CHARS,
+        height=80,
+        help="The scenario or case that comes before the question.",
+        **options("background", ""),
+    )
+    st.text_area(
+        "Earlier parts",
+        max_chars=MAX_QUESTION_CHARS,
+        height=80,
+        placeholder="(i) …\n(ii) …",
+        help="The earlier parts of the same question, one per line.",
+        **options("earlier", ""),
+    )
+    st.text_area(
+        "Figure or table details",
+        max_chars=MAX_QUESTION_CHARS,
+        height=80,
+        help="Describe the figure in words, or type the table's values row by row.",
+        **options("figure", ""),
+    )
+    st.number_input(
+        "Marks",
+        min_value=0.0,
+        max_value=100.0,
+        step=1.0,
+        format="%g",
+        help="Sets how detailed the answer should be.",
+        **{"value": None, **options("marks", None)},
+    )
+
+
+def _edit_form(store: ChatStore | None, turn: dict, subjects: dict[str, str]) -> None:
+    tid = turn["id"]
+    choices = [ALL_SUBJECTS, *subjects]
+    with st.form(f"edit-{tid}", border=False):
+        st.text_area(
+            "Edit question",
+            value=turn["boxes"]["question"],
+            max_chars=MAX_QUESTION_CHARS,
+            key=f"edit-question-{tid}",
+        )
+        st.selectbox(
+            "Subject",
+            choices,
+            index=choices.index(turn["subject"]) if turn["subject"] in choices else 0,
+            format_func=lambda s: _subject_name(s, subjects),
+            key=f"edit-subject-{tid}",
+        )
+        with st.expander("Details", expanded=any(turn["boxes"][k] for k in DETAILS)):
+            _detail_boxes("edit-", f"-{tid}", {**turn["boxes"], "marks": turn["marks"]})
+        with st.container(horizontal=True):
+            st.form_submit_button(
+                "Ask again", type="primary", on_click=_finish_edit, args=(store, tid)
+            )
+            st.form_submit_button("Cancel", on_click=_start_edit, args=(None,))
+
+
+def _show_question(
+    store: ChatStore | None, chat: Chat, turn: dict, subjects: dict[str, str]
+) -> None:
+    with st.chat_message("user", avatar=":material/person:"):
+        if st.session_state["editing"] == turn["id"]:
+            _edit_form(store, turn, subjects)
+            return
+        boxes = turn["boxes"]
+        st.text(boxes["question"])
+        about = [_subject_name(turn["subject"], subjects)]
+        if turn["marks"] is not None:
+            about.append(f"{turn['marks']:g} marks")
+        names = {"background": "background", "earlier": "earlier parts", "figure": "figure details"}
+        about += [f"with {names[k]}" for k in DETAILS if boxes[k].strip()]
+        with st.container(horizontal=True, gap="small", vertical_alignment="center"):
+            st.caption(" · ".join(about), width="content")
+            st.button(
+                "Edit",
+                key=f"edit-open-{turn['id']}",
+                icon=":material/edit:",
+                type="tertiary",
+                on_click=_start_edit,
+                args=(turn["id"],),
+            )
+            if st.button(
+                "Delete", key=f"delete-{turn['id']}", icon=":material/delete:", type="tertiary"
+            ):
+                _delete_dialog(store, chat.id, boxes["question"], turn["id"])
+
+
+def _show_reply(store: ChatStore | None, writer: TraceWriter | None, chat: Chat, turn: dict):
+    for notice in turn["notices"]:
         st.warning(notice, icon=":material/image:")
-    with st.container(border=True):
-        show_answer(entry["view"])
-        _actions(entry, writer)
-    show_sources(entry["view"])
-    show_details(entry["details"])
+    if turn["view"] is not None:
+        show_answer(view_from_dict(turn["view"]), RetrievalDetails(**turn["details"]))
+        if writer is not None:
+            _feedback(store, writer, chat, turn)
+        return
+    if turn["error"]:
+        st.error(turn["error"])
+    else:
+        st.caption("Stopped before the answer was finished.")
+    st.button(
+        "Try again",
+        key=f"retry-{turn['id']}",
+        icon=":material/refresh:",
+        on_click=_retry,
+        args=(turn["id"],),
+    )
 
 
-def _show_examples(subject: str, subjects: dict[str, str]) -> None:
+def _subject_name(subject: str, subjects: dict[str, str]) -> str:
+    if subject == ALL_SUBJECTS:
+        return "All subjects"
+    return SHORT_NAMES.get(subject, subjects.get(subject, subject))
+
+
+def _show_welcome(store: ChatStore | None, subjects: dict[str, str]) -> None:
+    st.title("What are you studying?")
+    st.markdown("Answers come from your own lecture notes, with the slides to check them against.")
+    subject = st.session_state["subject"]
     examples = [
         (sid, text) for sid, text in EXAMPLES if sid in subjects and subject in (ALL_SUBJECTS, sid)
     ]
-    if not examples:
-        return
-    st.markdown("**Try one of these**")
     columns = st.columns(2)
     for i, (sid, text) in enumerate(examples):
         columns[i % 2].button(
-            text, key=f"example-{sid}-{i}", on_click=_ask_example, args=(sid, text), width="stretch"
+            text,
+            key=f"example-{sid}-{i}",
+            on_click=_ask_example,
+            args=(store, sid, text),
+            width="stretch",
         )
 
 
-def _question_form() -> bool:
-    with st.form("ask", border=True):
-        st.text_area(
-            "Question",
-            max_chars=MAX_QUESTION_CHARS,
-            height=96,
-            key="question",
-            placeholder="Type or paste your question…",
+def _message_box(store: ChatStore | None, subjects: dict[str, str]) -> None:
+    """Not locked while an answer is written: Streamlit's own Stop (top right) ends a run
+    without redrawing the page, which would leave the box locked."""
+    state = st.session_state
+    with st.bottom:
+        with st.container(horizontal=True, vertical_alignment="center"):
+            st.segmented_control(
+                "Subject",
+                [ALL_SUBJECTS, *subjects],
+                format_func=lambda s: _subject_name(s, subjects),
+                required=True,
+                key="subject",
+                label_visibility="collapsed",
+                width="content",
+            )
+            filled = state.get("marks") is not None or any(state.get(k) for k in DETAILS)
+            with st.popover(
+                "Details added" if filled else "Add details",
+                icon=":material/check:" if filled else ":material/add:",
+                key="details",
+            ):
+                st.caption("The assistant sees only what is typed. It cannot see your paper.")
+                _detail_boxes()
+    # Not inside st.bottom: only a chat input that Streamlit places at the bottom itself makes
+    # the page follow new answers.
+    st.chat_input(
+        "Ask about your lecture notes",
+        max_chars=MAX_QUESTION_CHARS,
+        key="prompt",
+        on_submit=_send,
+        args=(store,),
+    )
+    with st.bottom:
+        st.caption(
+            "Each question is answered on its own, so write it in full. "
+            "Check the slides, and check every calculation."
         )
-        with st.expander("Part of a longer question, or uses a figure or table?"):
-            st.caption("The assistant sees only what is typed here. It cannot see your paper.")
-            st.text_area(
-                "Background",
-                max_chars=MAX_QUESTION_CHARS,
-                key="background",
-                help="The scenario or case that comes before the question.",
-            )
-            st.text_area(
-                "Earlier parts",
-                max_chars=MAX_QUESTION_CHARS,
-                key="earlier",
-                placeholder="(i) …\n(ii) …",
-                help="The earlier parts of the same question, one per line.",
-            )
-            st.text_area(
-                "Figure or table details",
-                max_chars=MAX_QUESTION_CHARS,
-                key="figure",
-                help="Describe the figure in words, or type the table's values row by row.",
-            )
-        with st.container(horizontal=True, vertical_alignment="bottom"):
-            st.number_input(
-                "Marks (optional)",
-                min_value=0.0,
-                max_value=100.0,
-                value=None,
-                step=1.0,
-                format="%g",
-                key="marks",
-                help="Sets how detailed the answer should be.",
-                width=170,
-            )
-            return st.form_submit_button("Ask", type="primary", icon=":material/send:")
 
 
 def _answer(
     answer_fn: AnswerFn,
-    subject: str,
+    turn: dict,
     writer: TraceWriter | None,
     retrieval_version: str | None,
-) -> bool:
-    """Answer the question in the boxes and add it to the history. False if it could not."""
-    state = st.session_state
-    boxes = {key: state[key] or "" for key in BOXES}
-    if not boxes["question"].strip():
-        st.error("Please type a question.")
-        return False
+) -> None:
+    """Answer one question and store the result, or a plain error, in its turn."""
+    boxes = turn["boxes"]
     composed = compose_question(**boxes)
-    if len(composed.question) > MAX_QUESTION_CHARS:
-        st.error(
-            f"The boxes hold {len(composed.question):,} characters in total. "
-            f"Please shorten them to {MAX_QUESTION_CHARS:,} or fewer."
-        )
-        return False
-    notices = []
-    if missing_figure(boxes["question"], boxes["background"], boxes["figure"]):
-        notices.append(
-            "Your question names a figure or table, which the assistant cannot see. If its "
-            "details are not in your text, add them under “Figure or table details” and ask "
-            "again."
-        )
     question = composed.question
-    subject_id = None if subject == ALL_SUBJECTS else subject
+    if len(question) > MAX_QUESTION_CHARS:
+        turn["error"] = (
+            f"The question and its details hold {len(question):,} characters in total. "
+            f"Please edit them to {MAX_QUESTION_CHARS:,} or fewer."
+        )
+        return
+    turn["error"] = None
+    turn["notices"] = []
+    if missing_figure(boxes["question"], boxes["background"], boxes["figure"]):
+        turn["notices"] = [
+            "Your question names a figure or table, which the assistant cannot see. If its "
+            "details are not in your text, press Edit and add them under “Figure or table "
+            "details”."
+        ]
+    subject_id = None if turn["subject"] == ALL_SUBJECTS else turn["subject"]
     trace_id = new_trace_id()
     live = LiveAnswer()
     try:
         answer = answer_fn(
-            question, subject_id, state["marks"], retrieval_query=composed.search, on_stream=live
+            question, subject_id, turn["marks"], retrieval_query=composed.search, on_stream=live
         )
     except Exception as exc:  # shown plainly; full trace goes to the developer log
-        live.clear()
         log.exception("answering failed")
         if writer is not None:
             writer.write(error_trace(question, subject_id, exc, trace_id=trace_id))
-        st.error(describe_error(exc))
-        return False
-    live.clear()
+        turn["error"] = describe_error(exc)
+        return
+    finally:
+        live.clear()
     trace = answer_trace(answer, trace_id=trace_id, retrieval_config_version=retrieval_version)
     written = writer.write(trace) if writer is not None else False
-    state["history"].append(
-        {
-            "id": trace_id,
-            "boxes": boxes,
-            "asked": question,
-            "marks": state["marks"],
-            "subject": subject,
-            "notices": notices,
-            "view": present(answer),
-            "details": retrieval_details(answer, trace, trace_id if written else None),
-            "rating": None,
-            "note": "",
-        }
-    )
-    del state["history"][:-MAX_HISTORY]
-    state["current"] = len(state["history"]) - 1
-    return True
+    turn["trace_id"] = trace_id
+    turn["view"] = asdict(present(answer))
+    turn["details"] = asdict(retrieval_details(answer, trace, trace_id if written else None))
 
 
 def render(
@@ -471,40 +673,48 @@ def render(
     version: str | None = None,
     writer: TraceWriter | None = None,
     retrieval_version: str | None = None,
+    store: ChatStore | None = None,
 ) -> None:
     state = st.session_state
     if state.get("closed"):
         st.success("AI-ANSWERME is closed. You can close this tab.")
         _exit_soon()
         return
-    state.setdefault("history", [])
-    state.setdefault("current", None)
-    state.setdefault("subject", ALL_SUBJECTS)
-    _sidebar(version)
-    st.title("AI-ANSWERME")
-    st.markdown("Answers from your own lecture notes, with the slides to check them against.")
-    subject = st.segmented_control(
-        "Subject",
-        [ALL_SUBJECTS, *subjects],
-        format_func=lambda s: (
-            "All subjects" if s == ALL_SUBJECTS else SHORT_NAMES.get(s, subjects[s])
-        ),
-        required=True,
-        key="subject",
-    )
-    asked = _question_form() or state.pop("ask_now", False)
-    if asked:
-        state["current"] = None
-        if _answer(answer_fn, subject, writer, retrieval_version):
-            st.rerun()  # draws the stored answer and adds it to the sidebar list
-    elif state["current"] is not None:
-        _show_entry(state["history"][state["current"]], writer)
+    for key, value in (("chat", None), ("editing", None), ("subject", ALL_SUBJECTS)):
+        state.setdefault(key, value)
+    chat = state["chat"]
+    # Taken once: if the student stops this run, the question is not asked again by itself.
+    job = _find(chat, state.pop("job", None))
+    _sidebar(store, version)
+    place = None
+    welcome = st.empty()
+    if chat is None:
+        with welcome.container():
+            _show_welcome(store, subjects)
     else:
-        _show_examples(subject, subjects)
+        welcome.empty()  # now, or the examples stay visible until the first answer is done
+        for turn in chat.turns:
+            _show_question(store, chat, turn, subjects)
+            if state["editing"] == turn["id"]:
+                continue
+            with st.chat_message("assistant", avatar=":material/school:"):
+                if turn is job:
+                    place = st.container()
+                else:
+                    _show_reply(store, writer, chat, turn)
+    _message_box(store, subjects)
+    if place is not None:
+        with place:
+            _answer(answer_fn, job, writer, retrieval_version)
+        _save(store, chat)
+        st.rerun()  # draws the stored answer
 
 
 def run_app(
-    load: Callable[[], tuple], subjects: dict[str, str], writer: TraceWriter | None = None
+    load: Callable[[], tuple],
+    subjects: dict[str, str],
+    writer: TraceWriter | None = None,
+    store: ChatStore | None = None,
 ) -> None:
     """Load the answerer (``load`` returns (answerer, config_version, retrieval_version)),
     then show the page.
@@ -521,13 +731,14 @@ def run_app(
     def answer_fn(q, s, m, retrieval_query=None, on_stream=None):
         return answerer.answer(q, s, m, retrieval_query=retrieval_query, on_stream=on_stream)
 
-    render(answer_fn, subjects, version, writer, retrieval_version)
+    render(answer_fn, subjects, version, writer, retrieval_version, store)
 
 
 def main() -> None:
     st.set_page_config(page_title="AI-ANSWERME", page_icon=":material/school:", layout="centered")
     path = config_path(sys.argv[1:])
-    run_app(lambda: load_answerer(str(path)), load_subjects(), trace_writer(sys.argv[1:]))
+    args = sys.argv[1:]
+    run_app(lambda: load_answerer(str(path)), load_subjects(), trace_writer(args), chat_store(args))
 
 
 if __name__ == "__main__":
