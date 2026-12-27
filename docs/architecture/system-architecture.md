@@ -5,12 +5,12 @@
 
 ## 1. Overview
 
-AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) with clear module boundaries, run as one process on one local machine. Offline pipelines (ingestion, indexing, evaluation) run as CLI scripts. Question answering runs in the Streamlit app or `scripts/ask.py`; there is no separate API.
+AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) with clear module boundaries, run as one process on one local machine. Offline pipelines (ingestion, indexing, evaluation) run as CLI scripts. Question answering runs in the student app (a web page served by a local API, [ADR-0007](architecture-decision-records/ADR-0007-web-front-end.md)) or `scripts/ask.py`.
 
 ```text
             OFFLINE (CLI scripts)                          ONLINE (per question)
  ┌──────────────────────────────────────────┐   ┌──────────────────────────────────────┐
- │ data/raw/lecture_notes/<subject>/*        │   │ Streamlit UI (or scripts/ask.py)     │
+ │ data/raw/lecture_notes/<subject>/*        │   │ Web page → api (or scripts/ask.py)   │
  │        │                                  │   │                    │                 │
  │        ▼                                  │   │                    ▼                 │
  │ ingestion: validate → hash → source_id    │   │ application: AnswerQuestion use case │
@@ -44,8 +44,8 @@ AI-ANSWERME is a **modular monolith**: one Python package (`src/ai_answerme/`) w
 | `generation/` | Question routing, the pre-answer check that the notes cover the topic, context assembly, versioned prompts, LLM client, citation parsing and validation | Retrieve directly; it receives chunks |
 | `application/` | Joins the steps into one answer (`answering.py`) and the app's question boxes into one question (`question_input.py`) | Contain parsing or model details |
 | `evaluation/` | Dataset loading and validation, retrieval metrics, generation rubric capture, experiment reports | Write to the production corpus |
-| `api/` | FastAPI routes: request validation, then a call to `application`. **Not present:** the empty placeholder package was removed on 2026-12-13 (owner decision); it is created when a client other than the Streamlit app needs it (ADR-0001) | Contain business logic |
-| `ui/` | Streamlit student app (`streamlit_app.py`) and its pure display rules (`presenter.py`). Calls `application` directly in the same process | Contain retrieval, prompt or citation logic |
+| `api/` | Local FastAPI app: checks where requests come from, validates them, calls `application/chat_service.py`, streams answers and serves the built page (ADR-0007) | Contain business logic |
+| `web/` (outside the package) | The student app's page: React and TypeScript, built to static files. Draws what the API returns | Contain retrieval, prompt or citation logic; load anything from outside |
 | `observability/` | Per-question traces (`tracing.py`, schema `trace-0.1`): one JSON line per question in `data/traces/<date>.jsonl` (gitignored) with retrieved chunk IDs, scores and citations, route, config/prompt/retrieval/model versions, timings and tokens. Written by `scripts/ask.py` and the app, which also shows them in its "Evidence and retrieval details" panel | Log secrets, evidence text, stack traces or full documents |
 
 **Dependency direction:** `api` / `ui` → `application` → (`retrieval`, `generation`, `ingestion`, `document_processing`, `evaluation`) → (`storage`, `config`) → `domain`. Nothing depends on `api` or `ui`. `observability` may be used by any module.
@@ -98,4 +98,3 @@ Single machine, single user. Python venv, plus Ollama as a local service ([ADR-0
 
 ## 7. Open decisions
 
-- When to add an API: only when a client other than the Streamlit app needs it ([ADR-0001](architecture-decision-records/ADR-0001-modular-monolith.md)).

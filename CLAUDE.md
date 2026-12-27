@@ -123,7 +123,7 @@ These are candidates to benchmark and document, not automatic commitments. Verif
 |---|---|---|
 | Language | Python | Keep the backend and ML pipeline in one primary language initially. |
 | API | FastAPI, Pydantic, Uvicorn | Keep API thin; business logic belongs in modules/services. |
-| Initial UI | Streamlit | React/Vite/TypeScript may be considered for a later product UI. |
+| UI | React, Vite, TypeScript | Replaced Streamlit on 2026-12-27 (ADR-0007). |
 | Vector database | Qdrant candidate | Compare with FAISS and Chroma using actual course data. |
 | Local LLM runtime | Ollama candidate | Compare with llama.cpp or another suitable runtime. |
 | Embeddings | Qwen3-Embedding family candidate | Benchmark multilingual and course-specific retrieval quality. |
@@ -1191,7 +1191,7 @@ Use phased implementation. Do not start broad coding before the architecture and
 
 ### Phase 5 — User interface and API integration
 
-- Build the initial Streamlit interface.
+- Build the student app (a React page; Streamlit was the first version).
 - Integrate the application/API layer.
 - Display answers and citations clearly.
 - Allow users to inspect source evidence.

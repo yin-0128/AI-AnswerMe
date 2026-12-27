@@ -1242,3 +1242,10 @@
 - **Unchanged:** models, prompts, search and default config. The canned-reply test sends identical model requests.
 - **Checked:** Python and page tests; live in Edge with the real model, in light, dark and phone width. The live checks found and fixed a crash when an edit was cancelled, which the page tests had missed because their stand-in browser behaved differently from Edge.
 - **Next:** the owner tries it. Step 5 (move to port 8501, remove Streamlit) only after that.
+
+## 2026-12-27 — The web app replaces Streamlit
+
+- **Owner decision:** accepted after trying it. It now runs on port 8501 from `Start AI-ANSWERME.bat`. Streamlit, its settings, its tests and the packages only it used are removed. The last commit with it is `1eb8010`.
+- **Sources panel tidied (owner request):** each slide is a card with its title that opens and closes, and its text is laid out as bullets with levels, tables, commands, lecturer's notes and text read from figures. Saved chats benefit too, because only the display changed.
+- **Words unchanged:** a check over all 2,187 slide texts found the same words in the same order, apart from a page number at the end, which is left out.
+- **Unchanged:** models, prompts, search and default config; the canned-reply test sends identical model requests.

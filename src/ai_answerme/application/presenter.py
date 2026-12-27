@@ -1,7 +1,6 @@
 """Turn a GeneratedAnswer into display parts for the student app.
 
-Pure functions with no Streamlit import, so the display rules are unit-tested
-(tests/unit/test_ui_presenter.py) and streamlit_app.py only lays them out.
+Pure functions (tests/unit/test_presenter.py); the web page draws what they return.
 """
 
 from __future__ import annotations
@@ -18,8 +17,8 @@ EXCERPT_WORDS = 40
 # Threat model T5: text in a slide could steer the model into writing a Markdown image, which
 # the browser would fetch from an outside address when the answer is shown (a known way to leak
 # data from RAG apps). Answers are shown with images and inline links as plain text. Citation
-# labels such as [S1] or [S2][S3] have no URL and are untouched; raw HTML is already escaped
-# by Streamlit (unsafe_allow_html is never used).
+# labels such as [S1] or [S2][S3] have no URL and are untouched; the page never
+# renders raw HTML (web/src/components/AnswerText.tsx).
 _IMAGE = re.compile(r"!\[([^\]]*)\](?:\([^)]*\)|\[[^\]]*\])")
 _LINK = re.compile(r"\[([^\]]+)\]\([^)]*\)")
 _REF_DEF = re.compile(r"^[ \t]*\[[^\]]+\]:[ \t]*\S+.*$", re.MULTILINE)
@@ -31,20 +30,6 @@ def neutralise_links(text: str) -> tuple[str, bool]:
     out = _LINK.sub(lambda m: m[1], out)
     out = _REF_DEF.sub("", out)
     return out, out != text
-
-
-_CODE = re.compile(r"(```.*?(?:```|$)|`[^`\n]*`)", re.DOTALL)
-_CITATION = re.compile(r"\[(S\d+)\]")
-
-
-def badge_citations(text: str) -> str:
-    """Show citation labels such as [S1] as small coloured badges (Streamlit Markdown).
-
-    Code is left alone, because Markdown inside it is shown literally."""
-    parts = _CODE.split(text)
-    return "".join(
-        part if i % 2 else _CITATION.sub(r":blue-badge[\1]", part) for i, part in enumerate(parts)
-    )
 
 
 _NOTES = re.compile(r"^(?:\w+:)?(oosad|os|tcpip)_notes_(\d+) (slides?|pages?) (.+)$")
@@ -64,7 +49,6 @@ def short_label(question: str, limit: int = 30) -> str:
 
 
 _THINK_OPEN = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
-STREAM_CURSOR = " ▌"
 
 
 def safe_partial(partial: str) -> str:
@@ -75,11 +59,6 @@ def safe_partial(partial: str) -> str:
     one still open, is hidden. The final answer then replaces this view."""
     text, _ = neutralise_links(_THINK_OPEN.sub("", partial))
     return text.lstrip()
-
-
-def streaming_view(partial: str) -> str:
-    """``safe_partial`` for the Streamlit page, with citation badges and a cursor."""
-    return badge_citations(safe_partial(partial)) + STREAM_CURSOR
 
 
 @dataclass(frozen=True)
@@ -135,12 +114,6 @@ def present(answer: GeneratedAnswer) -> AnswerView:
         route=answer.route,
         seconds=round(seconds, 1) if seconds is not None else None,
     )
-
-
-def view_from_dict(data: dict) -> AnswerView:
-    """An answer read back from a saved chat (written with ``dataclasses.asdict``)."""
-    sources = {k: [SourceView(**s) for s in data[k]] for k in ("cited", "uncited")}
-    return AnswerView(**{**data, **sources})
 
 
 def describe_error(exc: Exception) -> str:

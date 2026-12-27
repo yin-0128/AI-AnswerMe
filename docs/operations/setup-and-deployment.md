@@ -28,7 +28,7 @@ Upgrading a parser is therefore its own change. It needs a re-ingest, new retrie
 | 2 Ingestion | `docling`, `python-pptx` (installed via `pip install -e .[dev]`); `pymupdf` only for benchmarks (`.[bench]`) | **GPU (installed 2026-12-07):** replace the CPU PyTorch with the CUDA build, about 7.5× faster for Docling (ADR-0006): `pip install --force-reinstall --no-deps "torch==2.14.1+cu130" "torchvision==0.29.1+cu130" --index-url https://download.pytorch.org/whl/cu130`. Check with `python -c "import torch; print(torch.cuda.is_available())"`. A plain `pip install` may put the CPU build back; re-run this if so. |
 | 3 Retrieval | No new Python package (BM25 in-house, numpy exact search, no vector database per ADR-0005). Ollama with `ollama pull qwen3-embedding:0.6b`; use `http://127.0.0.1:11434` | Done 2026-12-07 |
 | 4 Generation | Ollama 0.40.21 (0.30.11 until 2026-12-09) plus `ollama pull qwen3:8b` (Q4_K_M, digest `500a1f067a9f`) | Record the exact model tag and digest in the experiment config; a different Ollama version changes results slightly, so baselines name it |
-| 5 UI/API | `pip install -e .[ui]` (streamlit 1.68.0, pinned; 1.65.0 until 2026-12-10, which capped pillow below the fixed 13.0); later `fastapi`, `uvicorn` | Installed 2026-12-10; see §4 |
+| 5 UI/API | `pip install -e .[app]` (`fastapi`, `uvicorn`), and Node.js 22 for the page | Installed 2026-12-27, replacing Streamlit; see §4 |
 | 6 Hardening | `pip-audit` (in the `dev` extra); optional Docker Desktop | CI via GitHub Actions (`.github/workflows/ci.yml`), added 2026-12-10; see development-workflow.md |
 
 ## 3. Backup
@@ -49,38 +49,39 @@ python scripts/backup_data.py --dest "C:/Users/User/OneDrive/AI-AnswerMe-backups
 
 Needs Ollama running (`http://127.0.0.1:11434`) with the answer model pulled, and the processed corpus and indexes in `data/processed/` and `data/indexes/`.
 
-**On Windows:** double-click `Start AI-ANSWERME.bat` in the project folder. It checks that Ollama is running, starts the app and opens the browser. To stop the app, press **Close app** in the sidebar or close the window.
+**On Windows:** double-click `Start AI-ANSWERME.bat` in the project folder. It starts the app and opens the browser. To stop it, choose **Settings**, then **Close app**, or close the window.
 
-Otherwise, start it **from the project root**, so Streamlit reads `.streamlit/config.toml`, then open http://127.0.0.1:8501:
+Install once (needs [Node.js](https://nodejs.org) 22 or newer to build the page), then start from any terminal and open http://127.0.0.1:8501:
 
 ```bash
-pip install -e .[ui]
-streamlit run src/ai_answerme/ui/streamlit_app.py
+pip install -c constraints.txt -e .[dev,app]
+python -m ai_answerme.api --open
 # another generation config, e.g. the fast route only:
-streamlit run src/ai_answerme/ui/streamlit_app.py -- --config configs/generation-fast.json
+python -m ai_answerme.api --open --config configs/generation-fast.json
 # or: set AI_ANSWERME_GENERATION_CONFIG=configs/generation-fast.json
 # without per-question traces:
-streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
+python -m ai_answerme.api --open --no-trace
 ```
 
-- **Page** (a chat since 2026-12-27):
-  - Type a question at the bottom and press Enter. The buttons above the box choose the subject. The example questions are general topics from the notes, not exam questions.
+- **Building the page:** the first start, and the first after an update of `web/`, builds the page. The very first also downloads its packages from npm. After that nothing is fetched from outside.
+- **Page** (web front end since 2026-12-27, ADR-0007):
+  - Type a question and press Enter. The menu in the box chooses the subject. The example questions are general topics from the notes, not exam questions.
   - **Each question is answered on its own.** The model does not see the other questions in the chat, because that is how the system was evaluated. A follow-up such as "explain more" needs the topic written out.
-  - Under each answer: the slides it cites, how it was answered, and thumbs up or down.
-  - **Edit** changes a question and answers it again; the old answer is replaced. **Delete** removes one question. Other questions in the chat are unaffected.
-  - The **…** menu beside a chat renames or deletes it.
-  - **Stop** ends an answer that takes too long, and so does using another button. The question stays, with **Try again**. That button appears only for stopped or failed questions, because the default settings give the same answer to the same question.
-  - **Close app** ends the program for every open tab. Ctrl+C usually works too, but Streamlit then waits for open browser connections without a time limit and can hang (seen 2026-12-27). If that happens, close the terminal window.
-  - The look is set in `[theme]` in `.streamlit/config.toml` and follows the computer's light or dark setting. It uses built-in fonts only, so nothing is fetched from outside.
+  - **Sources:** a number in an answer opens that slide beside it. The slide's words are never changed; `web/src/slide.ts` only lays them out as bullets, tables, commands, lecturer's notes and text read from figures.
+  - **Edit** changes a question and answers it again; the old answer is replaced. The **…** menu beside a chat renames or deletes it.
+  - **Delete** can be undone for 6 seconds. If the page is closed in that time, nothing is deleted.
+  - **Stop** ends an answer. The question stays, with **Try again**, which appears only for stopped or failed questions, because the default settings give the same answer to the same question.
+  - Closing or reloading the page does not stop an answer. It is finished and saved.
+- **Working on the page:** in `web/`, `npm run dev` with the app running; `npm test` and `npm run build` for the checks.
 
 - **Saved chats** (`storage/chats.py`):
-  - One file per chat in `data/chats/` (gitignored and private: answers and the slide text behind them are in it). Use `-- --chat-dir <folder>` to move the files and `-- --no-chats` to save nothing.
-  - Deleting a chat or question deletes it there only. The trace of the question in `data/traces/` stays, and the delete box says so.
+  - One file per chat in `data/chats/` (gitignored and private: answers and the slide text behind them are in it). Use `--chat-dir <folder>` to move the files and `--no-chats` to save nothing.
+  - Deleting a chat or question deletes it there only. The trace of the question in `data/traces/` stays.
 
 - **Ratings:** thumbs up or down, with an optional note, is appended to `feedback.jsonl` in the trace folder. The last line for a trace ID counts. It is not offered with `--no-trace`.
 
 - **Question boxes** (added 2026-12-23, `application/question_input.py`):
-  - **Add details** beside the subject buttons holds three optional boxes, **Background**, **Earlier parts** and **Figure or table details**, and the marks. The app cannot see the exam paper or any picture.
+  - **Add details** beside the subject menu holds three optional boxes, **Background**, **Earlier parts** and **Figure or table**, and the marks. The app cannot see the exam paper or any picture.
   - They are joined in the same layout as the evaluation questions. As in the default config, earlier parts go to the answer model but not to the search.
   - All boxes together may hold 4,000 characters.
   - If the question names a numbered figure or table and its box is empty, the page shows a reminder and still answers.
@@ -88,25 +89,16 @@ streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
 - **Traces** (added 2026-12-13, `observability/tracing.py`):
   - Each question, or failure, is appended to `data/traces/<date>.jsonl` (gitignored). The record holds the question and answer text, the retrieved chunk IDs and scores, the citations, route, versions, timings and tokens.
   - It never holds slide text, reasoning or tracebacks.
-  - The same record is shown under each answer in the collapsed **How this was answered** panel, with its trace ID.
-  - Use `-- --trace-dir <folder>` to move the files and `-- --no-trace` to turn tracing off. The files are private, like `reports/`; delete them when they are no longer needed.
+  - The same record is shown under **How this was answered** in the sources panel, with its trace ID.
+  - Use `--trace-dir <folder>` to move the files and `--no-trace` to turn tracing off. The files are private, like `reports/`; delete them when they are no longer needed.
 
-- **`.streamlit/config.toml`** (added 2026-12-11, threat-model.md §1, T12):
-  - binds to `127.0.0.1:8501`. Without it, Streamlit listens on every network interface unless `--server.address` is given each time;
-  - turns off Streamlit's usage statistics;
-  - runs headless (no browser auto-open and no first-run e-mail prompt);
-  - hides developer tools and error details from students;
-  - disables file-watch reruns, and sets the upload limit to 1 MB (the app takes no uploads).
-  - `tests/unit/test_streamlit_config.py` checks these settings and that each one is a real Streamlit option.
-  - Started from another folder, Streamlit would not read the file: always start from the project root.
-
-- **Config:** `--config`, else `AI_ANSWERME_GENERATION_CONFIG`, else `configs/generation.json`. The page shows the config version in use.
+- **Config:** `--config`, else `AI_ANSWERME_GENERATION_CONFIG`, else `configs/generation.json`. The settings menu shows the config version in use.
   - The default since 2026-12-14 is `route-1.3-pc`: `route-1.1` with parent-child retrieval `retrieval-0.12-parent-child` on both routes ([retrieval-design.md](../design/retrieval-design.md) §5i; confirmed on validation 2026-12-14). Its fast route is `configs/experiments/gen-0.20-pc.json` and its worked route `configs/experiments/gen-0.21-think-long-pc.json`. The first question after a fresh start embeds the 3,147 child chunks once if their cache is missing (about 100 s on the GPU).
   - The previous default was `route-1.1`: the routing config `route-1.0` (same settings as `route-0.2`, adopted 2026-12-10 after the validation run, [generation-design.md](../design/generation-design.md) §3f) plus the abstention check `check-0.2` (§3g), adopted the same day.
   - The check adds about 1.5 s per question. When the notes do not mention the question's topic, the app says so instead of answering.
   - The fast-only config `configs/generation-fast.json` has no abstention check.
   - Its fast route is `configs/generation-fast.json` (`gen-0.6`).
-- **First load:** reads the documents and the embedding index once. Streamlit caches them for all sessions.
+- **First load:** reads the documents and the embedding index once. They stay loaded until the app is closed.
 - **Errors:** if Ollama is unreachable, the page shows a plain message. The full trace goes to the console log.
 - **Speed:** fast-route answers take about 5–20 s; worked-route answers a median of about 75 s, up to about 5 min.
   - The worked route uses a 16k context, which fits on the 8 GB GPU only with `OLLAMA_FLASH_ATTENTION=1` and `OLLAMA_KV_CACHE_TYPE=q8_0`. Without them the model spills to the CPU: one test took 371 s.
@@ -115,20 +107,6 @@ streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
   - A terminal or editor opened before the variables were set does not have them, and neither does an `ollama serve` started from it. Check the server log's `server config` line for `OLLAMA_FLASH_ATTENTION:true OLLAMA_KV_CACHE_TYPE:q8_0`.
   - **They also change retrieval results slightly.** Flash attention changes the query embeddings' rounding. On the validation split, MRR is 0.630 with it and 0.606 without it (12 of 82 records move a rank or two). All retrieval baselines were measured with it on, so run experiments with these settings.
   - To undo: delete both variables (System Properties → Environment Variables), then restart Ollama.
-
-### New student app (trial)
-
-The new web page (ADR-0007) runs beside the old app until it is accepted. Both read the same saved chats, so use one at a time.
-
-1. Install once: `pip install -c constraints.txt -e .[dev,app,ui]`, and [Node.js](https://nodejs.org) 22 or newer.
-2. Double-click `Start AI-ANSWERME (new).bat`, or run `python -m ai_answerme.api --open`. It opens http://127.0.0.1:8502.
-3. To stop it, choose **Settings**, then **Close app**, or close the window.
-
-- **Building the page:** the first start, and the first after an update of `web/`, builds the page. The very first also downloads its packages from npm. After that nothing is fetched from outside.
-- **Options:** `--config`, `--port`, `--chat-dir`, `--no-chats`, `--trace-dir` and `--no-trace`.
-- **Deleting:** a deleted chat or question can be brought back for 6 seconds. If the page is closed in that time, nothing is deleted.
-- **Closing or reloading the page** does not stop an answer. It is finished and saved.
-- **Working on the page:** in `web/`, `npm run dev` with the app running on port 8502; `npm test` and `npm run build` for the checks.
 
 ## 5. Deployment (MVP)
 
@@ -180,7 +158,7 @@ Environment: NVIDIA GeForce RTX 4060 (8 GB, driver 617.42), AMD Ryzen 5 5600G, 3
 | Two fast questions at the same time | 10.7 s and 14.3 s. Ollama answers one at a time, so the second waits for the first |
 | GPU memory peak | 7.1 of 8 GB (about 1.0 GB is used by Windows and other apps) |
 | Ollama RAM (server and model runners) | 2.4 GB |
-| Answer pipeline RAM, without Streamlit | 95 MB |
+| Answer pipeline RAM, without the app | 95 MB |
 
 - **One machine, one student at a time.** Questions are answered in turn. A worked question holds up everyone behind it for 1–5 minutes, so the MVP suits one student at a time on one machine. Several students would need a queue, a second GPU or a hosted model: an architecture decision, not a setting.
 - Speeds from the evaluation runs agree: fast p50 about 5–6 s, worked p50 about 55–75 s, maximum about 290 s (generation-design.md §3h).

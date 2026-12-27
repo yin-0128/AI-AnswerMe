@@ -63,7 +63,7 @@ flowchart TD
 | Answer model | `qwen3:8b` (4-bit) on [Ollama](https://ollama.com) |
 | Search model | `qwen3-embedding:0.6b`, with exact search in NumPy (no vector database needed at this size) |
 | Reading the files | [Docling](https://github.com/docling-project/docling) for PDF, `python-pptx` for slides, RapidOCR for text inside pictures |
-| App | [Streamlit](https://streamlit.io) |
+| App | [React](https://react.dev) page with a local [FastAPI](https://fastapi.tiangolo.com) backend |
 | Quality checks | pytest, Ruff and pip-audit on every push |
 
 The reasons behind the main choices are in the [architecture decision records](docs/architecture/architecture-decision-records/).
@@ -140,7 +140,7 @@ Put PDF or PowerPoint files in `data/raw/lecture_notes/<subject_id>/`. The subje
 
 ```bash
 python scripts/ingest_corpus.py                       # read the files
-streamlit run src/ai_answerme/ui/streamlit_app.py     # open http://127.0.0.1:8501 (Windows: or double-click "Start AI-ANSWERME.bat")
+python -m ai_answerme.api --open                      # start the app (Windows: or double-click "Start AI-ANSWERME.bat")
 ```
 
 Or ask from the terminal:
@@ -159,9 +159,10 @@ src/ai_answerme/
 ├── document_processing/   turns slides and PDFs into structured text
 ├── retrieval/             finds the right slides
 ├── generation/            prompts, routing, citations, the decline check
-├── application/           joins the steps into one answer
+├── application/           joins the steps into one answer, and runs the chats
 ├── evaluation/            datasets, metrics and scoring
-└── ui/                    the Streamlit app
+└── api/                   the local server behind the app
+web/                       the app's page (React)
 configs/                   every experiment as a versioned file
 scripts/                   command-line tools
 tests/                     run on made-up data only

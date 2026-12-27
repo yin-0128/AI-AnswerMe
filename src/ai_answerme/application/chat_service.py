@@ -17,6 +17,15 @@ import time
 from collections.abc import Callable, Iterator
 from dataclasses import asdict, dataclass, field
 
+from ai_answerme.application.presenter import (
+    describe_error,
+    friendly_location,
+    neutralise_links,
+    present,
+    retrieval_details,
+    safe_partial,
+    short_label,
+)
 from ai_answerme.application.question_input import compose_question, missing_figure
 from ai_answerme.domain.answer import GeneratedAnswer
 from ai_answerme.observability.tracing import (
@@ -26,15 +35,6 @@ from ai_answerme.observability.tracing import (
     new_trace_id,
 )
 from ai_answerme.storage.chats import Chat, ChatStore
-from ai_answerme.ui.presenter import (
-    describe_error,
-    friendly_location,
-    neutralise_links,
-    present,
-    retrieval_details,
-    safe_partial,
-    short_label,
-)
 
 log = logging.getLogger("ai_answerme.chat")
 

@@ -226,12 +226,35 @@ button.cite:hover, .cite[aria-pressed="true"], .slide[data-active] .cite { backg
 .sources { width: 380px; flex: none; overflow-y: auto; padding: 0 18px 24px; border-left: 1px solid var(--line); animation: slide 0.18s ease-out; }
 .sources header { position: sticky; top: 0; z-index: 1; height: 56px; display: flex; align-items: center; justify-content: space-between; background: var(--bg); }
 .sources h2 { font-size: 15px; font-weight: 600; }
-.slide { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; scroll-margin-top: 64px; }
-.slide[data-active] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.slide h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
-.slide h3 .cite { margin: 0; flex: none; }
-.slide small { display: block; margin-top: 2px; font-size: 13px; color: var(--soft); }
-.slide div { margin-top: 8px; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.slide { margin-top: 10px; border: 1px solid var(--line); border-radius: 14px; scroll-margin-top: 64px; }
+.slide[data-active] { border-color: var(--accent); }
+.slide h3 button { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 11px 14px; border-radius: 13px; text-align: left; font-size: 15px; font-weight: 600; line-height: 1.4; }
+.slide h3 button:hover { background: var(--fill); }
+.slide h3 button > span:not(.cite) { flex: 1; overflow-wrap: anywhere; }
+.slide h3 .cite { margin: 1px 0 0; flex: none; }
+.slide h3 .icon { width: 16px; height: 16px; margin-top: 3px; color: var(--soft); transition: rotate 0.15s; }
+.slide [aria-expanded="true"] .icon { rotate: 180deg; }
+.slide small { display: block; font-size: 13px; font-weight: 400; color: var(--soft); }
+.slide-text { padding: 2px 14px 14px; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.slide-text > * + * { margin-top: 10px; }
+.slide-text > :first-child { margin-top: 0; }
+.slide-text .under { font-size: 13px; color: var(--soft); }
+.slide-text ul { margin-bottom: 0; padding-left: 16px; }
+.slide-text li + li { margin-top: 4px; }
+.slide-text li::marker { color: var(--soft); }
+.slide-text li[data-level="1"] { margin-left: 16px; }
+.slide-text li[data-level="2"] { margin-left: 32px; }
+.slide-text li[data-level="3"] { margin-left: 48px; }
+.slide-text li[data-level="4"] { margin-left: 64px; }
+.slide-text pre { margin-bottom: 0; padding: 10px 12px; overflow-x: auto; background: var(--fill); border-radius: 10px; font: 12.5px/1.6 "Cascadia Code", Consolas, monospace; font-variant-ligatures: none; white-space: pre-wrap; }
+.slide-text .table { overflow-x: auto; }
+.slide-text .table td { padding: 5px 10px 5px 0; text-align: left; vertical-align: top; overflow-wrap: normal; }
+.slide-text .table tr:first-child td { font-weight: 600; }
+.aside { padding: 10px 12px; background: var(--fill); border-radius: 10px; }
+.aside h4 { margin: 0 0 4px; font-size: 13px; font-weight: 600; color: var(--soft); }
+.aside p { white-space: pre-line; }
+.aside.figure p { display: flex; flex-wrap: wrap; gap: 4px 14px; white-space: normal; }
+.aside small { margin-top: 8px; font-size: 12px; }
 .sources details { margin-top: 14px; font-size: 14px; color: var(--soft); }
 .sources summary { cursor: pointer; padding: 4px 0; }
 .sources summary:hover { color: var(--ink); }

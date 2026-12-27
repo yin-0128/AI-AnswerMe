@@ -48,7 +48,7 @@ The MVP is accepted when all of the following hold. Numeric thresholds are set *
 3. **Citations:** every citation in a generated answer resolves to a real chunk that was in the supplied context. Fabricated or unresolvable citations are counted and must be 0 in the reported run.
 4. **Insufficient evidence:** questions labelled `insufficient_evidence` are evaluated separately, and the abstention rate is reported.
 5. **Answer quality:** human rubric scores (correctness, completeness, faithfulness, syllabus alignment) are reported per subject for the evaluation set, with the model and prompt versions.
-6. **Usability:** a user can choose a subject, ask a question, read the answer and open the cited evidence in the Streamlit UI.
+6. **Usability:** a user can choose a subject, ask a question, read the answer and open the cited evidence in the student app.
 7. **Performance:** P50/P95 end-to-end latency and peak VRAM are measured on the target machine and documented.
 8. **Engineering:** Ruff and pytest pass. Setup is reproducible from the README. No private materials are in Git.
 

@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 from ai_answerme.application.answering import QuestionAnswerer, RoutedAnswerer
+from ai_answerme.application.presenter import safe_partial
 from ai_answerme.generation.llm import GenerationResult
-from ai_answerme.ui.presenter import streaming_view
 from tests.unit.test_generation import CONFIG, FakeRetriever, _chunk
 from tests.unit.test_llm_client import _fake_server
 from tests.unit.test_routing import _router
@@ -105,12 +105,12 @@ def test_routed_answerer_streams_through_the_chosen_route():
     assert "".join(pieces) == "worked [S1]" and answer.route == "worked"
 
 
-def test_streaming_view_applies_the_link_guard_and_shows_a_cursor():
-    text = streaming_view("See ![x](http://evil.example/a.png) and [site](http://e.x) [S1]")
+def test_partial_answer_has_the_link_guard():
+    text = safe_partial("See ![x](http://evil.example/a.png) and [site](http://e.x) [S1]")
     assert "evil.example" not in text and "http://e.x" not in text
-    assert "[S1]" in text and text.endswith("▌")
+    assert "[S1]" in text
 
 
-def test_streaming_view_hides_reasoning_tags():
-    assert "secret" not in streaming_view("<think>secret plan</think>Answer")
-    assert "secret" not in streaming_view("<think>secret plan still open")
+def test_partial_answer_hides_reasoning_tags():
+    assert "secret" not in safe_partial("<think>secret plan</think>Answer")
+    assert "secret" not in safe_partial("<think>secret plan still open")

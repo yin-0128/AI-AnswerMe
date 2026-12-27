@@ -1,6 +1,6 @@
 # ADR-0007: A React web front end with a local FastAPI backend
 
-- **Status:** Accepted (owner, 2026-12-27), after trying a clickable mockup.
+- **Status:** Accepted (owner, 2026-12-27), after trying a clickable mockup. Done the same day: the owner accepted the app and Streamlit was removed.
 - **Replaces:** the "React/TypeScript frontend" row in [ADR-0001](ADR-0001-modular-monolith.md), which was rejected while Streamlit was enough.
 - **Plan:** [web-frontend-plan.md](../../design/web-frontend-plan.md)
 

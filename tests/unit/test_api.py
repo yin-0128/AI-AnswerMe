@@ -253,7 +253,7 @@ def test_rating_is_saved_with_the_chat_and_the_trace(client, tmp_path):
     assert client.put(url, json={"rating": "great"}).status_code == 422
 
 
-def test_chat_saved_by_the_streamlit_app_opens(client, tmp_path):
+def test_chat_saved_by_the_first_app_opens(client, tmp_path):
     """The file format is shared, so chats made before the web front end keep working."""
     turn = {
         "id": "t1",
@@ -455,3 +455,11 @@ def test_page_is_built_only_when_its_source_is_newer(tmp_path):
     assert not build_needed(tmp_path)
     os.utime(source, (4e9, 4e9))
     assert build_needed(tmp_path)
+
+
+def test_starter_listens_on_this_computer_only():
+    """Threat model T12: the app has no login, so no option may expose it to the network."""
+    from ai_answerme.api import __main__ as starter
+
+    assert starter.HOST == "127.0.0.1"
+    assert "host" not in vars(starter.parse_args([]))

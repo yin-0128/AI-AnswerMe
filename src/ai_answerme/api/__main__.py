@@ -29,7 +29,7 @@ from ai_answerme.storage.chats import ChatStore, MemoryChatStore
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 WEB = PROJECT_ROOT / "web"
 HOST = "127.0.0.1"  # never another interface: the app has no login
-DEFAULT_PORT = 8502
+DEFAULT_PORT = 8501
 CONFIG_ENV = "AI_ANSWERME_GENERATION_CONFIG"
 
 

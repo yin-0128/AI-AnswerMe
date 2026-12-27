@@ -1,6 +1,6 @@
 # Web front end plan (2026-12-27)
 
-> **Status:** plan and packages approved by the owner 2026-12-27, who also asked for a production-ready look. Decision record: [ADR-0007](../architecture/architecture-decision-records/ADR-0007-web-front-end.md). The design is the clickable mockup the owner tried on 2026-12-27 (`reports/mockups/modern-chat.html`, private).
+> **Status:** plan and packages approved by the owner 2026-12-27, who also asked for a production-ready look. All five steps done the same day. Decision record: [ADR-0007](../architecture/architecture-decision-records/ADR-0007-web-front-end.md). The design is the clickable mockup the owner tried on 2026-12-27 (`reports/mockups/modern-chat.html`, private).
 
 ## 1. Goal and scope
 

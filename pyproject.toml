@@ -30,10 +30,6 @@ app = [
     "fastapi>=0.169,<1",
     "uvicorn>=0.54,<1",
 ]
-# Old student app (src/ai_answerme/ui/streamlit_app.py). Pinned: AppTest smoke tests depend on it.
-ui = [
-    "streamlit==1.68.0",
-]
 # Only for scripts/benchmarks (parser comparison and page rendering).
 bench = [
     "pymupdf>=1.28,<2",

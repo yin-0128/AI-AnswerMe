@@ -1,22 +1,17 @@
-"""Presenter for the student app: GeneratedAnswer -> display parts (no Streamlit needed)."""
+"""Presenter for the student app: GeneratedAnswer -> display parts."""
 
 from __future__ import annotations
 
-import json
-from dataclasses import asdict
-
 import pytest
 
-from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
-from ai_answerme.generation.llm import GenerationError
-from ai_answerme.ui.presenter import (
-    badge_citations,
+from ai_answerme.application.presenter import (
     describe_error,
     friendly_location,
     present,
     short_label,
-    view_from_dict,
 )
+from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
+from ai_answerme.generation.llm import GenerationError
 
 
 def evidence(label: str, location: str, text: str = "Slide text.") -> EvidenceItem:
@@ -149,19 +144,6 @@ def test_removed_image_or_link_is_warned():
     assert not any("image or link" in w for w in present(answer()).warnings)
 
 
-@pytest.mark.parametrize(
-    ("raw", "shown"),
-    [
-        ("A [S1][S12].", "A :blue-badge[S1]:blue-badge[S12]."),
-        ("Code `x[S1]` and [S2]", "Code `x[S1]` and :blue-badge[S2]"),
-        ("```\nfork() [S1]\n```\n[S2]", "```\nfork() [S1]\n```\n:blue-badge[S2]"),
-        ("Array a[0] and [Sx]", "Array a[0] and [Sx]"),
-    ],
-)
-def test_citations_become_badges_outside_code(raw, shown):
-    assert badge_citations(raw) == shown
-
-
 def test_friendly_location():
     assert friendly_location("os_notes_02 slide 9") == "Operating Systems notes 02, slide 9"
     assert (
@@ -174,8 +156,3 @@ def test_friendly_location():
 def test_short_label_is_one_line_cut_at_a_word():
     assert short_label("What is\na PCB?") == "What is a PCB?"
     assert short_label("one two three", limit=9) == "one two …"
-
-
-def test_answer_survives_saving_as_json():
-    view = present(answer())
-    assert view_from_dict(json.loads(json.dumps(asdict(view)))) == view

@@ -1,10 +1,10 @@
-"""Display rules for the app's "Evidence and retrieval details" panel (ui/presenter.py)."""
+"""Display rules for the app's "Evidence and retrieval details" panel (application/presenter.py)."""
 
 from __future__ import annotations
 
+from ai_answerme.application.presenter import retrieval_details
 from ai_answerme.domain.answer import EvidenceItem, GeneratedAnswer
 from ai_answerme.observability.tracing import answer_trace
-from ai_answerme.ui.presenter import retrieval_details
 
 
 def _item(label: str, rank: int, score: float, page: int) -> EvidenceItem:

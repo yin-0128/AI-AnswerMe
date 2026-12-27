@@ -66,8 +66,8 @@ jobs:
         run: pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cpu
 
       # constraints.txt = the exact versions of the local environment, so CI tests what runs locally
-      - name: Install the project with its dev, app and ui extras
-        run: pip install -c constraints.txt -e ".[dev,app,ui]"
+      - name: Install the project with its dev and app extras
+        run: pip install -c constraints.txt -e ".[dev,app]"
 
       - name: Ruff lint
         run: ruff check .
