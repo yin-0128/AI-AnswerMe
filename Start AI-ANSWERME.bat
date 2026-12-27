@@ -1,6 +1,6 @@
 @echo off
 rem Double-click to start the student app and open it in the browser.
-rem Closing this window stops the app.
+rem To stop it: press "Close app" on the page, or close this window.
 title AI-ANSWERME
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
@@ -19,6 +19,7 @@ curl -s -o nul -m 3 http://127.0.0.1:11434/api/version || (
   exit /b 1
 )
 echo Starting AI-ANSWERME. Keep this window open while you use the app.
+echo To stop it: press "Close app" on the page, or close this window with X.
 start "" /b cmd /c "for /l %%i in (1,1,60) do @(curl -s -o nul -m 1 http://127.0.0.1:8501/_stcore/health && start "" http://127.0.0.1:8501 && exit || ping -n 2 127.0.0.1 >nul)"
 ".venv\Scripts\python.exe" -m streamlit run src/ai_answerme/ui/streamlit_app.py
-pause
+if errorlevel 1 pause

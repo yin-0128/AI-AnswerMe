@@ -49,7 +49,7 @@ python scripts/backup_data.py --dest "C:/Users/User/OneDrive/AI-AnswerMe-backups
 
 Needs Ollama running (`http://127.0.0.1:11434`) with the answer model pulled, and the processed corpus and indexes in `data/processed/` and `data/indexes/`.
 
-**On Windows:** double-click `Start AI-ANSWERME.bat` in the project folder. It checks that Ollama is running, starts the app and opens the browser. Closing its window stops the app.
+**On Windows:** double-click `Start AI-ANSWERME.bat` in the project folder. It checks that Ollama is running, starts the app and opens the browser. To stop the app, press **Close app** in the sidebar or close the window.
 
 Otherwise, start it **from the project root**, so Streamlit reads `.streamlit/config.toml`, then open http://127.0.0.1:8501:
 
@@ -68,6 +68,7 @@ streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
   - The answer comes first, then the slides it cites, then the other slides searched (folded).
   - Earlier questions are listed in the sidebar for as long as the page stays open (at most 30). They are not saved there after that.
   - **Stop** ends an answer that takes too long. Pressing another button while an answer is being written also stops it, and a stopped question is not traced.
+  - **Close app** ends the program for every open tab. Ctrl+C usually works too, but Streamlit then waits for open browser connections without a time limit and can hang (seen 2026-12-27). If that happens, close the terminal window.
   - **Copy** and **Save** give the question, answer and cited slide numbers as Markdown.
   - **Thumbs up or down**, with an optional note, is appended to `feedback.jsonl` in the trace folder. The last line for a trace ID counts. It is not offered with `--no-trace`.
   - The look is set in `[theme]` in `.streamlit/config.toml` and follows the computer's light or dark setting. It uses built-in fonts only, so nothing is fetched from outside.

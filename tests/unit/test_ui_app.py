@@ -215,6 +215,18 @@ def test_rating_and_note_are_saved_with_the_trace_id(tmp_path):
     ]
 
 
+def test_close_app_says_goodbye_and_ends_the_program(monkeypatch):
+    from ai_answerme.ui import streamlit_app
+
+    exits = []
+    monkeypatch.setattr(streamlit_app, "_exit_soon", lambda: exits.append(1))
+    at = AppTest.from_function(_page, args=("ok", None), default_timeout=30).run()
+    assert not exits
+    _click(at, "Close app")
+    assert exits == [1]
+    assert "closed" in at.success[0].value and not at.text_area
+
+
 def test_no_rating_is_offered_without_traces():
     assert not _ask("ok", "What is a PCB?").feedback
 

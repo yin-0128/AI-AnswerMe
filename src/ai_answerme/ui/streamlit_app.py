@@ -21,6 +21,7 @@ import json
 import logging
 import os
 import sys
+import threading
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -247,6 +248,15 @@ def _ask_example(subject: str, question: str) -> None:
     st.session_state["ask_now"] = True
 
 
+def _exit_soon() -> None:
+    """End the whole program after the goodbye message has reached the browser.
+
+    A direct exit, because Streamlit's own shutdown waits for open browser connections
+    without a time limit and can hang. Nothing is lost: traces and ratings are written and
+    closed as they happen."""
+    threading.Timer(1.0, os._exit, args=(0,)).start()
+
+
 def _sidebar(version: str | None) -> None:
     history = st.session_state["history"]
     with st.sidebar:
@@ -275,6 +285,9 @@ def _sidebar(version: str | None) -> None:
         st.caption("Check every calculation. Those are the answers it gets wrong most often.")
         if version:
             st.caption(f"Configuration: {version}")
+        if st.button("Close app", icon=":material/power_settings_new:", key="close"):
+            st.session_state["closed"] = True
+            st.rerun()
 
 
 def _save_feedback(writer: TraceWriter, entry: dict) -> None:
@@ -460,6 +473,10 @@ def render(
     retrieval_version: str | None = None,
 ) -> None:
     state = st.session_state
+    if state.get("closed"):
+        st.success("AI-ANSWERME is closed. You can close this tab.")
+        _exit_soon()
+        return
     state.setdefault("history", [])
     state.setdefault("current", None)
     state.setdefault("subject", ALL_SUBJECTS)

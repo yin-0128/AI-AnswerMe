@@ -138,6 +138,13 @@ Record reproducible issues, symptoms, root cause, fix, tests added, and verifica
   - `route-1.0` baseline probe counts would read 25/29 (was 24) on development and 12/15 (was 10) on validation.
   - **Test (diagnostic only, not a revised result):** of 84 stored test answers, only ABST-TCPIP-11 changes; no exam answer does. The reported test result stays 5 of 6 probes, as run under the frozen protocol.
 
+## 2026-12-27 — The app could hang when stopped
+
+- **Symptom:** after Ctrl+C the page was gone, but the program kept running and the terminal stayed busy.
+- **Cause (from the hung process and the library code):** the port was closed and the main thread was still in the server loop. On shutdown, the server waits for open connections and tasks without a time limit, Streamlit has no setting for it, and a second Ctrl+C does not force it. Which connection was left open is not known: stopping while idle, after an answer and in the middle of an answer each took about 0.5 s in tests.
+- **Fix:** a **Close app** button that ends the program directly, and the launcher now says how to stop.
+- **Test:** `test_ui_app.py::test_close_app_says_goodbye_and_ends_the_program`, plus a live check with the launcher.
+
 <!-- Template:
 ## YYYY-MM-DD — Short Issue Title
 - **Symptom:**
