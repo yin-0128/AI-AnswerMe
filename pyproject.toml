@@ -20,11 +20,17 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = [
+    "httpx>=0.29,<1",
     "pip-audit>=2.7",
     "pytest>=8.0",
     "ruff>=0.4",
 ]
-# Student app (src/ai_answerme/ui/streamlit_app.py). Pinned: AppTest smoke tests depend on it.
+# Student app: the page's local API (src/ai_answerme/api). The page is built from web/.
+app = [
+    "fastapi>=0.169,<1",
+    "uvicorn>=0.54,<1",
+]
+# Old student app (src/ai_answerme/ui/streamlit_app.py). Pinned: AppTest smoke tests depend on it.
 ui = [
     "streamlit==1.68.0",
 ]

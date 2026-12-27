@@ -12,6 +12,34 @@ permissions:
   contents: read
 
 jobs:
+  page:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      # Exactly the locked versions, without the packages' install scripts
+      - name: Install
+        run: npm ci --ignore-scripts
+
+      - name: Types and build
+        run: npm run build
+
+      - name: Tests
+        run: npm test
+
+      - name: Dependency audit
+        run: npm audit
+
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -38,8 +66,8 @@ jobs:
         run: pip install torch==2.14.1 torchvision==0.29.1 --index-url https://download.pytorch.org/whl/cpu
 
       # constraints.txt = the exact versions of the local environment, so CI tests what runs locally
-      - name: Install the project with dev and ui extras
-        run: pip install -c constraints.txt -e ".[dev,ui]"
+      - name: Install the project with its dev, app and ui extras
+        run: pip install -c constraints.txt -e ".[dev,app,ui]"
 
       - name: Ruff lint
         run: ruff check .

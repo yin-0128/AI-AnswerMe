@@ -39,6 +39,9 @@ data/assets/editable_sources/*
 data/traces/
 # The student's saved chats hold answers from private notes (storage/chats.py)
 data/chats/
+# Web front end: installed packages and the built page (built by the launcher)
+web/node_modules/
+web/dist/
 reports/*
 !reports/.gitkeep
 

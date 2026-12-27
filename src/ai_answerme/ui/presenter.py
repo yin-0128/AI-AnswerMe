@@ -67,14 +67,19 @@ _THINK_OPEN = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
 STREAM_CURSOR = " ▌"
 
 
-def streaming_view(partial: str) -> str:
+def safe_partial(partial: str) -> str:
     """The answer so far, for the live display while it is generated.
 
     The same link and image guard as the final answer applies (each update re-renders the
     whole text, so a link counts once it is complete), and an inline reasoning block, even
     one still open, is hidden. The final answer then replaces this view."""
     text, _ = neutralise_links(_THINK_OPEN.sub("", partial))
-    return badge_citations(text.lstrip()) + STREAM_CURSOR
+    return text.lstrip()
+
+
+def streaming_view(partial: str) -> str:
+    """``safe_partial`` for the Streamlit page, with citation badges and a cursor."""
+    return badge_citations(safe_partial(partial)) + STREAM_CURSOR
 
 
 @dataclass(frozen=True)
@@ -145,7 +150,7 @@ def describe_error(exc: Exception) -> str:
     if isinstance(exc, (GenerationError, EmbeddingError)):
         return (
             "Ollama, which runs the answer and search models, could not be reached. Start "
-            "Ollama (the desktop app or `ollama serve`), then reload the page."
+            "Ollama (the desktop app), then try again."
         )
     return "Something went wrong while answering. The details are in the application log."
 

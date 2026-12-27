@@ -7,6 +7,7 @@ needs only the first lines. ``data/chats/`` is gitignored: answers quote private
 
 from __future__ import annotations
 
+import copy
 import json
 import logging
 import os
@@ -90,3 +91,28 @@ class ChatStore:
         except (OSError, ValueError):
             log.warning("could not delete a chat", exc_info=True)
             return False
+
+
+class MemoryChatStore(ChatStore):
+    """Chats kept until the app closes (``--no-chats``). Same behaviour, no files."""
+
+    def __init__(self) -> None:
+        super().__init__(Path())
+        self._chats: dict[str, Chat] = {}
+
+    def list(self) -> list[Chat]:
+        heads = [Chat(c.title, c.id, c.updated) for c in self._chats.values()]
+        return sorted(heads, key=lambda c: c.updated, reverse=True)
+
+    def load(self, chat_id: str) -> Chat | None:
+        return copy.deepcopy(self._chats.get(chat_id))
+
+    def save(self, chat: Chat, touch: bool = True) -> bool:
+        if touch or not chat.updated:
+            chat.updated = datetime.now(UTC).isoformat()
+        self._chats[chat.id] = copy.deepcopy(chat)
+        return True
+
+    def delete(self, chat_id: str) -> bool:
+        self._chats.pop(chat_id, None)
+        return True

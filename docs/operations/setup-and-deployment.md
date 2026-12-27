@@ -116,6 +116,20 @@ streamlit run src/ai_answerme/ui/streamlit_app.py -- --no-trace
   - **They also change retrieval results slightly.** Flash attention changes the query embeddings' rounding. On the validation split, MRR is 0.630 with it and 0.606 without it (12 of 82 records move a rank or two). All retrieval baselines were measured with it on, so run experiments with these settings.
   - To undo: delete both variables (System Properties → Environment Variables), then restart Ollama.
 
+### New student app (trial)
+
+The new web page (ADR-0007) runs beside the old app until it is accepted. Both read the same saved chats, so use one at a time.
+
+1. Install once: `pip install -c constraints.txt -e .[dev,app,ui]`, and [Node.js](https://nodejs.org) 22 or newer.
+2. Double-click `Start AI-ANSWERME (new).bat`, or run `python -m ai_answerme.api --open`. It opens http://127.0.0.1:8502.
+3. To stop it, choose **Settings**, then **Close app**, or close the window.
+
+- **Building the page:** the first start, and the first after an update of `web/`, builds the page. The very first also downloads its packages from npm. After that nothing is fetched from outside.
+- **Options:** `--config`, `--port`, `--chat-dir`, `--no-chats`, `--trace-dir` and `--no-trace`.
+- **Deleting:** a deleted chat or question can be brought back for 6 seconds. If the page is closed in that time, nothing is deleted.
+- **Closing or reloading the page** does not stop an answer. It is finished and saved.
+- **Working on the page:** in `web/`, `npm run dev` with the app running on port 8502; `npm test` and `npm run build` for the checks.
+
 ## 5. Deployment (MVP)
 
 Local only: run the app bound to `127.0.0.1`. Any network or multi-user exposure first requires the changes listed in [threat-model.md](../security/threat-model.md).

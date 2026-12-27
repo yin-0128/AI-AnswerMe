@@ -1234,3 +1234,11 @@
 
 - **Owner decision:** after trying a clickable mockup, replace the Streamlit page with a web front end.
 - **Written:** [web-frontend-plan.md](../design/web-frontend-plan.md) and ADR-0007. Both approved the same day, with the new packages. Streamlit is removed only after the owner accepts the new app.
+
+## 2026-12-27 — New web app built, ready for the owner's trial
+
+- **Built:** plan steps 1 to 4: a local API (`src/ai_answerme/api`), the page (`web/`), a second launcher on port 8502, and a CI job for the page. The Streamlit app is unchanged and still starts on 8501.
+- **New for the student:** undo after deleting, chats searched and grouped by date, sources in a side panel, formulas, tables and code set properly, and answers that carry on when the page is reloaded or another chat is opened.
+- **Unchanged:** models, prompts, search and default config. The canned-reply test sends identical model requests.
+- **Checked:** Python and page tests; live in Edge with the real model, in light, dark and phone width. The live checks found and fixed a crash when an edit was cancelled, which the page tests had missed because their stand-in browser behaved differently from Edge.
+- **Next:** the owner tries it. Step 5 (move to port 8501, remove Streamlit) only after that.
