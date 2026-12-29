@@ -195,7 +195,7 @@ Verdicts are Claude's reading against the reference answers, not a rubric score.
 
 The 8-bit cache can change answers slightly, so `route-0.1` is re-run with it to measure its effect separately from the longer budget of `route-0.2`.
 
-**Calculator tool** (calculation-aid-design.md, option A, approved by the owner). **Removed from the code on 2026-12-23** (not adopted); the last commit with it is `76eebd4`.
+**Calculator tool** (calculation-aid-design.md, option A, approved by the owner). **Removed from the code on 2026-12-23** (not adopted); the last commit with it is `186e05d`.
 - `generation/calculator.py`: an `ast` whitelist evaluator. It allows numbers, arithmetic, bit operations and a few functions (`ceil`, `floor`, `log2`, `sqrt`, `round`, `abs`, `min`, `max`, `bin`, `hex`, `int(text, base)`), with limits on length, nesting, exponent, shift and result size. There is no `eval`; names, attributes and other calls are refused.
 - `OllamaChat` offers the tools in the config through Ollama's tool-calling API. It runs each call, returns the result as a `tool` message, and stops offering tools after `max_tool_calls` (8). Refused expressions return `error: ...` to the model instead of failing the answer.
 - Every call is recorded in the answer (`tool_calls`) and shown in the report, with a tool-use summary.
@@ -371,7 +371,7 @@ On NONE the system refuses with a fixed message and the answer model is not call
 ### 3h. Final held-out test run (`route-1.1`, `eval-all-v0.7`, test, 78 records; 2026-12-10)
 
 Protocol: evaluation-framework.md §4b, fixed before any test answer was generated.
-- Code: commit `b30112e`. Corpus: `b34c34a1e4e3`.
+- Code: commit `0e3129f`. Corpus: `b34c34a1e4e3`.
 - Runtime: qwen3:8b Q4_K_M on Ollama 0.40.21, own server with flash attention and the q8 KV cache.
 - Each run was done once, cold, with no technical failures and no reruns.
 - Reports:
@@ -488,7 +488,7 @@ Protocol: evaluation-framework.md §4b, fixed before any test answer was generat
 
 In each case the check's quote named a neighbouring topic. The retry note then talked the model out of a correct refusal.
 
-**Decision: not adopted** (the retry was removed from the code on 2026-12-23; the last commit with it is `76eebd4`). Rule 3 fails (36 of 44, below 38), while rules 1 and 2 pass. The retry turns 4 X into P/C but also creates 3 confidently cited answers to out-of-syllabus questions. That breaks the evidence policy, which is worse than an honest decline. The default stays route-1.1. The code stays in place, off unless `retry_refusal` is set.
+**Decision: not adopted** (the retry was removed from the code on 2026-12-23; the last commit with it is `186e05d`). Rule 3 fails (36 of 44, below 38), while rules 1 and 2 pass. The retry turns 4 X into P/C but also creates 3 confidently cited answers to out-of-syllabus questions. That breaks the evidence policy, which is worse than an honest decline. The default stays route-1.1. The code stays in place, off unless `retry_refusal` is set.
 
 **Possible next step (not started):** retry only when the question carries its own data (a "Figure (as described)" block, code, numeric values or earlier parts). It is cheap to try, but needs the same decision rule. Validation has now been seen twice, so any claim needs care.
 

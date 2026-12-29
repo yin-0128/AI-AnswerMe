@@ -198,7 +198,7 @@
 
 ## 2026-12-07 — Step B reviewed; `eval-all-v0.3` built
 
-- **Key-point numbering fix:** see the fix log. Committed as `e72d362`.
+- **Key-point numbering fix:** see the fix log. Committed as `a622c2f`.
 - **Owner review:**
   - The owner reviewed all 17 draft records in Word. 16 are now `verified` (reviewer kow, 2026-12-07) and TCP/IP Q1(c) is `insufficient_evidence`.
   - Answer diagrams for OS Q1A and Q1C-III were drawn in draw.io. The sources are in `data/assets/editable_sources/`, named `<asset_id>.drawio`.
@@ -301,7 +301,7 @@
 
 ## 2026-12-07 — Accuracy experiments: thinking, oracle context, expansion, reranker
 
-- **Committed:** `65f204c`, generation experiments `gen-0.7` to `gen-0.13`.
+- **Committed:** `556f579`, generation experiments `gen-0.7` to `gen-0.13`.
 - **Findings** (generation-design.md §3c; verdicts are Claude's reading, not a rubric score):
   - `gen-0.8-think` is the most accurate configuration so far: about 6 of 16 correct plus 3 almost right, against 3 for `gen-0.6`. Its p50 is 35 s.
   - The oracle-context diagnostic (`--oracle-context`) shows that reasoning is the first bottleneck and retrieval the second.
@@ -575,7 +575,7 @@
 
 ## 2026-12-10 — Final held-out test run (owner's request)
 
-- **Protocol fixed first:** evaluation-framework.md §4b, before any test answer was generated. Config frozen: `route-1.1`, `retrieval-0.4`, corpus `b34c34a1e4e3`, commit `b30112e`.
+- **Protocol fixed first:** evaluation-framework.md §4b, before any test answer was generated. Config frozen: `route-1.1`, `retrieval-0.4`, corpus `b34c34a1e4e3`, commit `0e3129f`.
 - **Test data:**
   - 3 test papers (UCCD2003_MAY2026, UCCD2103_DECEMBER2025, UCCN2243_MAY2026) transcribed, labelled and drafted by Claude.
   - **Owner reviewed and accepted all drafts**; verified by kow.
@@ -676,7 +676,7 @@
   - Two students at once are served in turn.
   - GPU peak 7.1 of 8 GB; Ollama RAM 2.4 GB.
 - **Clean install:**
-  - A fresh clone of `088960d` in a new Python 3.12 environment installed and passed Ruff, 325 tests and `pip-audit` (no known vulnerabilities).
+  - A fresh clone of `9f344df` in a new Python 3.12 environment installed and passed Ruff, 325 tests and `pip-audit` (no known vulnerabilities).
   - Finding: without the CUDA step, pip pulls torch 2.15.0 (CPU), against 2.14.1 locally. Documented as a re-ingestion risk.
 - **Docs:**
   - setup-and-deployment.md: the runbook for a new machine (§6), measured resources (§7), known limitations (§8), and the app started from the project root.
@@ -1065,7 +1065,7 @@
 - **Run:** `retrieval-0.17-pc-glossary` (glossary-0.1, 39 entries) on development v0.9, 223 records.
 - **Result:** MRR 0.648 → 0.688 and recall@10 0.754 → 0.781 overall. The 60 touched records gain +0.101 recall@10 (19 better, 10 worse). The 163 untouched records are identical.
 - **Rule step 3 fails:** OOSAD recall@10 0.8275 → 0.8234, caused by the `oosad-dfd` entry (2 records worse, none better). No generation run.
-- **Fix found by the run:** writing a retrieval report for a glossary config raised KeyError 'k1'. Regression test added; fixed in `retrieval_eval.py` (commit 8d4b8ea).
+- **Fix found by the run:** writing a retrieval report for a glossary config raised KeyError 'k1'. Regression test added; fixed in `retrieval_eval.py` (commit c5ee482).
 
 ## 2026-12-15 — glossary-0.2 (retrieval-design.md §5k): rule steps 1–4 met
 
@@ -1186,7 +1186,7 @@
 
 ## 2026-12-23 — Tidy-up of documents and answer code
 
-- **Code removed:** four answer-side experiments that were measured and not adopted: query expansion, the calculator tool (with prompt `answer-0.6`), the cut-off rescue (E1) and the retry after a refusal. The last commit with them is `76eebd4`. Their configs stay as records, and running one now stops with a message naming that commit.
+- **Code removed:** four answer-side experiments that were measured and not adopted: query expansion, the calculator tool (with prompt `answer-0.6`), the cut-off rescue (E1) and the retry after a refusal. The last commit with them is `186e05d`. Their configs stay as records, and running one now stops with a message naming that commit.
 - **Kept:** the search experiments, until the perfect-search test is read; all other prompts.
 - **Behaviour unchanged:** with the default config, the old and new code sent the same 36 model requests and returned the same 18 answers and live display in a side-by-side test with canned model replies. 458 tests pass (fewer than before because the removed code's tests went with it).
 - **Documents:** new guide `docs/README.md`; stale "draft" and "phase" status lines corrected; system-architecture.md now describes the system as built; README's "What didn't work" and "What's next" updated.
@@ -1202,7 +1202,7 @@
 
 ## 2026-12-23 — Unused search experiments removed
 
-- **Removed** (owner decision, after search work stopped): hybrid search, the reranker, context sentences (with `scripts/enrich_chunks.py`), query rewriting, the course glossary and fusion with the page ranking. The last commit with them is `6286fd1`. Their configs stay as records and are refused with a message naming that commit.
+- **Removed** (owner decision, after search work stopped): hybrid search, the reranker, context sentences (with `scripts/enrich_chunks.py`), query rewriting, the course glossary and fusion with the page ranking. The last commit with them is `63c6189`. Their configs stay as records and are refused with a message naming that commit.
 - **Kept:** parent-child search (the default), plain dense search (used inside it and by older configs) and the BM25 baseline (tests use it without a model). Private data files, including the glossary and the context sentences, were not touched.
 - **Setup:** the `rerank` install extra is gone, because only the reranker used it. No installed package changes: docling brings in torch and transformers anyway.
 - **Behaviour unchanged:** on 223 development questions the search returns the same slides in the same order as before (run `20261223-191846` against `20261223-140613`), and the default answer path sends identical model requests in the canned-reply test. 431 tests pass (fewer because the removed code's tests went with it).
@@ -1245,14 +1245,14 @@
 
 ## 2026-12-27 — The web app replaces Streamlit
 
-- **Owner decision:** accepted after trying it. It now runs on port 8501 from `Start AI-ANSWERME.bat`. Streamlit, its settings, its tests and the packages only it used are removed. The last commit with it is `1eb8010`.
+- **Owner decision:** accepted after trying it. It now runs on port 8501 from `Start AI-ANSWERME.bat`. Streamlit, its settings, its tests and the packages only it used are removed. The last commit with it is `54addc9`.
 - **Sources panel tidied (owner request):** each slide is a card with its title that opens and closes, and its text is laid out as bullets with levels, tables, commands, lecturer's notes and text read from figures. Saved chats benefit too, because only the display changed.
 - **Words unchanged:** a check over all 2,187 slide texts found the same words in the same order, apart from a page number at the end, which is left out.
 - **Unchanged:** models, prompts, search and default config; the canned-reply test sends identical model requests.
 
 ## 2026-12-27 — Version 1.0 and backup
 
-- **Tagged:** `v1.0` at `02407db`, after the owner called this the best version of the project. Next: the owner uses it for study and rates answers, and the ratings decide what to improve.
+- **Tagged:** `v1.0` at `ea8821e`, after the owner called this the best version of the project. Next: the owner uses it for study and rates answers, and the ratings decide what to improve.
 - **Backup:** made to OneDrive (902 files, every file checked against its hash).
 - **Fixed:** the backup script left out saved chats and ratings. They are now included by default, with a test.
 

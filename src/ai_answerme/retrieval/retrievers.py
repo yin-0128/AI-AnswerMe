@@ -25,7 +25,7 @@ from ai_answerme.retrieval.embeddings import (
 
 # Search experiments that were measured, not adopted and removed on 2026-12-23. Their configs
 # stay as records of the reported results; running one needs the code at this commit.
-LAST_WITH_SEARCH_EXPERIMENTS = "6286fd1"
+LAST_WITH_SEARCH_EXPERIMENTS = "63c6189"
 _REMOVED_TYPES = {
     "hybrid": "hybrid search (retrieval-design.md §3a, §5j)",
     "rerank": "the reranker (retrieval-design.md §5c)",

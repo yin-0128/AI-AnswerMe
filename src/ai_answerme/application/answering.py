@@ -33,7 +33,7 @@ _UNIT = {"pptx": "slide", "pdf": "page"}
 
 # Experiments that were measured, not adopted and removed on 2026-12-23. Their configs stay as
 # records of the reported results; running one needs the code at LAST_WITH_EXPERIMENTS.
-LAST_WITH_EXPERIMENTS = "76eebd4"
+LAST_WITH_EXPERIMENTS = "186e05d"
 _REMOVED = {
     "query_expansion": "query expansion (generation-design.md §3c)",
     "rescue_on_length": "cut-off rescue (calculation-improvement-design.md, E1)",

@@ -129,7 +129,7 @@ These steps rebuild a working app from an empty machine. The private course file
    - `pip install -c constraints.txt -e ".[dev,app]"`.
    - Check: `ruff check .` and `pytest` pass (they need no course files and no Ollama).
    - **Do the CUDA PyTorch step before the `pip install`.** `constraints.txt` pins torch 2.14.1 and torchvision 0.29.1 (since 2026-12-12), so without that step pip installs the 2.14.1 CPU build, not the CUDA one; the app then answers, but ingestion OCR runs on the CPU. Before the pin, the clean-install check of 2026-12-11 got torch 2.15.0. A different torch has not been compared with the stored corpus, so treat it like a parser change (§1).
-   - **Verified 2026-12-11** on this machine: a fresh clone of commit `088960d` in a new Python 3.12 environment, with the CPU torch.
+   - **Verified 2026-12-11** on this machine: a fresh clone of commit `9f344df` in a new Python 3.12 environment, with the CPU torch.
      - Installed in 4 min 46 s.
      - Ruff clean, 325 tests pass.
      - `pip-audit`: no known vulnerabilities.
