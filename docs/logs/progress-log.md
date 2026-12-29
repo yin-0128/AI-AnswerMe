@@ -1255,3 +1255,8 @@
 - **Tagged:** `v1.0` at `02407db`, after the owner called this the best version of the project. Next: the owner uses it for study and rates answers, and the ratings decide what to improve.
 - **Backup:** made to OneDrive (902 files, every file checked against its hash).
 - **Fixed:** the backup script left out saved chats and ratings. They are now included by default, with a test.
+
+## 2026-12-29 — Repository prepared for readers
+
+- **README:** new screenshots of the web app (sample answer, made-up notes), a short summary, what the app does, a worked example, four problems and their fixes, and how the project was built. The install command named an extra that no longer exists (`ui`); it is now `app`.
+- **Exam wording removed from the public config:** the exclusion reasons quoted exam questions. They now give only the kind of repeat and the record repeated. The excluded records, splits and papers are unchanged, and the full reasons are kept privately.

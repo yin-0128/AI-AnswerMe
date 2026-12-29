@@ -11,7 +11,7 @@ Install things **when the phase needs them**, not all at once. Each Python packa
 | Python 3.12+ | Installed (3.12.10, 2026-12-10; 3.10.11 before) | Everything. The old 3.10 venv (`.venv-py310`) was deleted on 2026-12-12 |
 | Git | Installed (2.53) | Version control |
 | GitHub CLI `gh` | Installed (2.93), logged in as `yin-0128` | Run `gh auth setup-git` once so `git push` uses this login (otherwise the Windows credential manager asks to sign in) |
-| Project venv | Created (`.venv`) | `py -3.12 -m venv .venv` → `.venv\Scripts\activate` → the CUDA PyTorch step in §2 → `pip install -c constraints.txt -e .[dev,ui,bench]`. `constraints.txt` holds the exact versions of the working environment; without it pip picks the newest docling/rapidocr, which parse the notes differently from the stored corpus (see the note below this table) |
+| Project venv | Created (`.venv`) | `py -3.12 -m venv .venv` → `.venv\Scripts\activate` → the CUDA PyTorch step in §2 → `pip install -c constraints.txt -e .[dev,app,bench]`. `constraints.txt` holds the exact versions of the working environment; without it pip picks the newest docling/rapidocr, which parse the notes differently from the stored corpus (see the note below this table) |
 
 **Parser versions are part of the corpus.** The stored corpus was parsed with `docling` 2.156.0 and `rapidocr` 3.10.0. A fresh install without `constraints.txt` on 2026-12-10 pulled `docling` 2.157.0 and `rapidocr` 3.10.1. Re-parsing with them changed all 41 lecture-note files:
 - OCR text on 30 slides;
@@ -126,7 +126,7 @@ These steps rebuild a working app from an empty machine. The private course file
 4. **Code:** `git clone https://github.com/yin-0128/AI-AnswerMe.git`, then:
    - `py -3.12 -m venv .venv`;
    - the CUDA PyTorch step (§2, Phase 2);
-   - `pip install -c constraints.txt -e ".[dev,ui]"`.
+   - `pip install -c constraints.txt -e ".[dev,app]"`.
    - Check: `ruff check .` and `pytest` pass (they need no course files and no Ollama).
    - **Do the CUDA PyTorch step before the `pip install`.** `constraints.txt` pins torch 2.14.1 and torchvision 0.29.1 (since 2026-12-12), so without that step pip installs the 2.14.1 CPU build, not the CUDA one; the app then answers, but ingestion OCR runs on the CPU. Before the pin, the clean-install check of 2026-12-11 got torch 2.15.0. A different torch has not been compared with the stored corpus, so treat it like a parser change (§1).
    - **Verified 2026-12-11** on this machine: a fresh clone of commit `088960d` in a new Python 3.12 environment, with the CPU torch.

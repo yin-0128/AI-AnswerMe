@@ -6,16 +6,28 @@
 
 [![CI](https://github.com/yin-0128/AI-AnswerMe/actions/workflows/ci.yml/badge.svg)](https://github.com/yin-0128/AI-AnswerMe/actions/workflows/ci.yml)
 ![Python 3.12+](https://img.shields.io/badge/python-3.12%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)
+![React and TypeScript](https://img.shields.io/badge/page-React%20%2B%20TypeScript-3178C6?logo=react&logoColor=white)
 ![Runs locally with Ollama](https://img.shields.io/badge/runs-100%25%20locally-2ea44f)
 ![Status: working pilot](https://img.shields.io/badge/status-working%20pilot-orange)
 
-[Why](#why-this-exists) · [How it works](#how-it-works) · [Results](#how-good-is-it) · [Quick start](#quick-start) · [What didn't work](#what-didnt-work) · [Docs](#documentation)
+[Why](#why-this-exists) · [The app](#what-you-can-do-with-it) · [How it works](#how-it-works) · [Results](#how-good-is-it) · [Lessons](#problems-worth-reading-about) · [Quick start](#quick-start) · [Docs](#documentation)
 
-<img src="docs/images/app-demo.png" width="620" alt="A chat about Operating Systems. Each point in the answer ends with a label such as S1 that names the slide behind it, and saved chats are listed at the side.">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/app-demo-dark.png">
+  <img src="docs/images/app-demo.png" width="820" alt="The app answering a question about deadlock. Each point ends with a number. The first number is selected, and the slide it refers to is open beside the answer.">
+</picture>
 
-<sub>The real interface with made-up notes. The course slides are private and are not in this repository.</sub>
+<sub>The real app, showing a sample answer and made-up notes. The course slides are private and are not in this repository.</sub>
 
 </div>
+
+**In short**
+
+- **What it does:** you ask an exam question. It finds the right slides in your notes, writes an answer from them, and numbers each point so you can open the slide and check.
+- **How well it does:** 52% on 166 past exam questions it was never tuned on. It is good at short answers (68%) and weak at calculations (43%).
+- **What is different:** every idea was measured before it was kept, and [the ones that failed](#what-didnt-work) are written down too.
+- **Where it runs:** entirely on one PC with an 8 GB graphics card. No question or slide leaves the machine.
 
 ## Why this exists
 
@@ -31,7 +43,15 @@ It currently covers three university subjects, using 41 lecture files (about 2,1
 | Object-Oriented System Analysis and Design | UCCD2003 |
 | TCP/IP Internetworking | UCCN2243 |
 
-Everything runs on one ordinary gaming PC with an 8 GB graphics card. No question or slide leaves the machine.
+## What you can do with it
+
+- **Ask** about one subject or all three, and add the marks, background or figure details if the question needs them.
+- **Check** any point: click its number and the slide opens beside the answer.
+- **Stay in control:** stop, edit or retry a question. A deleted chat can be brought back for a few seconds.
+- **Leave and come back:** chats are saved on your PC, and an answer keeps going if you reload the page.
+- **Rate** answers, so that later work can start from real mistakes.
+
+Each question is answered on its own. The app doesn't remember earlier questions in a chat, because that is how it was tested.
 
 ## How it works
 
@@ -55,8 +75,9 @@ flowchart TD
 3. **Match the effort to the question.** An explanation takes about 7 seconds. A calculation gets a slower route where the model works the problem through first, typically in a minute or two.
 4. **Check the citations.** Labels like `[S1]` must point to a slide the model was actually given. Any that don't are flagged to the student.
 
-<details>
-<summary><b>What it is built with</b></summary>
+**An example.** You ask *"What four conditions are needed for deadlock?"* It needs no calculation, so it takes the fast route. The search picks the eight best-matching slides from the Operating Systems notes, and the check finds one that covers deadlock. The model writes the four conditions and labels each with its slide. The app turns those labels into the numbers you can click.
+
+### What it is built with
 
 | Part | Choice |
 |---|---|
@@ -64,11 +85,9 @@ flowchart TD
 | Search model | `qwen3-embedding:0.6b`, with exact search in NumPy (no vector database needed at this size) |
 | Reading the files | [Docling](https://github.com/docling-project/docling) for PDF, `python-pptx` for slides, RapidOCR for text inside pictures |
 | App | [React](https://react.dev) page with a local [FastAPI](https://fastapi.tiangolo.com) backend |
-| Quality checks | pytest, Ruff and pip-audit on every push |
+| Quality checks | 463 Python tests and 21 page tests, plus linting and dependency audits, on every push |
 
 The reasons behind the main choices are in the [architecture decision records](docs/architecture/architecture-decision-records/).
-
-</details>
 
 ## How good is it?
 
@@ -111,19 +130,31 @@ One idea did pass: *search small, read big*. On the unseen papers, it raised the
 
 The details are in the [retrieval](docs/design/retrieval-design.md) and [generation](docs/design/generation-design.md) design notes.
 
+## Problems worth reading about
+
+**The same question gave different answers.** In two identical test runs, 44 of 86 answers changed, even with randomness turned off. The model server was reusing memory from the previous question, which shifted the numbers very slightly, and long answers drifted apart. Unloading the model between test questions made repeated runs match. Without that, no comparison in this project would mean much.
+
+**An 8 GB card was too small, until it wasn't.** Calculations need a long working memory, and part of the model spilled over to the slower processor. Two memory settings brought it all back onto the graphics card, and writing speed rose from 14 to 45 tokens a second.
+
+**The PDFs had hidden text.** Words from some slides came out twice, with stray letters. The files held an invisible second copy of the text. Two PDF readers were compared on real pages, and the slower one was chosen because it removed the copies.
+
+**A refusal counted as an answer.** The model sometimes wrote "this cannot be answered" without the agreed marker, so the app showed it as a normal answer. The fix was checked against 1,286 saved answers. Only 5 changed, and all 5 were real refusals.
+
+More of these are in the [fix log](docs/logs/fix-log.md).
+
 ## Quick start
 
 > [!NOTE]
 > The lecture notes and exam papers are private, so a fresh clone has nothing to search. You can run the tests straight away. To use the app, add your own notes.
 
-**1. Install and run the tests** (no notes, models or GPU needed)
+**1. Install and run the tests** (needs Python 3.12; no notes, models or GPU)
 
 ```bash
 git clone https://github.com/yin-0128/AI-AnswerMe.git
 cd AI-AnswerMe
 py -3.12 -m venv .venv
 .venv\Scripts\activate            # Linux/macOS: python3.12 -m venv .venv && source .venv/bin/activate
-pip install -c constraints.txt -e ".[dev,ui]"
+pip install -c constraints.txt -e ".[dev,app]"
 pytest
 ```
 
@@ -134,7 +165,7 @@ ollama pull qwen3:8b
 ollama pull qwen3-embedding:0.6b
 ```
 
-**3. Add notes and ask something**
+**3. Add notes and ask something** (the page also needs [Node.js 22](https://nodejs.org), and is built the first time you start the app)
 
 Put PDF or PowerPoint files in `data/raw/lecture_notes/<subject_id>/`. The subject IDs are `operating_systems`, `oosad` and `tcpip_internetworking`. Then:
 
@@ -183,7 +214,17 @@ docs/                      design notes, decisions and logs
 
 ## What's next
 
-Better search can add only a little: handing the model the right slides raised its score by about 5 points at most over all practice questions. The limit is mostly the small local model itself. Details are in the [search improvement design](docs/design/search-improvement-design.md).
+The limit is mostly the small local model. Giving it the right slides by hand raised its score by about 5 points at most over all practice questions ([details](docs/design/search-improvement-design.md)). So the most promising steps are:
+
+1. Try a stronger answer model, which needs a larger graphics card.
+2. Split questions with several parts and answer each part separately.
+3. Use ratings from real study sessions to decide what to fix first.
+
+## About this project
+
+AI-AnswerMe began as a final year project in Computer Science. This version was rebuilt from scratch in December 2026, with two goals: answers that can be checked, and quality that is measured.
+
+It was built with [Claude Code](https://claude.com/claude-code), an AI coding assistant, which wrote most of the code and is named in the commits. The project owner set the goals and limits, supplied the material, reviewed the reference answers, tested the app, and decided what to keep and what to drop. [CLAUDE.md](CLAUDE.md) holds the working rules the assistant had to follow.
 
 ---
 
